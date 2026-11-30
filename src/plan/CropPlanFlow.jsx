@@ -994,7 +994,10 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
     const z0 = editSel[0];
       const bases = Object.fromEntries(editSel.map((z) => [z, rowOf(plan, z)]));
       const free0 = editSel.map((z) => bases[z].free0).filter(Boolean).sort().pop() || null;
-      const { bars } = fill(rowKeys, { seasons: ss, cat: names, free0 });
+      // 29 Nov: a ratoon on the row follows the crop before it; areas edited together share it only when they agree.
+      const prevs = [...new Set(editSel.map((z) => bases[z].prev0))];
+      const before0 = prevs.length === 1 ? { prev0: prevs[0], ratoons0: Math.max(...editSel.map((z) => bases[z].ratoons0 || 0)) } : {};
+      const { bars } = fill(rowKeys, { seasons: ss, cat: names, free0, ...before0 });
       const toggle = (z) => {
         if (!z || saving) return;
         const next = editSel.includes(z) ? editSel.filter((x) => x !== z) : [...editSel, z];
@@ -1008,8 +1011,8 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
         if ((isBio(key) || key === GREEN_MANURE.key) && crops.length) { setPeg(peg === key ? null : key); setRowNote(undefined); return; }
         setPeg(null);
         const keys = [...rowKeys, key];
-        if (fill(keys, { seasons: ss, cat: names, free0 }).dropped.includes(key)) {
-          setRowNote(`${cropOf(key, names).name}: ${whyNoRoom(key, rowKeys, { seasons: ss, cat: names, free0 }).replace(/^./, (x) => x.toLowerCase())}.`); return;
+        if (fill(keys, { seasons: ss, cat: names, free0, ...before0 }).dropped.includes(key)) {
+          setRowNote(`${cropOf(key, names).name}: ${whyNoRoom(key, rowKeys, { seasons: ss, cat: names, free0, ...before0 }).replace(/^./, (x) => x.toLowerCase())}.`); return;
         }
         setRowKeys(keys); setRowNote(undefined);
       };
@@ -1020,7 +1023,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
             const next = pegBio(rowKeys, i, peg);
             // No room for it before that crop (the field is busy up to its sowing): said, the row unchanged.
             // Only the manure itself counts: a crop outside the crop list on the row is dropped by the row anyway.
-            if (fill(next, { seasons: ss, cat: names, free0 }).dropped.includes(peg)) {
+            if (fill(next, { seasons: ss, cat: names, free0, ...before0 }).dropped.includes(peg)) {
               setPeg(null); setRowNote(`${cropOf(peg, names).name}: no room before ${String(names[bars[i].key]?.name || bars[i].key).toLowerCase()}.`); return;
             }
             setRowKeys(next);
@@ -1034,7 +1037,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
         setError(undefined);
         // 19 Nov: a bio manure goes before a crop; without one after it there is nothing to send it with.
         if (bars.some((b) => b.waiting)) { setRowNote('Add the crop the manure goes before.'); return; }
-        const changes = Object.fromEntries(editSel.map((z) => [z, toChanges(fill(rowKeys, { seasons: ss, cat: names, free0: bases[z].free0 }).bars, ss, bases[z].locked)]));
+        const changes = Object.fromEntries(editSel.map((z) => [z, toChanges(fill(rowKeys, { seasons: ss, cat: names, free0: bases[z].free0, prev0: bases[z].prev0, ratoons0: bases[z].ratoons0 }).bars, ss, bases[z].locked)]));
         try {
           const res = await revise.mutateAsync({ planId: plan.id, note: '', changes });
           setSaveJob(res.job_id);   // the edit closes when the new plan is read (the save job's effect)
@@ -1047,7 +1050,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
       const cropsList = [...mine.map((k) => names[k]), ...sortedCrops(catalogue.data?.crops || []).filter((c) => !mine.includes(c.key))];
       const list = rowTab === 'manures' ? [GREEN_MANURE, ...BIO_MANURES] : cropsList;
       // Advice by code (17 Nov): tags, faded and advised crops, one sentence; every crop can still be tapped.
-      const advice = rowAdvice(list, rowKeys, { seasons: ss, cat: names, free0, wells: plan.plan.inputs?.wells, hardMonths: plan.plan.intake?.hard_months || [] });
+      const advice = rowAdvice(list, rowKeys, { seasons: ss, cat: names, free0, ...before0, wells: plan.plan.inputs?.wells, hardMonths: plan.plan.intake?.hard_months || [] });
       const shownList = ordered(list, advice);
       const selLabels = Object.fromEntries(Object.entries(labels).map(([z, l]) => [z, editSel.includes(z) ? { ...l, sel: true } : l]));
       const slots0 = slotsOf(ss)[0]?.start;
