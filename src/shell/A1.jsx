@@ -122,6 +122,8 @@ export default function A1({ leader, onTasks, onSettings, onHistory, onWalletQr,
   // USDC paid to her key from outside Nila, on its way into her account (30 Nov, stellar/receive).
   const arriving = useUsdcOnKey(!!lpQ.data?.idChecked).data?.usdc || 0;
   const lp = lpQ.data;
+  // The QR button shows the address its QR shows: an ID-checked account's key (G, "Your account", WalletQr).
+  const shownAddr = lp?.idChecked && s?.senderAddress && s.senderAddress !== s.stellarAddress ? s.senderAddress : s?.stellarAddress;
   // A member handles nIN (and USDC) only once the anchor has checked their identity (K1, executive decision 24 Oct); a
   // leader always. Without the check the nIN row and its value in the total stay hidden.
   const nin = leader || lp?.idChecked ? ninHeld : 0;
@@ -227,7 +229,7 @@ export default function A1({ leader, onTasks, onSettings, onHistory, onWalletQr,
           display: 'inline-flex', alignItems: 'center', gap: 8, height: 40, padding: '0 16px',
           borderRadius: R.button, background: C.raised, border: 0, color: C.text, fontWeight: 700,
           fontSize: 14, fontFamily: FONT, cursor: 'pointer',
-        }}><QrIcon color={C.text} />{short(s?.stellarAddress)}</button>
+        }}><QrIcon color={C.text} />{short(shownAddr)}</button>
       </section>
 
       <MessageSlider slides={slides} />
