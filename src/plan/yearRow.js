@@ -58,12 +58,26 @@ export function sowDate(crop, slot, notBefore) {
 
 export const cropOf = (key, cat) => (key === GREEN_MANURE.key ? GREEN_MANURE : isBio(key) ? BIO_MANURES.find((b) => b.key === key) : cat[key]);
 
-/** The row from the crops tapped, in order: { bars: [{ key, slot, whole, sow, end }], dropped: [key] }. A crop with
- *  no room left in the year (or no grow days) is dropped. `free0`: the day the field is free (a crop standing now). */
-export function fill(keys, { seasons, cat, free0 = null, today = null }) {
+// Sugarcane ratoon (29 Nov, executive decision; mirrors nila-sensing plan/engine.ratoon_why): a crop with `after` grows
+// from the stubble, so it follows one of those crops on the same area, from its harvest within a month, in any month,
+// at most `max_ratoons` in a row.
+const RATOON_GAP_DAYS = 31;
+export function ratoonWhy(key, prev, chain, cat) {
+  const c = cat[key];
+  if (!c?.after) return null;
+  if (!c.after.includes(prev)) return 'Follows sugarcane only';
+  if (prev === key && chain >= (c.max_ratoons ?? 2)) return `Ratooned ${chain} times: plant new cane`;
+  return null;
+}
+
+/** The row from the crops tapped, in order: { bars: [{ key, slot, whole, sow, end }], dropped: [key], prev, chain }. A
+ *  crop with no room left in the year (or no grow days) is dropped. `free0`: the day the field is free (a crop standing
+ *  now); `prev0`: the crop before the row and `ratoons0` the ratoons in a row ending with it (29 Nov, plan `before`). */
+export function fill(keys, { seasons, cat, free0 = null, prev0 = null, ratoons0 = 0, today = null }) {
   const slots = slotsOf(seasons);
   const bars = []; const dropped = [];
   let free = day(free0); let next = 0;
+  let prev = prev0; let chain = ratoons0 || 0;
   let bio = null;   // a bio manure tapped, waiting for the crop it goes before (its index in bars)
   const t0 = today ? new Date(today.getFullYear(), today.getMonth(), today.getDate()) : (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); })();
   for (const key of keys) {
@@ -77,6 +91,7 @@ export function fill(keys, { seasons, cat, free0 = null, today = null }) {
       continue;
     }
     if (!c || !(c.days > 0) || next >= slots.length) { dropped.push(key); continue; }
+    if (ratoonWhy(key, prev, chain, cat)) { dropped.push(key); continue; }
     const gm = key === GREEN_MANURE.key;
     let placed = false;
     for (let i = next; i < slots.length; i += 1) {
@@ -84,6 +99,8 @@ export function fill(keys, { seasons, cat, free0 = null, today = null }) {
       const from = gm && (!free || t0 > free) ? t0 : free;
       const sow = sowDate(c, slots[i], from);
       if (!sow) continue;
+      // A ratoon starts from the harvest within a month, or not at all (the stubble is gone).
+      if (c.after && free && sow > addDays(free, RATOON_GAP_DAYS)) break;
       const end = addDays(sow, c.days);
       // A whole-year crop (17 Nov) holds every season after it is sown and runs on into the next year (sugarcane
       // after maize); nothing comes after it on the row.
@@ -102,9 +119,11 @@ export function fill(keys, { seasons, cat, free0 = null, today = null }) {
       free = end; next = c.whole_year ? slots.length : gm ? i : i + 1; placed = true;
       break;
     }
-    if (!placed) dropped.push(key);
+    if (!placed) { dropped.push(key); continue; }
+    chain = c.after ? (prev === key ? chain + 1 : 1) : 0;
+    prev = key;
   }
-  return { bars, dropped };
+  return { bars, dropped, prev, chain };
 }
 /** The node's change for one area: every season that is not locked gets the row's crop sown in it, Green manure, or
  *  nothing (a whole-year crop: every season). */
@@ -133,13 +152,13 @@ export function rowOf(plan, zone) {
   const p = plan?.plan || {};
   const locked = p.locked?.[zone] || {};
   const inZone = (r) => (r.zones || [r.zone]).includes(zone);
-  const items = []; let free = null;
-  const later = (d) => { const t = day(d); if (t && (!free || t > free)) free = t; };
-  for (const st of (p.standing || []).filter((x) => x.zone === zone)) later(st.until);
+  const items = []; let free = null; let prev = null;
+  const later = (d, crop) => { const t = day(d); if (t && (!free || t > free)) { free = t; prev = crop || null; } };
+  for (const st of (p.standing || []).filter((x) => x.zone === zone)) later(st.until, st.crop);
   for (const se of p.seasons || []) {
     for (const r of se.rows.filter(inZone)) {
       if (r.continues) continue;
-      if (locked[se.slot]) { later(r.harvest); continue; }
+      if (locked[se.slot]) { later(r.harvest, r.crop); continue; }
       items.push([r.sow || String(se.start).slice(0, 10), r.crop]);
     }
   }
@@ -147,7 +166,11 @@ export function rowOf(plan, zone) {
   // 19 Nov: a bio manure, on its spreading day, just before its crop.
   for (const b of (p.bio_manure || []).filter((x) => x.zone === zone && !locked[x.slot])) items.push([b.on, `${BIO_PREFIX}${b.type}`]);
   items.sort((a, b) => String(a[0]).localeCompare(String(b[0])));
-  return { keys: items.map(([, k]) => k), free0: free ? iso(free) : null, locked };
+  // 29 Nov: the crop before the row (standing or locked, else the plan's `before`) and its ratoons in a row.
+  const before = p.before?.[zone];
+  const prev0 = prev || before?.crop || null;
+  const ratoons0 = prev0 && prev0 === before?.crop ? (before.ratoons || 0) : (prev0 === 'sugarcane_ratoon' ? 1 : 0);
+  return { keys: items.map(([, k]) => k), free0: free ? iso(free) : null, locked, prev0, ratoons0 };
 }
 
 const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -168,10 +191,11 @@ export function monthRanges(months = []) {
 
 /** Why a crop has no place after the row `keys` (17 Nov): the field is full, its sowing months are in none of the
  *  seasons left, or the field is busy until a later month. Null when it fits. */
-export function whyNoRoom(key, keys, { seasons, cat, free0 = null }) {
+export function whyNoRoom(key, keys, { seasons, cat, free0 = null, prev0 = null, ratoons0 = 0 }) {
   const c = cropOf(key, cat);
-  const now = fill(keys, { seasons, cat, free0 });
-  if (!fill([...keys, key], { seasons, cat, free0 }).dropped.includes(key)) return null;
+  const now = fill(keys, { seasons, cat, free0, prev0, ratoons0 });
+  if (!fill([...keys, key], { seasons, cat, free0, prev0, ratoons0 }).dropped.includes(key)) return null;
+  if (c?.after) return ratoonWhy(key, now.prev, now.chain, cat) || 'Starts within a month of the sugarcane harvest';
   const slots = slotsOf(seasons);
   const real = now.bars.filter((b) => !b.bio);
   const last = real[real.length - 1];

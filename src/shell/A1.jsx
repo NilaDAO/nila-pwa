@@ -14,6 +14,7 @@ import { readContract, sv } from '../stellar/soroban';
 import { ShareRows, useMyLand, useMyShares } from '../loan/MyShares';
 import { loadVoucherCode, ta, typeName, useMyMachine, useVouchers } from '../machine/hooks';
 import { useLpStatus } from '../anchor/hooks';
+import { useUsdcOnKey } from '../stellar/receive';
 import { useFxRate } from './UsdcAsset';
 import { UnionRows, useLeaderSlides } from '../leader/UnionCards';
 import { useLpSlides } from '../anchor/LpOffers';
@@ -118,7 +119,11 @@ export default function A1({ leader, onTasks, onSettings, onHistory, onWalletQr,
   const vOpen = vCode && vCode.until > Date.now() / 1000 && (vouchers.data || []).some((v) => v.token === vCode.token && v.used === vCode.used) ? vCode : null;
   const machine = useMyMachine(s?.stellarAddress).data;
   const lpQ = useLpStatus();
+  // USDC paid to her key from outside Nila, on its way into her account (30 Nov, stellar/receive).
+  const arriving = useUsdcOnKey(!!lpQ.data?.idChecked).data?.usdc || 0;
   const lp = lpQ.data;
+  // The QR button shows the address its QR shows: an ID-checked account's key (G, "Your account", WalletQr).
+  const shownAddr = lp?.idChecked && s?.senderAddress && s.senderAddress !== s.stellarAddress ? s.senderAddress : s?.stellarAddress;
   // A member handles nIN (and USDC) only once the anchor has checked their identity (K1, executive decision 24 Oct); a
   // leader always. Without the check the nIN row and its value in the total stay hidden.
   const nin = leader || lp?.idChecked ? ninHeld : 0;
@@ -224,7 +229,7 @@ export default function A1({ leader, onTasks, onSettings, onHistory, onWalletQr,
           display: 'inline-flex', alignItems: 'center', gap: 8, height: 40, padding: '0 16px',
           borderRadius: R.button, background: C.raised, border: 0, color: C.text, fontWeight: 700,
           fontSize: 14, fontFamily: FONT, cursor: 'pointer',
-        }}><QrIcon color={C.text} />{short(s?.stellarAddress)}</button>
+        }}><QrIcon color={C.text} />{short(shownAddr)}</button>
       </section>
 
       <MessageSlider slides={slides} />
@@ -255,7 +260,7 @@ export default function A1({ leader, onTasks, onSettings, onHistory, onWalletQr,
             to the cash offers. */}
         {leader ? (
           lp?.idChecked
-            ? <Row label="Open USDC" icon={<UsdcTile />} title="USDC" sub="Digital US dollar" value={(lp.usdc || 0).toFixed(2)} valueSub={rate ? `≈ ${inr(usdcInr)}` : ""} onClick={onUsdc} />
+            ? <Row label="Open USDC" icon={<UsdcTile />} title="USDC" sub={arriving ? `${arriving.toFixed(2)} USDC arriving…` : 'Digital US dollar'} value={(lp.usdc || 0).toFixed(2)} valueSub={rate ? `≈ ${inr(usdcInr)}` : ""} onClick={onUsdc} />
             : <Row label="USDC, identity check needed" icon={<UsdcTile />} title="USDC" warn="Identity check (KYC) needed" />
         ) : lp?.idChecked && lp?.trustline && (
           // Only after the identity check (24 Oct rule; 3 Nov fix): a smart account always "has a trustline", so the row
@@ -263,7 +268,7 @@ export default function A1({ leader, onTasks, onSettings, onHistory, onWalletQr,
           // LP positions (31 Oct), the only change on her wallet: a Bring position's USDC is locked in her wallet; a
           // Collect position's USDC is hers, locked with the union.
           <Row label="Open USDC" icon={<UsdcTile />} title="USDC"
-            sub={!lp.position ? 'For cash offers as an LP' : lp.position.kind === 0 ? `Locked for the ${inr(lp.position.inr)} you brought`
+            sub={arriving ? `${arriving.toFixed(2)} USDC arriving…` : !lp.position ? 'For cash offers as an LP' : lp.position.kind === 0 ? `Locked for the ${inr(lp.position.inr)} you brought`
               : `${lp.position.usdc.toFixed(2)} locked with the union for ${inr(lp.position.inr)}`}
             value={lp.usdc.toFixed(2)} valueSub={lp.locked ? `${lp.locked.toFixed(2)} locked` : ''} onClick={onUsdc} />
         )}

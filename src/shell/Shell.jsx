@@ -30,6 +30,7 @@ import CropShare from '../loan/CropShare';
 import CropArea from '../loan/CropArea';
 import IdCheck from '../anchor/IdCheck';
 import { useLpStatus } from '../anchor/hooks';
+import { UsdcSweep } from '../stellar/receive';
 import LeaderSettings from '../leader/LeaderSettings';
 import Settings from './Settings';
 import LeaderTasks, { HandBackFor, PlanFor } from '../leader/LeaderTasks';
@@ -276,6 +277,8 @@ export default function Shell({ leader }) {
     // Every non-map screen sits on the boards' gradient (executive decision 21 Oct); map screens cover it with their map.
     // The map stage lies under the shell (map-central trial): a map sheet makes the shell see-through while it is open.
     <ShellLookCtx.Provider value={lookApi}>
+    {/* USDC paid to her key from outside Nila moves into her account (30 Nov); ID-checked accounts only. */}
+    {idCheck.data?.idChecked && <UsdcSweep />}
     <MapStage>
       <div style={{ minHeight: '100vh', background: look.clear ? 'transparent' : GRADIENT, paddingBottom: look.flush ? 0 : TAB_BAR_HEIGHT + 16,
         pointerEvents: look.through ? 'none' : undefined, position: 'relative', zIndex: 1 }} data-testid="shell">

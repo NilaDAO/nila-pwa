@@ -11,9 +11,9 @@ const lower = (s) => String(s || '').toLowerCase();
 
 /** { tags: { key: [{ text, good }] }, faded: Set, front: Set, sentence } for the crops `list` after the row `keys`.
  *  wells: false = confirmed no well (a high-water crop is faded); hardMonths: her months (1–12) needing money. */
-export function rowAdvice(list, keys, { seasons, cat, free0 = null, wells, hardMonths = [] }) {
+export function rowAdvice(list, keys, { seasons, cat, free0 = null, prev0 = null, ratoons0 = 0, wells, hardMonths = [] }) {
   // A bio manure (19 Nov) is not a crop on the row: the rotation advice looks past it.
-  const bars = fill(keys, { seasons, cat, free0 }).bars.filter((b) => !b.bio);
+  const bars = fill(keys, { seasons, cat, free0, prev0, ratoons0 }).bars.filter((b) => !b.bio);
   const crop = (k) => cropOf(k, cat);
   const last = bars.length ? crop(bars[bars.length - 1].key) : null;
   const lastKey = bars.length ? bars[bars.length - 1].key : null;
@@ -22,8 +22,8 @@ export function rowAdvice(list, keys, { seasons, cat, free0 = null, wells, hardM
   const tag = (k, text, good) => { (tags[k] = tags[k] || []).push({ text, good }); };
   for (const c of list) {
     const k = c.key;
-    const next = fill([...keys, k], { seasons, cat, free0 });
-    if (next.dropped.includes(k)) { tag(k, whyNoRoom(k, keys, { seasons, cat, free0 }), false); faded.add(k); continue; }
+    const next = fill([...keys, k], { seasons, cat, free0, prev0, ratoons0 });
+    if (next.dropped.includes(k)) { tag(k, whyNoRoom(k, keys, { seasons, cat, free0, prev0, ratoons0 }), false); faded.add(k); continue; }
     const bar = next.bars[next.bars.length - 1];
     if (isBio(k)) continue;
     if (k === GREEN_MANURE.key) {

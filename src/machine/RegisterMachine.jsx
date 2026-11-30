@@ -19,7 +19,7 @@ import { Card, CardTitle } from '../loan/AssetParts';
 import CameraView from '../shell/CameraView';
 import { PARTS, useRates } from './hooks';
 import MapCard from '../shell/MapCard';
-import { addressFromQr } from '../leader/unionMembers';
+import { accountFromQr } from '../leader/unionMembers';
 import { accountOfQr } from '../stellar/session';
 
 // Walk order (machines/photos.py LABELS): Front first, then round. Grid: 3×3 with the machine in the middle.
@@ -110,7 +110,11 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
     return page('Register a machine', () => setScanning(false), (
       <Card label="Scan the owner's wallet QR">
         {/* Her wallet QR or her help QR (NILA:S:, 3 Nov): the scan only names the owner, so no session starts. */}
-        <CameraView mode="qr" title="Scan the owner's QR" onText={(t) => { setScanning(false); register(accountOfQr(t) || addressFromQr(t)); }} />
+        <CameraView mode="qr" title="Scan the owner's QR" onText={async (t) => {
+          setScanning(false);
+          const a = accountOfQr(t) || await accountFromQr(cfg, t);
+          if (a === null) setError('This is not a Nila account.'); else register(a);
+        }} />
       </Card>
     ));
   }

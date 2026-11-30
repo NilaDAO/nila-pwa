@@ -711,6 +711,25 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
       </Sheet>
     );
   }
+  // 30 Nov (executive decision): what is on her land now, and joining areas, is the first question, then the 5 short
+  // ones; the last of them makes the plan. 17 Nov's strips, trees and water presets are set here.
+  const toAreas = () => { setError(undefined); setLeftOut(new Set()); setMergeTo({}); setPicked([]); setCardLow([false, Date.now()]);
+    setGrowing((g) => ({ ...presets(areasOf(record), growingNow(record, catalogue.data?.crops), g), ...g })); setStep('leaveout'); };
+  const finalOf = (z) => { const seen = new Set([z]); let t = mergeTo[z]; while (t && mergeTo[t] && !seen.has(t)) { seen.add(t); t = mergeTo[t]; } return t; };
+  const rootOf = (z) => (mergeTo[z] ? finalOf(z) : z);
+  const makePlan = async (cash) => {
+    setError(undefined); setCashGiven(cash);
+    try {
+      // Every part of a joined area carries the area's answer (the node reads `growing` per area).
+      const grow = { ...growing };
+      for (const z of zoneOrder) if (rootOf(z) !== z && growing[rootOf(z)]) grow[z] = growing[rootOf(z)];
+      const intake = { crops: [...crops], cows: COWS[cows], hard_months: months, land_role: LAND_ROLE[role], growing: grow };
+      if (cash != null) intake.farm_cash_now = cash;
+      const merge = Object.fromEntries(Object.keys(mergeTo).map((z) => [z, finalOf(z)]));
+      const r = await submit.mutateAsync({ intake, exclude: [], merge });
+      setJobId(r.job_id); setStep('making');
+    } catch (e) { setError(e.message); }
+  };
   if (at === 'intro') {
     return (
       <Sheet map={map} landName={name} title="What is a crop plan?">
@@ -720,12 +739,12 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
           ['Better soil, bigger harvests', 'Changing crops and keeping the soil covered makes it richer. Harvests grow year after year.'],
         ]} />
         <p style={{ ...muted, textAlign: 'center' }}>First, 4 short questions.</p>
-        <Primary onClick={() => setStep('crops')}>Start</Primary>
+        <Primary onClick={toAreas}>Start</Primary>
       </Sheet>
     );
   }
   if (at === 'crops') {
-    return <CropsStep map={map} name={name} onBack={back('intro')} record={record} catalogue={catalogue.data?.crops || []} growing={growing}
+    return <CropsStep map={map} name={name} onBack={back('leaveout')} record={record} catalogue={catalogue.data?.crops || []} growing={growing}
       crops={crops} setCrops={setCrops} onContinue={() => setStep('role')} />;
   }
   if (at === 'role') {
@@ -771,10 +790,8 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
   if (at === 'farmcash') {
     // CP7b, her farm business's money now (executive decision 21 Oct). DESIGN GAP: no board. Optional and skippable:
     // skipped = no farm_cash_now at all (the cash flow starts at ₹0; nothing assumes or mentions her farm's money).
-    // Then the areas to leave out (5 Nov), the last step before the plan is made.
-    const make = (amount) => { setError(undefined); setCashGiven(amount); setLeftOut(new Set()); setMergeTo({}); setPicked([]); setCardLow([false, Date.now()]);
-      // 17 Nov: strips, trees and water preset (areaPresets); she changes any with one tap.
-      setGrowing((g) => ({ ...presets(areasOf(record), growingNow(record, catalogue.data?.crops), g), ...g })); setStep('leaveout'); };
+    // 30 Nov: the last question; it makes the plan (the areas screen comes first now).
+    const make = (amount) => makePlan(amount);
     const n = Number(farmCash.replace(/[^0-9]/g, ''));
     const given = farmCash.trim() !== '' && Number.isFinite(n);
     return (
@@ -796,12 +813,10 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
     );
   }
   if (at === 'leaveout') {
-    // What is on your land now (17 Nov, executive decision): one map-led screen, the last step before the plan. She
+    // What is on your land now (17 Nov, executive decision; the first question since 30 Nov): one map-led screen. She
     // taps one or more areas (the card comes up), sets a land cover or a crop for all of them at once (the card goes
     // down again while an area is still to set), and may join touching areas into one. A land cover keeps an area out
     // of the plan (no separate Leave out); joined areas are one area in this plan only, never stored with her land.
-    const finalOf = (z) => { const seen = new Set([z]); let t = mergeTo[z]; while (t && mergeTo[t] && !seen.has(t)) { seen.add(t); t = mergeTo[t]; } return t; };
-    const rootOf = (z) => (mergeTo[z] ? finalOf(z) : z);
     const groupOf = (r) => zoneOrder.filter((z) => rootOf(z) === r);
     const roots = zoneOrder.filter((z) => rootOf(z) === z);
     const now = growingNow(record, catalogue.data?.crops);
@@ -809,19 +824,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
     const isSet = (r) => !!growing[r] || (!!now[r] && !now[r].unknown);
     const toSet = roots.filter((r) => !isSet(r));
     const nowLabels = nowLabelsOf(record, catalogue.data?.crops, growing);
-    const make = async () => {
-      setError(undefined);
-      try {
-        // Every part of a joined area carries the area's answer (the node reads `growing` per area).
-        const grow = { ...growing };
-        for (const z of zoneOrder) if (rootOf(z) !== z && growing[rootOf(z)]) grow[z] = growing[rootOf(z)];
-        const intake = { crops: [...crops], cows: COWS[cows], hard_months: months, land_role: LAND_ROLE[role], growing: grow };
-        if (cashGiven != null) intake.farm_cash_now = cashGiven;
-        const merge = Object.fromEntries(Object.keys(mergeTo).map((z) => [z, finalOf(z)]));
-        const r = await submit.mutateAsync({ intake, exclude: [], merge });
-        setJobId(r.job_id); setStep('making');
-      } catch (e) { setError(e.message); }
-    };
+    const make = () => { setError(undefined); setStep('crops'); };
     // After a pick: down to the map while an area is still to set, else up with the button.
     const settle = (left) => { setPicked([]); setCardLow([left > 0, Date.now()]); };
     const tap = (z) => {
@@ -878,7 +881,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
     const title = picked.length === 1 ? areaName(picked[0]) : `${picked.length} areas selected`;
     return (
       <Sheet map={record ? <AreaMap record={record} labels={labels} onSelect={tap}
-        fitBottom={Math.round(window.innerHeight / 2) + 72} /> : map} landName={name} onBack={picked.length ? () => settle(toSet.length) : back('farmcash')}
+        fitBottom={Math.round(window.innerHeight / 2) + 72} /> : map} landName={name} onBack={picked.length ? () => settle(toSet.length) : back('intro')}
         low={cardLow[0]} lowKey={cardLow[1]}>
         {picked.length ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -908,7 +911,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
             <p style={{ ...muted, textAlign: 'center' }}>Tap one or more areas on the map.</p>
             {toSet.length > 0 && <p style={{ ...muted, textAlign: 'center', margin: '4px 0 0', color: C.coral }}>{toSet.length} not set yet</p>}
             {error && <p style={{ color: C.coral }}>{error}</p>}
-            <Primary disabled={toSet.length > 0 || submit.isPending} onClick={make}>{forLand ? 'Make the crop plan' : 'Make my crop plan'}</Primary>
+            <Primary disabled={toSet.length > 0} onClick={make}>Continue</Primary>
           </>
         )}
       </Sheet>
@@ -919,7 +922,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
       // No farm name over the wait (26 Oct): the card's header says whose plan is made (a leader for a member: the name).
       <Sheet map={map} title={forLand ? 'Making the crop plan' : 'Making your crop plan'} noSettings>
         <Making label={forLand ? 'Making the crop plan' : undefined} jobId={jobId} onDone={(pid) => { setMadeId(pid); qc.invalidateQueries({ queryKey: qkPlan.plan(landId) }); setStep(afterMake); setAfterMake('why'); }}
-          onError={(e) => { setError(e); setStep('leaveout'); }} />
+          onError={(e) => { setError(e); setStep('farmcash'); }} />
       </Sheet>
     );
   }
@@ -994,7 +997,10 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
     const z0 = editSel[0];
       const bases = Object.fromEntries(editSel.map((z) => [z, rowOf(plan, z)]));
       const free0 = editSel.map((z) => bases[z].free0).filter(Boolean).sort().pop() || null;
-      const { bars } = fill(rowKeys, { seasons: ss, cat: names, free0 });
+      // 29 Nov: a ratoon on the row follows the crop before it; areas edited together share it only when they agree.
+      const prevs = [...new Set(editSel.map((z) => bases[z].prev0))];
+      const before0 = prevs.length === 1 ? { prev0: prevs[0], ratoons0: Math.max(...editSel.map((z) => bases[z].ratoons0 || 0)) } : {};
+      const { bars } = fill(rowKeys, { seasons: ss, cat: names, free0, ...before0 });
       const toggle = (z) => {
         if (!z || saving) return;
         const next = editSel.includes(z) ? editSel.filter((x) => x !== z) : [...editSel, z];
@@ -1008,8 +1014,8 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
         if ((isBio(key) || key === GREEN_MANURE.key) && crops.length) { setPeg(peg === key ? null : key); setRowNote(undefined); return; }
         setPeg(null);
         const keys = [...rowKeys, key];
-        if (fill(keys, { seasons: ss, cat: names, free0 }).dropped.includes(key)) {
-          setRowNote(`${cropOf(key, names).name}: ${whyNoRoom(key, rowKeys, { seasons: ss, cat: names, free0 }).replace(/^./, (x) => x.toLowerCase())}.`); return;
+        if (fill(keys, { seasons: ss, cat: names, free0, ...before0 }).dropped.includes(key)) {
+          setRowNote(`${cropOf(key, names).name}: ${whyNoRoom(key, rowKeys, { seasons: ss, cat: names, free0, ...before0 }).replace(/^./, (x) => x.toLowerCase())}.`); return;
         }
         setRowKeys(keys); setRowNote(undefined);
       };
@@ -1020,7 +1026,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
             const next = pegBio(rowKeys, i, peg);
             // No room for it before that crop (the field is busy up to its sowing): said, the row unchanged.
             // Only the manure itself counts: a crop outside the crop list on the row is dropped by the row anyway.
-            if (fill(next, { seasons: ss, cat: names, free0 }).dropped.includes(peg)) {
+            if (fill(next, { seasons: ss, cat: names, free0, ...before0 }).dropped.includes(peg)) {
               setPeg(null); setRowNote(`${cropOf(peg, names).name}: no room before ${String(names[bars[i].key]?.name || bars[i].key).toLowerCase()}.`); return;
             }
             setRowKeys(next);
@@ -1034,7 +1040,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
         setError(undefined);
         // 19 Nov: a bio manure goes before a crop; without one after it there is nothing to send it with.
         if (bars.some((b) => b.waiting)) { setRowNote('Add the crop the manure goes before.'); return; }
-        const changes = Object.fromEntries(editSel.map((z) => [z, toChanges(fill(rowKeys, { seasons: ss, cat: names, free0: bases[z].free0 }).bars, ss, bases[z].locked)]));
+        const changes = Object.fromEntries(editSel.map((z) => [z, toChanges(fill(rowKeys, { seasons: ss, cat: names, free0: bases[z].free0, prev0: bases[z].prev0, ratoons0: bases[z].ratoons0 }).bars, ss, bases[z].locked)]));
         try {
           const res = await revise.mutateAsync({ planId: plan.id, note: '', changes });
           setSaveJob(res.job_id);   // the edit closes when the new plan is read (the save job's effect)
@@ -1047,7 +1053,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
       const cropsList = [...mine.map((k) => names[k]), ...sortedCrops(catalogue.data?.crops || []).filter((c) => !mine.includes(c.key))];
       const list = rowTab === 'manures' ? [GREEN_MANURE, ...BIO_MANURES] : cropsList;
       // Advice by code (17 Nov): tags, faded and advised crops, one sentence; every crop can still be tapped.
-      const advice = rowAdvice(list, rowKeys, { seasons: ss, cat: names, free0, wells: plan.plan.inputs?.wells, hardMonths: plan.plan.intake?.hard_months || [] });
+      const advice = rowAdvice(list, rowKeys, { seasons: ss, cat: names, free0, ...before0, wells: plan.plan.inputs?.wells, hardMonths: plan.plan.intake?.hard_months || [] });
       const shownList = ordered(list, advice);
       const selLabels = Object.fromEntries(Object.entries(labels).map(([z, l]) => [z, editSel.includes(z) ? { ...l, sel: true } : l]));
       const slots0 = slotsOf(ss)[0]?.start;

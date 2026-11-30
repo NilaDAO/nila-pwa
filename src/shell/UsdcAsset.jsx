@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import AssetSwapLayout, { AssetForm, SwapTarget, assetCard, money } from './AssetSwapLayout';
 import { useLpStatus, useUsdcTrustline } from '../anchor/hooks';
+import { useUsdcOnKey } from '../stellar/receive';
 import { useNilaSigner } from '../wallet/signer';
 import { useStellarConfig } from '../stellar/hooks';
 import { readContract, sv } from '../stellar/soroban';
@@ -44,6 +45,8 @@ export default function UsdcAsset({ onBack, leader = true }) {
   const lp = useLpStatus().data;
   const trust = useUsdcTrustline();
   const rate = useFxRate().data;
+  // USDC paid to her key from outside Nila, on its way into her account (30 Nov, stellar/receive).
+  const arriving = useUsdcOnKey(!!lp?.idChecked).data?.usdc || 0;
   const tx = useSorobanTx();
   const canSwap = leader || (!!lp?.idChecked && !!lp?.member);
   const union = s?.stellarAccount?.union || cfg?.union;
@@ -102,9 +105,10 @@ export default function UsdcAsset({ onBack, leader = true }) {
   return (
     <AssetSwapLayout onBack={onBack} icon={<UsdcTile size={72} />} name="USDC" sub={`Digital US dollar${rate ? ` · ₹${money(rate)}` : ''}`}
       amount={lp ? money(total) : '…'} value={rate ? `₹${money(total * rate, 0)}` : null}
-      head={noLine && (
+      head={(noLine || arriving > 0) && (
         <>
-          <Primary disabled={trust.isPending} onClick={() => trust.mutate()}>{trust.isPending ? 'Opening your USDC account…' : 'Open your USDC account'}</Primary>
+          {arriving > 0 && <p style={{ color: C.muted, fontSize: 14, margin: 0 }}>{`${money(arriving)} USDC arriving…`}</p>}
+          {noLine && <Primary disabled={trust.isPending} onClick={() => trust.mutate()}>{trust.isPending ? 'Opening your USDC account…' : 'Open your USDC account'}</Primary>}
           {trust.isError && <p style={{ color: C.coral, fontSize: 14 }}>{trust.error.message}</p>}
         </>
       )}

@@ -15,7 +15,9 @@ import { SkeletonRows, UpdatingDot } from '../shell/Skeleton';
 import CameraView from '../shell/CameraView';
 import ListRow from '../shell/ListRow';
 import { inr } from '../plan/ui';
-import { addressFromQr, useUnionMembers } from './unionMembers';
+import { accountFromQr, addressFromQr, useUnionMembers } from './unionMembers';
+import { useStellarConfig } from '../stellar/hooks';
+import { accountOf } from '../stellar/account';
 import { scannedNewMember } from './AddMember';
 import { memberOfQr } from '../stellar/session';
 import { useLeaderMap } from './unionMap';
@@ -46,7 +48,10 @@ export default function Members({ go }) {
   // 13 Nov: the row's title is the name alone (the farm name when there is none); the farm name is the subtitle.
   const personal = (m) => (m.address && book.data?.names.get(m.address)?.name) || m.label;
   // A pasted help QR or address finds the member by account (26 Oct).
-  const needle = (addressFromQr(q.trim()) || q.trim()).toLowerCase();
+  const { data: cfg } = useStellarConfig();
+  const pasted = addressFromQr(q.trim());
+  // A pasted key (G…, an ID-checked account's QR, 30 Nov) finds the account that follows from it.
+  const needle = ((/^G/.test(pasted) && cfg && accountOf(cfg, pasted)) || pasted || q.trim()).toLowerCase();
   // A member holds a land title (24 Oct); people still onboarding (keypad link, fields sent, title on its way) are
   // listed under "Joining"; anyone else (no title and no onboarding, e.g. a test borrower) is not listed.
   const match = (m) => !needle || [m.label, book.data?.names.get(m.address)?.name, m.name, m.phone, m.address, ...m.lands.map(String)].some((v) => String(v || '').toLowerCase().includes(needle));
@@ -55,12 +60,12 @@ export default function Members({ go }) {
   const list = membersAll.filter(match);
   const joining = all.filter(joiningOf).filter(match);
   const left = list.length - n;
-  const onQr = (text) => {
+  const onQr = async (text) => {
     setScan(false);
     // Her crop agreement QR (her Ready share, 23 Oct): straight to L11 with that share picked.
     const share = /^nila:share:(\w+):/.exec(String(text || '').trim());
     if (share) { go(`loan/${share[1]}`); return; }
-    const g = addressFromQr(text);
+    const g = await accountFromQr(cfg, text);
     const m = g && all.find((x) => x.address === g);
     if (m) { pick(m.key); return; }
     // Someone not in the list yet (29 Oct): an assist-mode smartphone's QR carries the Polygon address, so the
