@@ -22,7 +22,7 @@ import { Notice, Primary } from '../plan/ui';
 import { useInviteLink, useKeypadClient, useKeypadMember } from '../keypad/hooks';
 import { useBorderClient, useSendFieldPoints } from '../border/hooks';
 import { PointsStep, clearPoints, readPoints } from '../border/SendLocation';
-import { addLocalMember, addressFromQr } from './unionMembers';
+import { accountFromQr, addLocalMember, addressFromQr } from './unionMembers';
 import { Loading } from '../register/Boot';
 import PhoneField, { phoneOk, phoneValue } from '../register/PhoneField';
 import { useBookActions } from '../union/hooks';
@@ -119,16 +119,19 @@ export default function AddMember({ id, go }) {
   const [phone, setPhone] = useState('+91');
   const ok = name.trim() && phoneOk(phone);
   const qc = useQueryClient();
+  const { data: cfg } = useStellarConfig();
   // 26 Nov: a member who shows a QR (a self-mode sign-up, or a smartphone member) is added from it, as from the
   // Members scan: the QR says which kind it is.
   const [scan, setScan] = useState(false);
   const [scanMsg, setScanMsg] = useState('');
-  const onQr = (text) => {
+  const onQr = async (text) => {
     const n = memberOfQr(text);
     if (n) { scannedNewMember(n); go('tasks/member/qr'); return; }
     // 26 Nov: a joined member's plain account (a self-mode member after the join, no title yet) who is not in the list:
     // the same name, number and field points, for her account.
-    const g = addressFromQr(text);
+    // 30 Nov: an ID-checked member's wallet QR shows her key (G), taken for the account behind it.
+    const a = addressFromQr(text);
+    const g = a && /^G/.test(a) ? ((await accountFromQr(cfg, text)) || a) : a;
     const known = g && (qc.getQueriesData({ queryKey: ['stellar', 'unionMembers'] })
       .some(([, list]) => Array.isArray(list) && list.some((x) => x.address === g && (x.lands?.length || x.job))));
     if (g && /^C/.test(g) && !known) { scannedNewMember({ account: g, polygon: '', join: null }); go('tasks/member/qr'); return; }
