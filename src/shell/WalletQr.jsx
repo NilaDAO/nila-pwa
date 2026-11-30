@@ -11,6 +11,8 @@ import { isDeployed } from '../stellar/soroban';
 import { C, FONT, R, TAB_BAR_HEIGHT } from './tokens';
 import HelpQr from '../loan/HelpQr';
 import { NoteBar } from '../loan/AssetParts';
+import { useLpStatus } from '../anchor/hooks';
+import { useAddUsdcLine, useUsdcOnKey } from '../stellar/receive';
 
 const SHADOW = 'rgba(0,0,0,0.15) 0 12px 10px 0, rgba(0,0,0,0.06) 0 5px 12px 2px';
 const short = (a) => (a ? `${a.slice(0, 4)}…${a.slice(-4)}` : '…');
@@ -37,20 +39,34 @@ export default function WalletQr({ onBack, leader, note }) {
 
 function AccountQr({ onBack, note }) {
   const s = useNilaSigner();
-  const addr = s?.stellarAddress;
+  // Receive from outside Nila (30 Nov): an ID-checked account shows her key's own G, the one any wallet or exchange
+  // can pay USDC to; the app moves it into her account (stellar/receive). Named "your account" only: she need not know
+  // the account from its key. Scans inside Nila take the G for the account behind it.
+  const checked = !!useLpStatus().data?.idChecked && !!s?.senderAddress && s.senderAddress !== s.stellarAddress;
+  const onKey = useUsdcOnKey(checked);
+  const addLine = useAddUsdcLine();
+  const needsLine = checked && onKey.data && !onKey.data.line;
+  useEffect(() => { if (needsLine && addLine.isIdle) addLine.mutate(); }, [needsLine, addLine]);
+  const addr = checked ? s.senderAddress : s?.stellarAddress;
   const [img, setImg] = useState();
   useEffect(() => { if (addr) QRCode.toDataURL(addr, { width: 400, margin: 0, errorCorrectionLevel: 'L' }).then(setImg); }, [addr]);
   return (
     <MapCard style={{ padding: '0 8px', fontFamily: FONT, color: C.text, minHeight: `calc(100dvh - ${TAB_BAR_HEIGHT + 16}px)`, display: 'flex', flexDirection: 'column' }}
-      header={{ title: 'Your account number', onBack, onSettings: () => { window.location.hash = '#/settings'; } }}>
+      header={{ title: checked ? 'Your account' : 'Your account number', onBack, onSettings: () => { window.location.hash = '#/settings'; } }}>
       <section aria-label="Wallet QR code" style={{ background: C.ink, borderRadius: 24, boxShadow: SHADOW, padding: 22, boxSizing: 'border-box',
         display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, marginBottom: 140 }}>
         <div style={{ width: '100%', aspectRatio: '1', borderRadius: 9999, background: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           {img && <img src={img} alt="Wallet address QR code" style={{ width: '62%', height: '62%', imageRendering: 'pixelated' }} />}
         </div>
         <AddressCopy addr={addr} />
+        {needsLine && !addLine.isError && <p style={{ margin: 0, color: C.muted, fontSize: 14 }}>Getting your account ready…</p>}
+        {needsLine && addLine.isError && (
+          <p style={{ margin: 0, color: C.coral, fontSize: 14 }}>Your account cannot take USDC yet. Ask your union to top up your XLM, then open this again.</p>
+        )}
       </section>
-      <NoteBar>{note || 'Your wallet address. The union uses it to give you nIN and vouchers.'}</NoteBar>
+      <NoteBar>{note || (checked
+        ? 'Your account. Anyone can send you USDC here, from any wallet or exchange on Stellar. Your union scans it to give you nIN and vouchers.'
+        : 'Your wallet address. The union uses it to give you nIN and vouchers.')}</NoteBar>
     </MapCard>
   );
 }

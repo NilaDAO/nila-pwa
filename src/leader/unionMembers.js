@@ -19,6 +19,7 @@ import { useNilaSigner } from '../wallet/signer';
 import { opensOf } from '../loan/MyShares';
 import { keptGet, keptPut } from '../shell/kept';
 import { accountOfQr } from '../stellar/session';
+import { scannedAccount } from '../stellar/receive';
 
 const U = 10_000_000;
 const n = (v) => Number(BigInt(v ?? 0)) / U;
@@ -305,3 +306,10 @@ export function useLoanDues(loans) {
 /** Her wallet QR (A1a: a Stellar address, possibly as a stellar: / web+stellar: URI) → that address. */
 // An address QR, a pasted address, or the member's help QR (26 Oct: the one QR at the office carries the account).
 export const addressFromQr = (text) => accountOfQr(text) || (String(text || '').match(/[GC][A-Z2-7]{55}/) || [])[0] || '';
+
+/** As addressFromQr, but a G… (an ID-checked account's QR shows her key, 30 Nov) gives the account behind it: '' when the
+ *  QR has no address, null when the address has no Nila account. */
+export async function accountFromQr(cfg, text) {
+  const a = addressFromQr(text);
+  return a ? scannedAccount(cfg, a) : '';
+}

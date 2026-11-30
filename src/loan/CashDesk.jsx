@@ -21,7 +21,7 @@ import RegisterMachine from '../machine/RegisterMachine';
 import { ScanLp } from '../anchor/LeaderLp';
 import CashBoard from '../leader/CashBoard';
 import CameraView from '../shell/CameraView';
-import { addressFromQr, useUnionMembers } from '../leader/unionMembers';
+import { accountFromQr, useUnionMembers } from '../leader/unionMembers';
 import { overRoom, useDeskRoom } from './deskRoom';
 import { Secondary } from './AssetParts';
 import { loanOf, owedOf } from './owed';
@@ -179,13 +179,14 @@ function Scan({ purpose, onBack, initialMember = '', initialToken, initialAmount
  *  account; her crop agreement QR (`nila:share:<plan>_<token>:<her G>`) gives her account and that share. */
 function ScanHer({ title, note, shareOnly, onFound, onBack }) {
   const [error, setError] = useState();
-  const read = (text) => {
+  const { data: cfg } = useStellarConfig();
+  const read = async (text) => {
     const t = String(text || '').trim();
     const share = /^nila:share:(\w+?)_(\w+):([GC][A-Z2-7]{55})$/.exec(t);
     if (share) { onFound({ who: share[3], plan: share[1], token: share[2] }); return; }
     if (shareOnly) { setError('Scan the crop agreement QR (a Ready crop agreement in Assets).'); return; }
-    const g = addressFromQr(t);
-    if (g) onFound({ who: g }); else setError('This is not a member QR.');
+    const g = await accountFromQr(cfg, t);
+    if (g) onFound({ who: g }); else setError(g === null ? 'This is not a Nila account.' : 'This is not a member QR.');
   };
   return (
     <DeskCard title={title} onBack={onBack}>
