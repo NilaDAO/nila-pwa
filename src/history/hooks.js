@@ -85,7 +85,7 @@ async function stellarRows(cfg, sender, account) {
     if (op.type !== 'invoke_host_function') continue;
     const fn = callName(op);
     // fund_core's claim (30 Oct) is a withdrawal; machinery's claim is a machine job.
-    const [title, sub] = (fn === 'claim' && params(op)[0] === cfg.contracts?.fund_core ? CALLS.claim_junior : CALLS[fn])
+    let [title, sub] = (fn === 'claim' && params(op)[0] === cfg.contracts?.fund_core ? CALLS.claim_junior : CALLS[fn])
       || [fn.replace(/_/g, ' ') || 'Contract call', ''];
     // Her nIN / USDC moved by the call (SAC balance changes).
     let nin = 0; let usdc = 0;
@@ -96,6 +96,8 @@ async function stellarRows(cfg, sender, account) {
       if (c.asset_code === ninCode && c.asset_issuer === ninIssuer) nin += sign * n(c.amount);
       if (c.asset_code === usdcCode && c.asset_issuer === usdcIssuer) usdc += sign * n(c.amount);
     }
+    // Receive from outside Nila (30 Nov): USDC paid to her key, moved into her account by the app (usdc.transfer).
+    if (fn === 'transfer' && usdc > 0 && !nin) { title = 'USDC received'; sub = 'From outside Nila'; }
     const amount = nin ? `${nin > 0 ? '+' : '−'}${Math.abs(nin).toLocaleString('en-IN')} nIN`
       : usdc ? `${usdc > 0 ? '+' : '−'}${Math.abs(usdc).toFixed(2)} USDC` : amountFromArgs(fn, params(op));
     rows.push({ id: op.id, at, title, sub, amount, chain: 'stellar', hash: op.transaction_hash });

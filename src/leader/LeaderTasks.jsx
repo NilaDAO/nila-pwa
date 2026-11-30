@@ -19,7 +19,8 @@ import ListRow, { ListSection, ScreenHeader } from '../shell/ListRow';
 import MapCard from '../shell/MapCard';
 import { BanknoteIcon, CalendarIcon, CropIcon, PayOutIcon, PinIcon, RepayIcon, RupeeIcon, TractorIcon, UserPlusIcon } from '../shell/icons';
 import { useKnownMembers, useLeaderTodo, useUnionCash } from './hooks';
-import { addressFromQr, useUnionMembers } from './unionMembers';
+import { accountFromQr, useUnionMembers } from './unionMembers';
+import { useStellarConfig } from '../stellar/hooks';
 import CameraView from '../shell/CameraView';
 import DeskCard from '../shell/DeskCard';
 import { ReadyShareRows, useMyShares } from '../loan/MyShares';
@@ -58,10 +59,11 @@ export function PlanFor({ go }) {
   const [error, setError] = useState();
   const [tries, setTries] = useState(0);
   const [otp, setOtp] = useState(false);
-  const onText = (t) => {
-    const a = addressFromQr(t);
+  const { data: cfg } = useStellarConfig();
+  const onText = async (t) => {
+    const a = await accountFromQr(cfg, t);
     const m = a && (members.data || []).find((x) => x.address === a);
-    if (!m) { setError(a ? 'Not a member of your union.' : 'This is not a member\'s QR.'); setTries((x) => x + 1); return; }
+    if (!m) { setError(a ? 'Not a member of your union.' : a === null ? 'This is not a Nila account.' : 'This is not a member\'s QR.'); setTries((x) => x + 1); return; }
     if (!(m.titleId || m.lands?.length)) { setError('This member has no land title yet.'); setTries((x) => x + 1); return; }
     go(`memberplan/${m.route}`);
   };
