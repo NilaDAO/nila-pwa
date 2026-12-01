@@ -94,7 +94,8 @@ export function cropLook(key, crops = []) {
 }
 
 /** 1 Dec: a sugarcane ratoon's bar is its colour with thin dark stripes, so it is not taken for a new planting. */
-export const cropFill = (key, colour) => (/ratoon/i.test(String(key || ''))
+export const isRatoon = (key) => /ratoon/i.test(String(key || ''));
+export const cropFill = (key, colour) => (isRatoon(key)
   ? `repeating-linear-gradient(135deg, ${colour} 0 7px, rgba(0,0,0,0.35) 7px 9px)` : colour);
 
 /** The record's finished cycles (12 Nov: plan history): those on an area that overlap plan year y0. */
@@ -120,7 +121,7 @@ export function pastLabels(record, zones, y0, crops) {
     const best = pastCycles(record, z, y0).sort((x, y) => days(y) - days(x))[0];
     if (!best) continue;
     const look = cropLook(best.crop_type, crops);
-    out[z] = { text: look.name, sub: yearLabel(null, y0), colour: look.colour, unknown: !best.crop_type };
+    out[z] = { text: look.name, sub: yearLabel(null, y0), colour: look.colour, unknown: !best.crop_type, ratoon: isRatoon(best.crop_type) };
   }
   return out;
 }
