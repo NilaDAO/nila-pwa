@@ -117,13 +117,14 @@ export default function Members({ go }) {
           </div>
         )}
         {msg && <span style={{ color: C.coral, fontWeight: 700 }}>{msg}</span>}
-        {/* Joining first (13 Nov): the members who still need the leader (link, points, a new title) come before the rest. */}
+        {/* Joining first (13 Nov): the members who still need the leader (link, points, a new title) come before the rest.
+            1 Dec: by the contact book's name too, as the members below (a removed member's row showed the farm name). */}
         {joining.length > 0 && (
           <>
             <span style={{ color: C.muted, fontWeight: 700, paddingTop: 4 }}>Joining · {joining.length}</span>
             <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', borderTop: `1px solid ${C.raised}` }}>
               {joining.map((m, i) => (
-                <ListRow key={m.key} first={i === 0} title={m.label} sub={<span style={{ color: C.muted }}>{m.note || 'SMS sent'}</span>}
+                <ListRow key={m.key} first={i === 0} title={personal(m)} sub={<span style={{ color: C.muted }}>{m.note || 'SMS sent'}</span>}
                   onClick={() => pick(m.key)} />
               ))}
             </ul>
