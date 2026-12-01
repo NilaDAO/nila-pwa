@@ -203,7 +203,7 @@ export function AccountCard() {
   );
 }
 
-/** Reset account, as the current app does (features/wallet/Settings.js handleLogout): clear the field-registration
+/** Reset account, as the old Polygon app did (its handleLogout, removed 1 Dec): clear the field-registration
  *  leftovers and the offsite cookie, fire the IndexedDB wipe and reload at once — the delete stays blocked while the
  *  app holds the DB open, and the reload is what closes it, so it is never awaited. */
 function resetAccount() {

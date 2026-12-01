@@ -97,6 +97,9 @@ export const ringsOf = (g) => (g?.type === 'Polygon' ? [g.coordinates[0]] : g?.t
 /** Stripes across a polygon (18 Nov: two crops on one area in a season, e.g. green manure then sugarcane): diagonal
  *  lines, cut to the polygon with its holes (even-odd), as [[lng, lat], [lng, lat]] segments. Google Maps fills no
  *  pattern, so the second crop's colour is drawn as these lines over the first crop's fill. */
+// 1 Dec: the dots on a sugarcane ratoon's area (dark, small: its fill stays the cane colour).
+const RATOON_LINE = '#10180A';
+
 export function stripes(poly, n = 14, dir = 1, every = 0) {
   const rings = (poly || []).filter((r) => r.length > 2);
   if (!rings.length) return [];
@@ -272,6 +275,12 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
           stripes(poly0).forEach(([a, b]) => drawn.current.push(new g.Polyline({ map: m, path: [{ lat: a[1], lng: a[0] }, { lat: b[1], lng: b[0] }],
             clickable: false, zIndex: 2, strokeColor: lab.stripe, strokeOpacity: faded ? FADE : 0.9, strokeWeight: 3 })));
         }
+        // lab.ratoon (1 Dec): a sugarcane ratoon, rows of small dark dots over its fill (as on its bar; hatching is manure).
+        if (lab.ratoon) {
+          stripes(poly0).forEach(([a, b]) => drawn.current.push(new g.Polyline({ map: m, path: [{ lat: a[1], lng: a[0] }, { lat: b[1], lng: b[0] }],
+            clickable: false, zIndex: 2, strokeOpacity: 0,
+            icons: [{ icon: { path: g.SymbolPath.CIRCLE, scale: 1.5, strokeWeight: 0, fillColor: RATOON_LINE, fillOpacity: faded ? FADE : 0.7 }, offset: '0', repeat: '9px' }] })));
+        }
         // lab.cross (19 Nov): a bio manure before the crop this season, single lines in its colour.
         if (lab.cross) {
           stripes(poly0, 0, -1, MANURE_STEP).forEach(([a, b]) => drawn.current.push(new g.Polyline({ map: m, path: [{ lat: a[1], lng: a[0] }, { lat: b[1], lng: b[0] }],
@@ -379,6 +388,10 @@ function LeafletAreaMap({ record, labels = {}, height = 220, selected = null, fo
       if (lab.stripe) {   // 18 Nov: as on the Google map, the second crop's colour as stripes
         polysOf(z.geometry).forEach((poly0) => stripes(poly0).forEach(([a, b]) => L.polyline([[a[1], a[0]], [b[1], b[0]]],
           { color: lab.stripe, weight: 3, opacity: faded ? FADE : 0.9, interactive: false }).addTo(group)));
+      }
+      if (lab.ratoon) {   // 1 Dec: a sugarcane ratoon, rows of small dark dots (as on the Google map)
+        polysOf(z.geometry).forEach((poly0) => stripes(poly0).forEach(([a, b]) => L.polyline([[a[1], a[0]], [b[1], b[0]]],
+          { color: RATOON_LINE, weight: 3, dashArray: '0 9', lineCap: 'round', opacity: faded ? FADE : 0.7, interactive: false }).addTo(group)));
       }
       if (lab.cross) {    // 19 Nov: a bio manure, single lines in its colour
         polysOf(z.geometry).forEach((poly0) => stripes(poly0, 0, -1, MANURE_STEP).forEach(([a, b]) => L.polyline([[a[1], a[0]], [b[1], b[0]]],

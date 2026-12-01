@@ -1,6 +1,6 @@
 // DEVIATION from the spec (data/DataHooksRead.md: qk.ipfs.record(hash), never stale per hash, hash from
 // useRecordAccess): keyed by land and owner with a 10-minute staleTime, because the hash is read here
-// (useRecordHash.ts does the same but pulls in the old app's wallet and paid-read path).
+// (the old app's useRecordHash.ts did the same through its wallet and paid-read path; removed 1 Dec).
 // Her field record (design useFieldRecord): the record hash from her land title (free for the owner),
 // then the record bytes — from the node (GET /gis/record-by-hash, exact bytes) or an IPFS gateway —
 // accepted only when sha256(bytes) equals the hash. Never stale for a hash.

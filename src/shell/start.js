@@ -5,18 +5,14 @@
 
 /**
  * Which app opens (StellarGate). chain: the Init record's chain ('stellar', '137' or none); signer: whether the
- * signer is ready; leader: true / false, or undefined while not known yet (shell/leader.js); mode: this start's
- * choice ('old' | 'new' | null).
+ * signer is ready; leader: true / false, or undefined while not known yet (shell/leader.js).
  * → 'app' (the Stellar app, Shell) | 'holding' (waits for the signer, or for the leader flag: a leader never opens
- *   the member app first) | 'old' (today's Polygon app)
- *   | 'leaderStart' (a Polygon leader picks the app) | 'move' (a Polygon member moves to Stellar).
+ *   the member app first) | 'move' (a member still on Polygon waits for the union to move her wallet).
+ * 1 Dec (executive decision): the old Polygon app is gone; a leader still on Polygon opens the Stellar app.
  */
-export function appToOpen({ chain, signer, leader, mode }) {
-  if (chain === 'stellar') return signer && leader !== undefined ? 'app' : 'holding';
-  if (!signer || chain !== '137') return 'old';
-  if (mode === 'old') return 'old';
-  if (leader === undefined) return 'holding';
-  if (leader) return mode === 'new' ? 'app' : 'leaderStart';
+export function appToOpen({ chain, signer, leader }) {
+  if (!signer || leader === undefined) return 'holding';
+  if (chain === 'stellar' || leader) return 'app';
   return 'move';
 }
 
