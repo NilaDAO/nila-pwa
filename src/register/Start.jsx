@@ -1,5 +1,5 @@
 // R1–R4 — create or recover a wallet (boards RegWallet-ss0b, RegPhone-a6bc, RegCode-nflo, RegCodeKeyboard; notes
-// reg-recover, reg-r4). Replaces features/registration/registerRecover.js in the new app (Privy builds); the same
+// reg-recover, reg-r4). Replaced the old app's registerRecover.js (removed 1 Dec); the same
 // Cognito calls (utils/cognito_helpers) and the same local data as today, so the Lambdas need no change.
 // After the code: a new wallet goes on to registration (R5–R14, src/register/Registration.jsx); a recovered one to
 // the app (StellarGate: a Polygon wallet sees the move M1 first).

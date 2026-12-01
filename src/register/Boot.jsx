@@ -1,6 +1,6 @@
 // S1–S6 — start-up and system screens (boards BootLoading, BootInstall, BootOpenApp, BootOtherPhone, BootNotFound,
-// BootNotPhone; notes start-spec). Same props and actions as today's features/registration/preLoadPages.js and the
-// loading spinner, so App.js keeps its boot order; only the screens are the boards'. Used in Privy builds.
+// BootNotPhone; notes start-spec). The only start screens since 1 Dec (the old
+// app's preLoadPages.js and spinner are removed); App.js keeps its boot order.
 import { useEffect, useState } from 'react';
 import { useShellLook, useStage } from '../shell/stageCtx';
 import { SkeletonRows } from '../shell/Skeleton';
