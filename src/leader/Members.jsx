@@ -9,7 +9,7 @@ import { usePlanClient } from '../plan/hooks';
 import { C, FONT, R, SHADOW } from '../shell/tokens';
 import MapCard from '../shell/MapCard';
 import RoundButton, { SettingsButton } from '../shell/RoundButton';
-import { HistoryIcon, ScanIcon, UserPlusIcon } from '../shell/icons';
+import { HistoryIcon, RefreshIcon, ScanIcon, UserPlusIcon } from '../shell/icons';
 import { LeaderTasksButton } from '../shell/A1';
 import { SkeletonRows, UpdatingDot } from '../shell/Skeleton';
 import CameraView from '../shell/CameraView';
@@ -102,6 +102,12 @@ export default function Members({ go }) {
           <button type="button" aria-label="Scan a wallet QR" onClick={() => { setScan(!scan); setMsg(''); }}
             style={{ ...field, width: 44, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
             <ScanIcon color={C.text} />
+          </button>
+          {/* 1 Dec: the list at once (a title just written on Stellar), not at the next minute's ask. */}
+          <button type="button" aria-label="Refresh the member list" disabled={members.isFetching} onClick={() => members.refetch()}
+            style={{ ...field, width: 44, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
+              cursor: members.isFetching ? 'default' : 'pointer', opacity: members.isFetching ? 0.5 : 1 }}>
+            <RefreshIcon color={C.text} />
           </button>
         </div>
         {scan && (
