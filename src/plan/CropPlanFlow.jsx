@@ -31,7 +31,7 @@ import Segmented from '../shell/Segmented';
 import { BIO_MANURES, GREEN_MANURE, cropOf, fill, isBio, pegBio, rowOf, slotsOf, toChanges, whyNoRoom } from './yearRow';
 import { ordered, rowAdvice } from './rowAdvice';
 import { presets } from './areaPresets';
-import { AreaCard, PlanChart, ProsCons, SEASON, SlideBar, sortedCrops, fmtKg, firstRecordYear, pastLabels, planYear, rowsInSeason, yearLabel, zonesOf } from './PlanResult';
+import { AreaCard, PlanChart, ProsCons, SEASON, SlideBar, sortedCrops, fmtKg, firstRecordYear, isRatoon, pastLabels, planYear, rowsInSeason, yearLabel, zonesOf } from './PlanResult';
 import ActivePlan, { currentSeason, InfoFooter } from './ActivePlan';
 import { seasonsCounted, seasonsOff, yearSeasons } from './seasonChips';
 import { assisted, useMyShares } from '../loan/MyShares';
@@ -275,7 +275,7 @@ function nowLabelsOf(record, crops = [], growing = {}) {
     const c = growing[z.zone_id] && list.find((x) => x.key === growing[z.zone_id]);
     const l = now[z.zone_id] || { text: z.name || `Area ${zones.indexOf(z) + 1}` };
     // Still to be set (13 Nov): hatched on the map, so she sees which areas are left.
-    return [z.zone_id, c ? { ...l, sub: c.name /* 17 Nov: no 'set by you' */, colour: c.colour || GROWING, unknown: false } : { ...l, hatch: !!l.unknown || !now[z.zone_id] }];
+    return [z.zone_id, c ? { ...l, sub: c.name /* 17 Nov: no 'set by you' */, colour: c.colour || GROWING, unknown: false, ratoon: isRatoon(c.key) } : { ...l, hatch: !!l.unknown || !now[z.zone_id] }];
   }));
 }
 
@@ -286,7 +286,7 @@ function growingNow(record, crops = []) {
     const hit = key && key !== 'unknown' && (crops.find((x) => x.key === key) || crops.find((x) => key.startsWith(`${x.key}_`)));
     const unknown = !key || key === 'unknown';
     const crop = unknown ? 'Unidentified' : hit && hit.key === key ? hit.name : words(key).replace(/^./, (x) => x.toUpperCase());
-    return { text: nameOf(z), sub: [crop, when].filter(Boolean).join(', '), colour: unknown ? UNKNOWN : hit?.colour || GROWING, unknown };
+    return { text: nameOf(z), sub: [crop, when].filter(Boolean).join(', '), colour: unknown ? UNKNOWN : hit?.colour || GROWING, unknown, ratoon: isRatoon(key) };
   };
   const out = {};
   for (const c of Array.isArray(record?.current_cycle) ? record.current_cycle : []) {
@@ -508,6 +508,8 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
       colour: r.colour, acc: checked.has(z) }]));
     // An area with no crop that season but a pick for it.
     for (const z of Object.keys(pending)) if (!out[z] && pickedHere(z)) out[z] = { text: pickedHere(z).name, sub: 'changed', colour: pickedHere(z).colour };
+    // 1 Dec: a sugarcane ratoon is striped on the map, as on its bar.
+    for (const z of Object.keys(out)) if (isRatoon(pickedHere(z)?.key || rows[z]?.crop)) out[z] = { ...out[z], ratoon: true };
     // A soil cover in this season (no bare soil in the dry months, 21 Oct), where no crop is on the area then.
     const seenCover = new Set();
     for (const c of plan.plan.soil_cover || []) {
@@ -547,7 +549,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
     for (const st of plan.plan.standing || []) {
       if (out[st.zone] || !start || st.until <= start) continue;
       const m = new Date(st.until).toLocaleDateString('en-GB', { month: 'short' });
-      out[st.zone] = { text: st.name, sub: `until ${st.estimate ? '~' : ''}${m}`, colour: st.colour, acc: checked.has(st.zone) };
+      out[st.zone] = { text: st.name, sub: `until ${st.estimate ? '~' : ''}${m}`, colour: st.colour, acc: checked.has(st.zone), ratoon: isRatoon(st.crop) };
     }
     // An area she added to a touching one before the plan (14 Nov): drawn as one shape with it, one chip.
     for (const [z, to] of Object.entries(plan.plan.merged || {})) out[z] = { join: to, tapRoot: true };
