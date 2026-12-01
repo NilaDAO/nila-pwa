@@ -37,7 +37,7 @@ export function useLegacyBalances(address) {
 
 /** Last confirmed step and error, per Polygon wallet, in localStorage (survives a reload; offline). */
 /**
- * An open Polygon loan blocks the move until it is repaid in the old app (16 Oct): ₹10 or more
+ * An open Polygon loan blocks the key migration until it is repaid (16 Oct; the old app is removed 1 Dec): ₹10 or more
  * outstanding (smaller remainders do not block). `known` is true only after a read for this wallet
  * and union finished without error: until then the move stays closed (never assume "none").
  */

@@ -1,6 +1,6 @@
 // Whether a wallet leads its union (28 Oct): the one check. In the Stellar app the Stellar roles contract is the truth
 // (roles.is_leader for the member's account; executive decision 2 Nov, as the node and the contracts check it); the
-// Polygon RolesRegistry decides only for a Polygon wallet (chain 137: the old app's cash desk and the start choice).
+// Polygon RolesRegistry decides only for a Polygon wallet (chain 137: a leader not moved yet; the old app is removed 1 Dec).
 // The Init union record (written at R9 and on recovery) only stands in while the chain has not answered yet.
 // Was: four places (StellarGate, R9, recovery, useIsLeader), each with its own retry loop around a hook that answered
 // undefined until its contract loaded, so a leader could open the member app.
