@@ -93,10 +93,11 @@ export function cropLook(key, crops = []) {
   return { name: hit && hit.key === key ? hit.name : key.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()), colour: hit?.colour || '#7BA05B' };
 }
 
-/** 1 Dec: a sugarcane ratoon's bar is its colour with thin dark stripes, so it is not taken for a new planting. */
+/** 1 Dec: a sugarcane ratoon's bar is its colour with small dark dots (stubble in rows), so it is not taken for a new
+ *  planting; hatching is for manure and soil cover. */
 export const isRatoon = (key) => /ratoon/i.test(String(key || ''));
 export const cropFill = (key, colour) => (isRatoon(key)
-  ? `repeating-linear-gradient(135deg, ${colour} 0 7px, rgba(0,0,0,0.35) 7px 9px)` : colour);
+  ? `radial-gradient(circle, rgba(0,0,0,0.5) 1.3px, transparent 1.8px) 0 0 / 7px 7px, ${colour}` : colour);
 
 /** The record's finished cycles (12 Nov: plan history): those on an area that overlap plan year y0. */
 export function pastCycles(record, zone, y0) {
@@ -241,7 +242,7 @@ export function Lane({ items, height = 40, onBar, open }) {
           borderRadius: 6, background: it.fill, opacity: it.faded ? 0.4 : it.dim ? 0.25 : 1, color: it.ink, border: open === it.key ? `2px solid ${C.text}` : 0, padding: '0 6px', boxSizing: 'border-box',
           display: 'flex', alignItems: 'center', fontFamily: FONT, fontSize: 12, fontWeight: 700, overflow: 'hidden', whiteSpace: 'nowrap',
           textShadow: it.soil ? '0 0 3px #000' : undefined };
-        // 1 Dec: a ratoon's name on a plain patch of its colour, so the stripes do not run through the letters.
+        // 1 Dec: a ratoon's name on a plain patch of its colour, so the dots do not run through the letters.
         const text = <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', ...(it.plate ? { background: it.plate, borderRadius: 4, padding: '0 4px' } : {}) }}>{it.name}</span>;
         return onBar && it.editable
           ? <button key={it.key} type="button" aria-label={`Change ${it.name}`} aria-expanded={open === it.key} onClick={() => onBar(it)} style={{ ...style, cursor: 'pointer' }}>{text}</button>
