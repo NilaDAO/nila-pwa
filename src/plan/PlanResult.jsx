@@ -141,7 +141,7 @@ export function laneOf(plan, zone, { y0, picked = {}, cropOf = () => null, readO
   for (const c of pastCycles(record, zone, y0)) {
     const [s0, s1] = clamp(c.sos, c.eos);
     const look = cropLook(c.crop_type, crops);
-    out.push({ key: `past-${c.sos}`, s0, s1, name: look.name, fill: cropFill(c.crop_type, look.colour), ink: lightBg(look.colour) ? C.ink : C.text,
+    out.push({ key: `past-${c.sos}`, s0, s1, name: look.name, fill: cropFill(c.crop_type, look.colour), plate: isRatoon(c.crop_type) && look.colour, ink: lightBg(look.colour) ? C.ink : C.text,
       faded: true, editable: false, row: {} });
   }
   // The crop in the field now (12 Nov, plan.standing): a faded bar until its (estimated) end of season, before the
@@ -155,7 +155,7 @@ export function laneOf(plan, zone, { y0, picked = {}, cropOf = () => null, readO
     const s0 = Math.max(0, Math.min(12, from));
     const s1 = Math.max(s0 + 0.3, Math.min(12, at(st.until)));
     const m = MON[new Date(st.until).getMonth()];
-    out.push({ key: `standing-${st.crop}`, s0, s1, name: `${st.name}, until ${st.estimate ? '~' : ''}${m}`, fill: cropFill(st.crop, st.colour || C.muted),
+    out.push({ key: `standing-${st.crop}`, s0, s1, name: `${st.name}, until ${st.estimate ? '~' : ''}${m}`, fill: cropFill(st.crop, st.colour || C.muted), plate: isRatoon(st.crop) && (st.colour || C.muted),
       ink: lightBg(st.colour) ? C.ink : C.text, faded: true, editable: false, row: {} });
   }
   // A season's own span (14 Nov): its start to the next season's start (else three months), for a crop that stands
@@ -179,7 +179,7 @@ export function laneOf(plan, zone, { y0, picked = {}, cropOf = () => null, readO
       // A block sown more than 6 weeks ago (16 Nov, the node's plan.locked) is shown locked and cannot be changed.
       const locked = !!plan.plan.locked?.[zone]?.[se.slot];
       const name = pick ? pick.name : r.name;
-      out.push({ key: `${se.slot}-${r.crop}`, slot: se.slot, s0, s1, name: locked ? `${name} · ${EDIT_TEXT.locked}` : name, fill: cropFill(picked[se.slot] || r.crop, colour),
+      out.push({ key: `${se.slot}-${r.crop}`, slot: se.slot, s0, s1, name: locked ? `${name} · ${EDIT_TEXT.locked}` : name, fill: cropFill(picked[se.slot] || r.crop, colour), plate: isRatoon(picked[se.slot] || r.crop) && colour,
         ink: lightBg(colour) ? C.ink : C.text, editable: !readOnly && !locked, locked, row: { ...r, slot: se.slot }, dim: !!slots && !slots.has(se.slot) });
     }
   }
@@ -241,7 +241,8 @@ export function Lane({ items, height = 40, onBar, open }) {
           borderRadius: 6, background: it.fill, opacity: it.faded ? 0.4 : it.dim ? 0.25 : 1, color: it.ink, border: open === it.key ? `2px solid ${C.text}` : 0, padding: '0 6px', boxSizing: 'border-box',
           display: 'flex', alignItems: 'center', fontFamily: FONT, fontSize: 12, fontWeight: 700, overflow: 'hidden', whiteSpace: 'nowrap',
           textShadow: it.soil ? '0 0 3px #000' : undefined };
-        const text = <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.name}</span>;
+        // 1 Dec: a ratoon's name on a plain patch of its colour, so the stripes do not run through the letters.
+        const text = <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', ...(it.plate ? { background: it.plate, borderRadius: 4, padding: '0 4px' } : {}) }}>{it.name}</span>;
         return onBar && it.editable
           ? <button key={it.key} type="button" aria-label={`Change ${it.name}`} aria-expanded={open === it.key} onClick={() => onBar(it)} style={{ ...style, cursor: 'pointer' }}>{text}</button>
           : <span key={it.key} title={it.name} style={style}>{text}</span>;
