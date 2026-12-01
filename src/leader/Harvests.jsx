@@ -70,7 +70,8 @@ function useHarvests() {
   };
   // 19 Nov: goat and cow manure, whose price a tonne the plan finances the manure at (lake sludge is free).
   const manures = (prices.data || []).filter((b) => b.kind === 'bio_manure');
-  return { groups, priceOf, manures, members: members.data, loading: !members.data || !shares.data, refetch: () => { shares.refetch(); prices.refetch(); } };
+  return { groups, priceOf, manures, members: members.data, loading: !members.data || !shares.data, refetch: () => { shares.refetch(); prices.refetch(); },
+    refreshing: shares.isFetching || prices.isFetching };
 }
 
 function Head() {
@@ -159,7 +160,7 @@ function Calendar({ groups, go }) {
 /** H1: the Harvests tab. The map shows every member's property (25 Oct). */
 export function HarvestList({ go }) {
   const { map } = useLeaderMap('harvests');   // 13 Nov: what grows now per area (was the members map)
-  const { groups, priceOf, manures, loading, refetch } = useHarvests();
+  const { groups, priceOf, manures, loading, refetch, refreshing } = useHarvests();
   const [edit, setEdit] = useState();
   const [view, setView] = useState(() => { try { return localStorage.getItem(VIEW_KEY) || 'list'; } catch { return 'list'; } });
   const pickView = (v) => { setView(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode */ } };
@@ -177,7 +178,9 @@ export function HarvestList({ go }) {
           <Segmented icon width="hug" label="List or calendar" value={view} onChange={pickView}
             options={[['list', <ListIcon key="l" />, 'List'], ['calendar', <CalIcon key="c" />, 'Calendar']]} />
           <RoundButton label="Refresh" onClick={refetch}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={C.text} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8" /><path d="M21 3v5h-5" /></svg>
+            {/* 1 Dec: the icon spins while the harvests are read again. */}
+            <style>{'@keyframes nila-spin{to{transform:rotate(360deg)}}'}</style>
+            <svg style={{ animation: refreshing ? 'nila-spin 900ms linear infinite' : 'none' }} width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={C.text} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8" /><path d="M21 3v5h-5" /></svg>
           </RoundButton>
         </div>
         {loading && <section style={card}><SkeletonRows rows={4} /></section>}

@@ -106,8 +106,10 @@ export default function Members({ go }) {
           {/* 1 Dec: the list at once (a title just written on Stellar), not at the next minute's ask. */}
           <button type="button" aria-label="Refresh the member list" disabled={members.isFetching} onClick={() => members.refetch()}
             style={{ ...field, width: 44, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-              cursor: members.isFetching ? 'default' : 'pointer', opacity: members.isFetching ? 0.5 : 1 }}>
-            <RefreshIcon color={C.text} />
+              cursor: members.isFetching ? 'default' : 'pointer' }}>
+            {/* 1 Dec: the icon spins while the list is read again. */}
+            <span style={{ display: 'flex', animation: members.isFetching ? 'nila-spin 900ms linear infinite' : 'none' }}><RefreshIcon color={C.text} /></span>
+            <style>{'@keyframes nila-spin{to{transform:rotate(360deg)}}'}</style>
           </button>
         </div>
         {scan && (
