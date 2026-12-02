@@ -129,7 +129,16 @@ export function PointsStep({ evm, onDone, forName, onBack, startAt = null, shape
       (e) => { console.log('[gps] error', e.code, e.message); if (e.code === 1) { setBlocked(true); setLoc('off'); } },
       { enableHighAccuracy: true, maximumAge: 0 });
     console.log('[gps] started', id, { points: n, second });
-    return () => { navigator.geolocation.clearWatch(id); console.log('[gps] stopped', id); };
+    // 2 Dec: also a fresh position every 10 s: the watch reports only when the browser sees a change, which on some
+    // devices is rare; this keeps her dot current and shows in the console that tracking is on.
+    const poll = setInterval(() => navigator.geolocation.getCurrentPosition(
+      (p) => {
+        console.log('[gps] poll', { lat: p.coords.latitude.toFixed(6), lng: p.coords.longitude.toFixed(6), acc: Math.round(p.coords.accuracy) });
+        setMe({ lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy), ts: Math.floor(p.timestamp / 1000) });
+      },
+      (e) => console.log('[gps] poll error', e.code, e.message),
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 9_000 }), 10_000);
+    return () => { navigator.geolocation.clearWatch(id); clearInterval(poll); console.log('[gps] stopped', id); };
   }, [tracking]);
 
   const add = (pt) => { save({ ...q, points: [...q.points, pt] }); setName(''); };
