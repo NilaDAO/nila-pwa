@@ -1,0 +1,152 @@
+// Route to the field (2 Dec, executive decision; G2): the road part from Google's Routes API (route.js), drawn on our
+// map from the union office (or from here) to where Google's route ends, then a dashed walk line to the field's
+// nearest edge. "Walk to the field" follows her with the phone's GPS (high accuracy, as the field points screen):
+// the dashed line runs from her dot to the field, with the distance and the direction, green once she is in it.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { GoogleMap } from '@react-google-maps/api';
+import MapCard from '../shell/MapCard';
+import { C, FONT, R } from '../shell/tokens';
+import { Secondary } from '../loan/AssetParts';
+import { Primary } from '../plan/ui';
+import { MAP_ID, useFieldMapLoaded } from '../register/FieldMap';
+import { NoRoute, routeTo } from './route';
+import { direction, fmtDistance, fmtDuration, inField, insidePoint, nearestEdge } from './walk';
+
+const STYLE = { width: '100%', height: '100%' };
+const OPTIONS = { clickableIcons: false, disableDefaultUI: true, mapId: MAP_ID, mapTypeId: 'hybrid', gestureHandling: 'greedy' };
+const GREEN = '#7FB069';
+const T = {
+  title: 'Route to the field',
+  fromHere: 'From here',
+  walk: 'Walk to the field',
+  stopWalk: 'Stop walking',
+  inField: 'You are in the field',
+  offline: 'No route without internet. Walk to the field still works.',
+  noRoad: 'Google has no road to this field',
+  gpsOff: 'Allow location for this app in your phone settings.',
+  finding: 'Finding the route…',
+};
+
+function dot(colour) {
+  const c = document.createElement('div');
+  Object.assign(c.style, { width: '16px', height: '16px', backgroundColor: colour, borderRadius: '50%', border: '3px solid #FFFFFF',
+    boxShadow: '0 1px 4px rgba(0,0,0,0.4)', transform: 'translate(0%, 50%)' });
+  return c;
+}
+
+const paths = (g) => (g?.type === 'Polygon' ? [g.coordinates] : g?.type === 'MultiPolygon' ? g.coordinates : [])
+  .map((poly) => poly.map((ring) => ring.map(([lng, lat]) => ({ lat, lng }))));
+
+/** The map: her fields (the chosen one highlighted), the road route, the dashed walk line and the dots. */
+function RouteMap({ fields, sel, route, walkFrom, walkTo, office, me, near }) {
+  const { ok } = useFieldMapLoaded();
+  const map = useRef(null);
+  const drawn = useRef([]);
+  const fitted = useRef('');
+  const draw = () => {
+    const m = map.current; const g = window.google?.maps;
+    if (!m || !g) return;
+    drawn.current.forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; });
+    drawn.current = [];
+    fields.forEach((f, i) => paths(f.geometry).forEach((p) => drawn.current.push(new g.Polygon({ map: m, paths: p, clickable: false,
+      strokeColor: i === sel ? (near ? GREEN : C.accent) : '#FFFFFF', strokeWeight: i === sel ? 3 : 1.5, strokeOpacity: 1,
+      fillColor: i === sel ? (near ? GREEN : C.accent) : '#FFFFFF', fillOpacity: i === sel ? 0.25 : 0.06 }))));
+    if (route?.path?.length) drawn.current.push(new g.Polyline({ map: m, path: route.path, clickable: false, strokeColor: C.accent, strokeWeight: 5, strokeOpacity: 0.9 }));
+    if (walkFrom && walkTo) drawn.current.push(new g.Polyline({ map: m, path: [walkFrom, walkTo], clickable: false, strokeOpacity: 0,
+      icons: [{ icon: { path: 'M 0,-1 0,1', strokeOpacity: 1, strokeColor: near ? GREEN : '#FFFFFF', strokeWeight: 3, scale: 3 }, offset: '0', repeat: '12px' }] }));
+    if (g.marker?.AdvancedMarkerElement) {
+      if (office) drawn.current.push(new g.marker.AdvancedMarkerElement({ map: m, position: office, content: dot(C.accent) }));
+      if (me) drawn.current.push(new g.marker.AdvancedMarkerElement({ map: m, position: me, content: dot('#3B82F6') }));
+    }
+    // Fit once per route (and per field): the route, the field and her dot; then she moves the map herself.
+    const sig = `${sel}|${route?.path?.length || 0}|${!!me}`;
+    if (fitted.current !== sig) {
+      fitted.current = sig;
+      const b = new g.LatLngBounds();
+      paths(fields[sel]?.geometry).flat(2).forEach((p) => b.extend(p));
+      (route?.path || []).forEach((p) => b.extend(p));
+      if (me) b.extend(me);
+      if (!b.isEmpty()) m.fitBounds(b, { top: 80, bottom: Math.round(window.innerHeight * 0.45), left: 32, right: 32 });
+    }
+  };
+  useEffect(draw);   // every render: a handful of shapes, the dot moves with her
+  useEffect(() => () => drawn.current.forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; }), []);
+  if (!ok) return <div style={{ ...STYLE, background: C.ink }} />;
+  return <GoogleMap mapContainerStyle={STYLE} options={OPTIONS} onLoad={(m) => { map.current = m; draw(); }} onUnmount={() => { map.current = null; }} />;
+}
+
+/** fields: [{ name, geometry }] (her title's fields); office: { lat, lng } of the union, or null. */
+export default function RouteToField({ fields, office, onBack }) {
+  const [sel, setSel] = useState(0);
+  const [from, setFrom] = useState(office ? 'office' : null);   // 'office' | { lat, lng } (From here)
+  const [route, setRoute] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const [walking, setWalking] = useState(false);
+  const [me, setMe] = useState(null);
+  const field = fields[sel];
+  const dest = useMemo(() => (field ? insidePoint(field.geometry) : null), [field]);
+
+  // One route request per choice (the tap that opened this screen, a field chip, From here); kept for the day.
+  useEffect(() => {
+    const start = from === 'office' ? office : from;
+    if (!start || !dest) return undefined;
+    let live = true;
+    setBusy(true); setError(null); setRoute(null);
+    if (!navigator.onLine) { setBusy(false); setError(T.offline); return undefined; }
+    routeTo(start, dest).then((r) => { if (live) setRoute(r); })
+      .catch((e) => { if (live) setError(e instanceof NoRoute ? T.noRoad : navigator.onLine ? e.message : T.offline); })
+      .finally(() => { if (live) setBusy(false); });
+    return () => { live = false; };
+  }, [from, dest, office]);
+
+  // Walk to the field: the GPS follows her until she stops it or leaves the screen.
+  useEffect(() => {
+    if (!walking || !navigator.geolocation?.watchPosition) return undefined;
+    const id = navigator.geolocation.watchPosition(
+      (p) => setMe({ lat: p.coords.latitude, lng: p.coords.longitude }),
+      (e) => { if (e.code === 1) { setError(T.gpsOff); setWalking(false); } },
+      { enableHighAccuracy: true, maximumAge: 0 });
+    return () => navigator.geolocation.clearWatch(id);
+  }, [walking]);
+
+  const fromHere = () => {
+    setError(null);
+    navigator.geolocation?.getCurrentPosition((p) => setFrom({ lat: p.coords.latitude, lng: p.coords.longitude }),
+      (e) => setError(e.code === 1 ? T.gpsOff : T.offline), { enableHighAccuracy: true, timeout: 30_000, maximumAge: 0 });
+  };
+
+  // The walk line: from her dot while walking, else from where Google's route ends (or the office without a route).
+  const walkFrom = walking && me ? me : route?.path?.at(-1) || (from === 'office' ? office : from) || null;
+  const edge = walkFrom && field ? nearestEdge(walkFrom, field.geometry) : null;
+  const inside = walking && me && field ? inField(me, field.geometry) : false;
+  const line = inside ? T.inField
+    : walking && me && edge ? `${fmtDistance(edge.m)} ${direction(me, edge)}`
+      : route ? `Road ${fmtDistance(route.m)} · ${fmtDuration(route.s)}${edge ? `, then walk ${fmtDistance(edge.m)}` : ''}`
+        : busy ? T.finding : null;
+
+  return (
+    <MapCard full={false} header={{ title: T.title, onBack }}
+      map={<RouteMap fields={fields} sel={sel} route={walking ? null : route} walkFrom={walkFrom} walkTo={edge}
+        office={from === 'office' ? office : null} me={walking ? me : null} near={inside} />}
+      style={{ fontFamily: FONT, color: C.text, fontSize: 14, lineHeight: 1.5 }}>
+      <div style={{ padding: '0 14px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {fields.length > 1 && (
+          <div role="radiogroup" aria-label="Field" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {fields.map((f, i) => (
+              <button key={i} type="button" role="radio" aria-checked={i === sel} onClick={() => setSel(i)}
+                style={{ height: 32, padding: '0 12px', borderRadius: R.round, border: 0, background: i === sel ? C.accent : C.raised,
+                  color: i === sel ? C.ink : C.text, fontFamily: FONT, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>{f.name || `Field ${i + 1}`}</button>
+            ))}
+          </div>
+        )}
+        {line && <div role="status" style={{ fontSize: 16, fontWeight: 700, color: inside ? GREEN : C.text }}>{line}</div>}
+        {error && <div role="alert" style={{ color: C.coral }}>{error}</div>}
+        {walking
+          ? <Secondary onClick={() => { setWalking(false); setMe(null); }}>{T.stopWalk}</Secondary>
+          : <Primary onClick={() => { setError(null); setWalking(true); }}>{T.walk}</Primary>}
+        {!walking && <Secondary disabled={busy} onClick={fromHere}>{T.fromHere}</Secondary>}
+      </div>
+    </MapCard>
+  );
+}
