@@ -19,7 +19,7 @@ import { TrashIcon } from '../shell/icons';
 import { ConfirmCard } from '../shell/SettingsParts';
 import { usePlanClient } from '../plan/hooks';
 import { useUnionMembers } from '../leader/unionMembers';
-import { gapM, googlePaths, overlaps } from './overlap';
+import { gapM, googlePaths, pointIn } from './overlap';
 
 const short = (a) => (a ? `${a.slice(0, 4)}…${a.slice(-4)}` : '');
 // The farm name, else a keypad member's name (O17: she has no wallet yet), else her Polygon address as the union knows her.
@@ -32,8 +32,8 @@ const insideText = (f) => `Inside field ${f.inside}`;
 // The name given with the field's point (R6, R7; 12 Nov: it was dropped before the node and the title), else its number.
 const fieldName = (f) => f?.name || `Field ${f?.n}`;
 
-// Other members' land titles near the job (16 Nov): grey on the map; a field whose drawn shape (the fencing output,
-// before the node cuts it) lies more than 20 % on one is red, with "Overlap with <land>". A warning only.
+// Other members' land titles near the job (16 Nov): grey on the map. 2 Dec (executive decision): a field is red, with
+// "Overlap with <land>", only when its point lies in another member's field; a shape covering part of one is not.
 function useNeighbourLand(job) {
   const members = useUnionMembers(usePlanClient());
   return useMemo(() => {
@@ -45,11 +45,10 @@ function useNeighbourLand(job) {
     const others = (members.data || []).filter((m) => m.address !== job?.member && m.key !== job?.member)
       .flatMap((m) => (m.fields || []).filter((f) => f.geometry && near(f.geometry)).map((f) => ({ land: f.land || m.label || m.name, geometry: f.geometry })));
     const warn = {}; const red = {};
-    // 16 Nov: the field's shape (accepted, else planned) with another member's field over 20 % of it: the node did
-    // not cut it there (one of the two borders may be wrong), so the shape is red with the warning.
+    // 2 Dec: red only when the field's point lies in another member's field (was: their field over 20 % of the shape).
     (job?.fields || []).forEach((f) => {
       const now = shapeFor(f, job.plan)?.geometry;
-      const l = now ? overlaps(now, others) : [];
+      const l = now ? pointIn(f.moved || f.point, others) : [];
       if (l.length) { warn[f.n] = l; red[f.n] = now; }
     });
     return { others, warn, red };
@@ -248,7 +247,7 @@ function Check({ job, n, onDone, onBack }) {
     );
   }
   const chosen = shapes.find((s) => s.id === sel);
-  const pickedLands = chosen?.geometry ? overlaps(chosen.geometry, nb.others) : [];   // the shape being picked (16 Nov)
+  const pickedLands = chosen?.geometry ? pointIn(f.moved || f.point, nb.others) : [];   // 2 Dec: her point in their field
   const holds = chosen?.holds?.length || 0;
   const soilNow = soil || f.soil || 0;
   const moved = Object.keys(plan || {}).filter((k) => Number(k) !== n && plan[k] !== job.plan?.[k]);
