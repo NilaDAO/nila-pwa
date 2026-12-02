@@ -52,6 +52,13 @@ export function overlaps(drawn, others, share = OVERLAP_SHARE) {
   return n ? [...hits].filter(([, k]) => k / n > share).map(([land]) => land) : [];
 }
 
+/** The lands whose field holds `point` (2 Dec, executive decision): only then is a field red. A shape that covers
+ *  part of another member's field is not flagged (the node does not cut it either). others: [{ land, geometry }]. */
+export function pointIn(point, others) {
+  if (!point || !others?.length) return [];
+  return [...new Set(others.filter((o) => o.geometry && inGeom(point.lng, point.lat, o.geometry)).map((o) => o.land))];
+}
+
 /** Hatching for a land title (16 Nov): diagonal segments every `spacingM` metres, clipped to the shape (holes
  *  left open), as [[lat, lng], [lat, lng]] pairs. The map draws them as thin lines: no fill, no border. */
 export function hatch(geometry, spacingM = 4) {
