@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GoogleMap, useJsApiLoader } from '@react-google-maps/api';
 
 const LIBRARIES = ['maps', 'marker'];
-const MAP_ID = '8fa18e8fd7e4c318';
+export const MAP_ID = '8fa18e8fd7e4c318';   // 2 Dec: also the route to the field (leader/RouteToField)
 const UNION_LOCATION = { lat: 11.878671, lng: 78.964561 };   // today's one union (components/Forms/memberUnion.js)
 const OPTIONS = {
   mapTypeId: 'satellite', streetViewControl: false, fullscreenControl: false, zoomControl: false, mapTypeControl: false,
