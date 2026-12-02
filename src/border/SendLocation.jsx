@@ -113,6 +113,25 @@ export function PointsStep({ evm, onDone, forName, onBack, startAt = null, shape
     return () => { live = false; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // 2 Dec (as the old app's usePosition): with her location shared the phone's GPS runs (high accuracy) and her dot
+  // follows her while she walks to a field; it stops when she saves the point and starts again at Next point (and while
+  // she walks to the opposite edge).
+  const [second, setSecond] = useState(false);
+  const tracking = loc === 'on' && !pan && (!unnamed || second);
+  useEffect(() => {
+    if (!tracking || !navigator.geolocation?.watchPosition) return undefined;
+    // [gps] in the console: start, each fix, errors and stop, to check the tracker in the field.
+    const id = navigator.geolocation.watchPosition(
+      (p) => {
+        console.log('[gps] fix', { lat: p.coords.latitude.toFixed(6), lng: p.coords.longitude.toFixed(6), acc: Math.round(p.coords.accuracy) });
+        setMe({ lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy), ts: Math.floor(p.timestamp / 1000) });
+      },
+      (e) => { console.log('[gps] error', e.code, e.message); if (e.code === 1) { setBlocked(true); setLoc('off'); } },
+      { enableHighAccuracy: true, maximumAge: 0 });
+    console.log('[gps] started', id, { points: n, second });
+    return () => { navigator.geolocation.clearWatch(id); console.log('[gps] stopped', id); };
+  }, [tracking]);
+
   const add = (pt) => { save({ ...q, points: [...q.points, pt] }); setName(''); };
   const saveHere = () => {
     setError(null);
@@ -130,7 +149,6 @@ export function PointsStep({ evm, onDone, forName, onBack, startAt = null, shape
   // A second point for the same field: the field's point is the middle of the two (she cannot stand in the middle).
   // Two steps (21 Oct): "Add a second point" starts it — she walks (or moves the map) to the opposite edge — then
   // "Save the second point" takes it there and the field's point moves to the middle of the two.
-  const [second, setSecond] = useState(false);
   const secondPoint = () => {
     setError(null); setSecond(false);
     const mid = (b) => {
@@ -173,7 +191,7 @@ export function PointsStep({ evm, onDone, forName, onBack, startAt = null, shape
   // The leader's own points (14 Nov): the step is the header row's title, next to Back.
   const ownTitle = `${pan ? 'Move' : 'Walk'} to your ${n === 0 ? 'first' : 'next'} field`;
   return (
-    <MapFrame header={forName ? `Fields of ${forName}` : ownTitle /* own points: the step in the header row (14 Nov) */} onBack={onBack} map={q.points} me={pan || unnamed ? null : me /* R7 (26 Oct): while the field is named, only the saved point */} start={me} shapes={shapes} pan={pinning /* no pin while the field is named, only for its opposite point */} onCenter={setCentre} info={info}
+    <MapFrame header={forName ? `Fields of ${forName}` : ownTitle /* own points: the step in the header row (14 Nov) */} onBack={onBack} map={q.points} me={pan || (unnamed && !second) ? null : me /* R7 (26 Oct): while the field is named, only the saved point; 2 Dec: her dot while she walks to the opposite edge */} start={me} shapes={shapes} pan={pinning /* no pin while the field is named, only for its opposite point */} onCenter={setCentre} info={info}
       selected={selected} onSelect={setSelected} pinLabel={pinLabel} onPin={second ? secondPoint : saveHere} low={pinning}>
       {forName
         ? <div style={cardTitle}>{n === 0 ? 'Walk with the member to their first field' : 'Walk to the center of the next field'}</div>
