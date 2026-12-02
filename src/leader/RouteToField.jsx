@@ -6,20 +6,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { GoogleMap } from '@react-google-maps/api';
 import MapCard from '../shell/MapCard';
 import { C, FONT, R } from '../shell/tokens';
-import { Secondary } from '../loan/AssetParts';
-import { Primary } from '../plan/ui';
 import { MAP_ID, useFieldMapLoaded } from '../register/FieldMap';
 import { NoRoute, routeTo } from './route';
-import { direction, fmtDistance, fmtDuration, inField, insidePoint, nearestEdge } from './walk';
+import { areas, direction, fmtDistance, fmtDuration, inField, insidePoint, nearestEdge } from './walk';
 
 const STYLE = { width: '100%', height: '100%' };
 const OPTIONS = { clickableIcons: false, disableDefaultUI: true, mapId: MAP_ID, mapTypeId: 'hybrid', gestureHandling: 'greedy' };
 const GREEN = '#7FB069';
 const T = {
   title: 'Route to the field',
-  fromHere: 'From here',
-  walk: 'Walk to the field',
-  stopWalk: 'Stop walking',
   inField: 'You are in the field',
   offline: 'No route without internet. Walk to the field still works.',
   noRoad: 'Google has no road to this field',
@@ -77,21 +72,41 @@ function RouteMap({ fields, sel, route, walkFrom, walkTo, office, me, near }) {
 
 RouteMap.ownMap = true;   // not the shell's land map: the Sheet draws it behind its card (as BorderMap, plan/ui.jsx)
 
-/** fields: [{ name, geometry }] (her title's fields); office: { lat, lng } of the union, or null. */
+/** fields: [{ name, geometry }] (her title's fields); office: { lat, lng } of the union, or null.
+ *  2 Dec (executive decision): opens on the route at once, from where the leader is (the office without a location),
+ *  the GPS following her; fields less than 100 m apart are one area, chips only when there are several areas. */
 export default function RouteToField({ fields, office, onBack }) {
+  const groups = useMemo(() => areas(fields, 100), [fields]);
   const [sel, setSel] = useState(0);
-  const [from, setFrom] = useState(office ? 'office' : null);   // 'office' | { lat, lng } (From here)
+  const [start, setStart] = useState(null);       // where the route starts: her first fix, else the office
   const [route, setRoute] = useState(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(true);
   const [error, setError] = useState(null);
-  const [walking, setWalking] = useState(false);
   const [me, setMe] = useState(null);
-  const field = fields[sel];
-  const dest = useMemo(() => (field ? insidePoint(field.geometry) : null), [field]);
+  const target = groups[sel];
+  const dest = useMemo(() => (target ? insidePoint(target.geometry) : null), [target]);
 
-  // One route request per choice (the tap that opened this screen, a field chip, From here); kept for the day.
+  // The GPS from the moment the screen opens until she leaves it (high accuracy, as the field points screen). Her
+  // first fix is where the route starts; no fix within 15 s (or no permission): the union office.
   useEffect(() => {
-    const start = from === 'office' ? office : from;
+    let first = true;
+    const fallback = setTimeout(() => { if (first) { first = false; setStart(office || null); if (!office) { setBusy(false); setError(T.gpsOff); } } }, 15_000);
+    if (!navigator.geolocation?.watchPosition) { clearTimeout(fallback); setStart(office || null); return undefined; }
+    const id = navigator.geolocation.watchPosition(
+      (p) => {
+        const at = { lat: p.coords.latitude, lng: p.coords.longitude };
+        setMe(at);
+        if (first) { first = false; clearTimeout(fallback); setStart(at); }
+      },
+      (e) => {
+        if (e.code === 1 && first) { first = false; clearTimeout(fallback); setStart(office || null); setError(office ? null : T.gpsOff); if (!office) setBusy(false); }
+      },
+      { enableHighAccuracy: true, maximumAge: 0 });
+    return () => { clearTimeout(fallback); navigator.geolocation.clearWatch(id); };
+  }, [office]);
+
+  // One route request per area (and start); kept for the day on this phone.
+  useEffect(() => {
     if (!start || !dest) return undefined;
     let live = true;
     setBusy(true); setError(null); setRoute(null);
@@ -100,56 +115,35 @@ export default function RouteToField({ fields, office, onBack }) {
       .catch((e) => { if (live) setError(e instanceof NoRoute ? T.noRoad : navigator.onLine ? e.message : T.offline); })
       .finally(() => { if (live) setBusy(false); });
     return () => { live = false; };
-  }, [from, dest, office]);
+  }, [start, dest]);
 
-  // Walk to the field: the GPS follows her until she stops it or leaves the screen.
-  useEffect(() => {
-    if (!walking || !navigator.geolocation?.watchPosition) return undefined;
-    const id = navigator.geolocation.watchPosition(
-      (p) => setMe({ lat: p.coords.latitude, lng: p.coords.longitude }),
-      (e) => { if (e.code === 1) { setError(T.gpsOff); setWalking(false); } },
-      { enableHighAccuracy: true, maximumAge: 0 });
-    return () => navigator.geolocation.clearWatch(id);
-  }, [walking]);
-
-  const fromHere = () => {
-    setError(null);
-    navigator.geolocation?.getCurrentPosition((p) => setFrom({ lat: p.coords.latitude, lng: p.coords.longitude }),
-      (e) => setError(e.code === 1 ? T.gpsOff : T.offline), { enableHighAccuracy: true, timeout: 30_000, maximumAge: 0 });
-  };
-
-  // The walk line (2 Dec): from where Google's route ends to the field, also while she walks (the road route stays on
-  // the map); from her dot only when there is no route. The line on top: from her dot while walking.
-  const walkFrom = route?.path?.at(-1) || (walking && me ? me : (from === 'office' ? office : from)) || null;
-  const edge = walkFrom && field ? nearestEdge(walkFrom, field.geometry) : null;
-  const meEdge = walking && me && field ? nearestEdge(me, field.geometry) : null;
-  const inside = walking && me && field ? inField(me, field.geometry) : false;
-  const line = inside ? T.inField
-    : meEdge ? `${fmtDistance(meEdge.m)} ${direction(me, meEdge)}`
-      : route ? `Road ${fmtDistance(route.m)} · ${fmtDuration(route.s)}${edge ? `, then walk ${fmtDistance(edge.m)}` : ''}`
-        : busy ? T.finding : null;
+  // The dashed walk line: from where Google's route ends to the area's nearest edge (from her dot without a route).
+  const walkFrom = route?.path?.at(-1) || me || start || null;
+  const edge = walkFrom && target ? nearestEdge(walkFrom, target.geometry) : null;
+  const meEdge = me && target ? nearestEdge(me, target.geometry) : null;
+  const inside = me && target ? inField(me, target.geometry) : false;
+  const summary = route ? `Road ${fmtDistance(route.m)} · ${fmtDuration(route.s)}${edge ? `, then walk ${fmtDistance(edge.m)}` : ''}`
+    : busy ? T.finding : null;
+  const live = inside ? T.inField : meEdge ? `${fmtDistance(meEdge.m)} ${direction(me, meEdge)}` : null;
 
   return (
     <MapCard full={false} header={{ title: T.title, onBack }}
-      map={<RouteMap fields={fields} sel={sel} route={route} walkFrom={walkFrom} walkTo={edge}
-        office={from === 'office' ? office : null} me={walking ? me : null} near={inside} />}
+      map={<RouteMap fields={groups} sel={sel} route={route} walkFrom={walkFrom} walkTo={edge}
+        office={start && start === office ? office : null} me={me} near={inside} />}
       style={{ fontFamily: FONT, color: C.text, fontSize: 14, lineHeight: 1.5 }}>
       <div style={{ padding: '0 14px', display: 'flex', flexDirection: 'column', gap: 12 }}>
-        {fields.length > 1 && (
-          <div role="radiogroup" aria-label="Field" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            {fields.map((f, i) => (
+        {groups.length > 1 && (
+          <div role="radiogroup" aria-label="Area" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {groups.map((g, i) => (
               <button key={i} type="button" role="radio" aria-checked={i === sel} onClick={() => setSel(i)}
                 style={{ height: 32, padding: '0 12px', borderRadius: R.round, border: 0, background: i === sel ? C.accent : C.raised,
-                  color: i === sel ? C.ink : C.text, fontFamily: FONT, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>{f.name || `Field ${i + 1}`}</button>
+                  color: i === sel ? C.ink : C.text, fontFamily: FONT, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>{g.name}</button>
             ))}
           </div>
         )}
-        {line && <div role="status" style={{ fontSize: 16, fontWeight: 700, color: inside ? GREEN : C.text }}>{line}</div>}
+        {summary && <div style={{ color: C.muted }}>{summary}</div>}
+        {live && <div role="status" style={{ fontSize: 16, fontWeight: 700, color: inside ? GREEN : C.text }}>{live}</div>}
         {error && <div role="alert" style={{ color: C.coral }}>{error}</div>}
-        {walking
-          ? <Secondary onClick={() => { setWalking(false); setMe(null); }}>{T.stopWalk}</Secondary>
-          : <Primary onClick={() => { setError(null); setWalking(true); }}>{T.walk}</Primary>}
-        {!walking && <Secondary disabled={busy} onClick={fromHere}>{T.fromHere}</Secondary>}
       </div>
     </MapCard>
   );

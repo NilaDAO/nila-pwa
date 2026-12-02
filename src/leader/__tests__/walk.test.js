@@ -29,3 +29,14 @@ test("Google's encoded polyline", () => {
   expect(decodePolyline('_p~iF~ps|U_ulLnnqC_mqNvxq`@')).toEqual([
     { lat: 38.5, lng: -120.2 }, { lat: 40.7, lng: -120.95 }, { lat: 43.252, lng: -126.453 }]);
 });
+
+test('fields less than 100 m apart are one area', () => {
+  const { areas } = require('../walk');
+  const near1 = { geometry: sq(LNG, LAT, D / 2) };
+  const near2 = { geometry: sq(LNG + D / 2 + 0.0003, LAT, D / 2) };     // ~33 m east of the first
+  const far = { geometry: sq(LNG + 0.01, LAT, D / 2) };                  // ~1 km away
+  expect(areas([near1, near2]).length).toBe(1);
+  const a = areas([near1, far, near2]);
+  expect(a.map((x) => x.name)).toEqual(['Area 1', 'Area 2']);
+  expect(a[0].geometry.coordinates.length).toBe(2);                      // the two near fields together
+});

@@ -98,3 +98,31 @@ export function decodePolyline(str) {
   while (i < (str || '').length) { lat += next(); lng += next(); out.push({ lat: lat / 1e5, lng: lng / 1e5 }); }
   return out;
 }
+
+/** Metres between two fields (0 when they touch or overlap): the nearest corner of one to the other's border. */
+export function gapBetween(a, b) {
+  const corners = (g) => rings(g).flatMap((poly) => (poly[0] || []).map(([lng, lat]) => ({ lat, lng })));
+  let d = Infinity;
+  for (const p of corners(a)) { d = Math.min(d, nearestEdge(p, b)?.m ?? Infinity); if (!d) return 0; }
+  for (const p of corners(b)) { d = Math.min(d, nearestEdge(p, a)?.m ?? Infinity); if (!d) return 0; }
+  return d;
+}
+
+/** Her fields grouped into areas (2 Dec): fields less than `apartM` from another field of the area are one area.
+ *  → [{ name: 'Area n', geometry: MultiPolygon }] in the fields' order. */
+export function areas(fields, apartM = 100) {
+  const n = fields.length; const group = fields.map((_, i) => i);
+  const root = (i) => (group[i] === i ? i : (group[i] = root(group[i])));
+  for (let i = 0; i < n; i += 1) {
+    for (let j = i + 1; j < n; j += 1) {
+      if (root(i) !== root(j) && gapBetween(fields[i].geometry, fields[j].geometry) < apartM) group[root(j)] = root(i);
+    }
+  }
+  const out = new Map();
+  fields.forEach((f, i) => {
+    const r = root(i);
+    if (!out.has(r)) out.set(r, []);
+    out.get(r).push(...rings(f.geometry));
+  });
+  return [...out.values()].map((polys, k) => ({ name: `Area ${k + 1}`, geometry: { type: 'MultiPolygon', coordinates: polys } }));
+}
