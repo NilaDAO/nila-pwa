@@ -120,11 +120,16 @@ export function PointsStep({ evm, onDone, forName, onBack, startAt = null, shape
   const tracking = loc === 'on' && !pan && (!unnamed || second);
   useEffect(() => {
     if (!tracking || !navigator.geolocation?.watchPosition) return undefined;
+    // [gps] in the console: start, each fix, errors and stop, to check the tracker in the field.
     const id = navigator.geolocation.watchPosition(
-      (p) => setMe({ lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy), ts: Math.floor(p.timestamp / 1000) }),
-      (e) => { if (e.code === 1) { setBlocked(true); setLoc('off'); } },
+      (p) => {
+        console.log('[gps] fix', { lat: p.coords.latitude.toFixed(6), lng: p.coords.longitude.toFixed(6), acc: Math.round(p.coords.accuracy) });
+        setMe({ lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy), ts: Math.floor(p.timestamp / 1000) });
+      },
+      (e) => { console.log('[gps] error', e.code, e.message); if (e.code === 1) { setBlocked(true); setLoc('off'); } },
       { enableHighAccuracy: true, maximumAge: 0 });
-    return () => navigator.geolocation.clearWatch(id);
+    console.log('[gps] started', id, { points: n, second });
+    return () => { navigator.geolocation.clearWatch(id); console.log('[gps] stopped', id); };
   }, [tracking]);
 
   const add = (pt) => { save({ ...q, points: [...q.points, pt] }); setName(''); };
