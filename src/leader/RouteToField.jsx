@@ -75,6 +75,8 @@ function RouteMap({ fields, sel, route, walkFrom, walkTo, office, me, near }) {
   return <GoogleMap mapContainerStyle={STYLE} options={OPTIONS} onLoad={(m) => { map.current = m; draw(); }} onUnmount={() => { map.current = null; }} />;
 }
 
+RouteMap.ownMap = true;   // not the shell's land map: the Sheet draws it behind its card (as BorderMap, plan/ui.jsx)
+
 /** fields: [{ name, geometry }] (her title's fields); office: { lat, lng } of the union, or null. */
 export default function RouteToField({ fields, office, onBack }) {
   const [sel, setSel] = useState(0);
