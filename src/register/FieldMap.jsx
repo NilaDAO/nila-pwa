@@ -157,9 +157,11 @@ export default function FieldMap({ points = [], me = null, pan = false, onCenter
       if (!pan) {                            // panning: she moves the map, it never jumps back
         // Her points sit in the part above the card (the card covers the lower half of the screen).
         const pad = { top: 120, bottom: Math.round(window.innerHeight * 0.55), left: 48, right: 48 };
-        if (points.length > 1) {
+        // 2 Dec: her live dot too (the GPS follows her to the next field), so she never walks off the map.
+        const inView = me ? [...points, me] : points;
+        if (inView.length > 1) {
           const b = new g.LatLngBounds();
-          points.forEach((p) => b.extend({ lat: p.lat, lng: p.lng }));
+          inView.forEach((p) => b.extend({ lat: p.lat, lng: p.lng }));
           m.fitBounds(b, pad);
         } else {
           m.setCenter(center);
