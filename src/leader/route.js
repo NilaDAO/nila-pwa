@@ -1,12 +1,12 @@
 // Route to the field (2 Dec, executive decision): the road part from Google's Routes API (computeRoutes), called
 // from the phone with the app's Maps key (its website restrictions and a daily cap in the Cloud console). One request
 // per tap, never automatic; a route is kept on this phone for the day, so the same field again costs nothing.
-// Walking first; two-wheeler when Google has no walking route.
+// Walking first; driving when Google has no walking route (2 Dec: two-wheeler is refused on our key).
 import { decodePolyline } from './walk';
 
 const URL = 'https://routes.googleapis.com/directions/v2:computeRoutes';
 const FIELDS = 'routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline';
-const MODES = ['WALK', 'TWO_WHEELER'];
+const MODES = ['WALK', 'DRIVE'];
 
 const ll = (p) => ({ location: { latLng: { latitude: p.lat, longitude: p.lng } } });
 const r4 = (p) => `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`;
@@ -28,8 +28,8 @@ export async function routeTo(from, to, { key = process.env.REACT_APP_GOOGLE_MAP
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
       console.warn('[route] refused', res.status, body?.error?.status, body?.error?.message);
-      // A mode Google does not offer here (no two-wheeler routing in this region): the next one.
-      if (res.status === 400 && mode !== MODES[MODES.length - 1]) continue;
+      // A mode Google does not offer here or on this key: the next one.
+      if (mode !== MODES[MODES.length - 1]) continue;
       throw new Error(body?.error?.message || `route request refused (${res.status})`);
     }
     const r = (await res.json())?.routes?.[0];
