@@ -118,18 +118,20 @@ export default function RouteToField({ fields, office, onBack }) {
       (e) => setError(e.code === 1 ? T.gpsOff : T.offline), { enableHighAccuracy: true, timeout: 30_000, maximumAge: 0 });
   };
 
-  // The walk line: from her dot while walking, else from where Google's route ends (or the office without a route).
-  const walkFrom = walking && me ? me : route?.path?.at(-1) || (from === 'office' ? office : from) || null;
+  // The walk line (2 Dec): from where Google's route ends to the field, also while she walks (the road route stays on
+  // the map); from her dot only when there is no route. The line on top: from her dot while walking.
+  const walkFrom = route?.path?.at(-1) || (walking && me ? me : (from === 'office' ? office : from)) || null;
   const edge = walkFrom && field ? nearestEdge(walkFrom, field.geometry) : null;
+  const meEdge = walking && me && field ? nearestEdge(me, field.geometry) : null;
   const inside = walking && me && field ? inField(me, field.geometry) : false;
   const line = inside ? T.inField
-    : walking && me && edge ? `${fmtDistance(edge.m)} ${direction(me, edge)}`
+    : meEdge ? `${fmtDistance(meEdge.m)} ${direction(me, meEdge)}`
       : route ? `Road ${fmtDistance(route.m)} · ${fmtDuration(route.s)}${edge ? `, then walk ${fmtDistance(edge.m)}` : ''}`
         : busy ? T.finding : null;
 
   return (
     <MapCard full={false} header={{ title: T.title, onBack }}
-      map={<RouteMap fields={fields} sel={sel} route={walking ? null : route} walkFrom={walkFrom} walkTo={edge}
+      map={<RouteMap fields={fields} sel={sel} route={route} walkFrom={walkFrom} walkTo={edge}
         office={from === 'office' ? office : null} me={walking ? me : null} near={inside} />}
       style={{ fontFamily: FONT, color: C.text, fontSize: 14, lineHeight: 1.5 }}>
       <div style={{ padding: '0 14px', display: 'flex', flexDirection: 'column', gap: 12 }}>
