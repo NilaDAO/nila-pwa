@@ -39,6 +39,8 @@ import { AssetScreen, Card, NoteBar, QrCircle, Secondary, Stepper } from '../loa
 import { Primary } from '../plan/ui';
 import WithdrawStart from '../loan/WithdrawStart';
 import StartHelp from '../loan/StartHelp';
+import RouteToField from './RouteToField';
+import { readCachedUnions } from '../union/directory';
 import { PersonalName } from '../union/UnionCards';
 import { useContactBook } from '../union/hooks';
 import { qrSignedByKey, useSessionUntil } from '../stellar/session';
@@ -321,6 +323,14 @@ export default function MemberStatus({ id, go }) {
           {noPhotos && <span style={{ color: C.coral }}>The photos were not saved, so the cash was not recorded. Count again.</span>}
         </Section>
       );
+  // Route to the field (2 Dec, executive decision): from the union office (its place in the union directory) to the
+  // field, then the walk line; only for a member whose fields are on the map.
+  const routeFields = titleFields.map((f, i) => ({ name: f.name || f.properties?.name || `Field ${i + 1}`, geometry: f.geometry }))
+    .filter((f) => f.geometry);
+  if (step === 'route' && routeFields.length) {
+    const u = (readCachedUnions()?.unions || []).find((x) => x.union === cfg?.union && Number.isFinite(x.lat) && Number.isFinite(x.lon));
+    return <RouteToField fields={routeFields} office={u ? { lat: u.lat, lng: u.lon } : null} onBack={() => setStep()} />;
+  }
   return (
     <MapCard full={false} map={map} header={{ title: (m.address && book.data?.names.get(m.address)?.name) || m.label, onBack: back, onSettings: () => go('settings'), busy: refreshing,
       onRefresh: refresh }}
@@ -332,6 +342,13 @@ export default function MemberStatus({ id, go }) {
         {/* Fields: the fields her title was minted with (L3/L4), from the title's record (meta.geometry.field_features);
             the record's areas are only for the crops on the map. "—" when the record lists none. */}
         {hasLand && <Row k="Fields" v={fields.length || '—'} />}
+        {routeFields.length > 0 && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+            <span style={{ color: C.muted }}>Route</span>
+            <button type="button" onClick={() => setStep('route')} style={{ height: 32, padding: '0 14px', borderRadius: R.round, border: 0,
+              background: C.raised, color: C.text, fontFamily: FONT, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>Show route</button>
+          </div>
+        )}
         {m.address && <AccountKind address={m.address} />}
         {/* The leaders' contact book (1 Nov): the member's full name, beside the public farm name in the header. */}
         {m.address && <PersonalName address={m.address} phone={m.phone} />}
