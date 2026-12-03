@@ -127,6 +127,7 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
       const named = fill !== 'growing';
       // 3 Dec: on the Property fill, rented land (the contact book's tenant tick) has a dashed outline, own land solid.
       const rented = fill === 'none' && !!(m.address && book.data?.state === 'ok' && book.data.names.get(m.address)?.tenant);
+      const ten = rented ? { sub: 'Tenant' } : {};   // 3 Dec: a second line under the name on the Property fill
       const line = { colour: '#ffffff', outline: true, ...(rented ? { dashed: true } : {}), ...(fill !== 'none' && under.length ? { withLabels: true } : {}) };
       const own = focus && m.key === focus && (m.fields || []).some((f) => f.geometry);
       if (own) {
@@ -134,10 +135,10 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
         // the contact book on her land, as on Members.
         const byPerson = names && m.label !== (members.data || []).find((x) => x.key === m.key)?.label;
         m.fields.filter((f) => f.geometry).forEach((f, i) => add(`${m.key}#f${i}`, f.geometry, {
-          ...(!named ? { hide: true } : byPerson ? (i ? { hide: true } : { text: m.label }) : { text: f.name || `Field ${i + 1}` }), ...line }));
+          ...(!named ? { hide: true } : byPerson ? (i ? { hide: true } : { text: m.label, ...ten }) : { text: f.name || `Field ${i + 1}`, ...(i ? {} : ten) }), ...line }));
       } else {
         const shapes = m.places.length ? m.places.map((p) => p.geometry) : areas.map((z) => z.geometry);
-        shapes.forEach((g, i) => add(`${m.key}#p${i}`, g, { ...(i || !named ? { hide: true } : { text: m.label }), ...line }));
+        shapes.forEach((g, i) => add(`${m.key}#p${i}`, g, { ...(i || !named ? { hide: true } : { text: m.label, ...ten }), ...line }));
       }
       count += fill === 'none' ? 1 : under.length ? 1 : 0;
     }
