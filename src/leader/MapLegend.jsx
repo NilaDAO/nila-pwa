@@ -1,6 +1,6 @@
 // The union maps' legend (3 Dec, executive decision): the bottom tabs only pick a preset; the legend changes the map.
 //  - style: a switch, Sat or Terrain (the plain map), on every tab;
-//  - fill: one at a time — None, Soil, Agreements (ready, taken up, overdue), Growing (what grows now);
+//  - fill: one at a time — Property (outlines only), Soil, Agreements (ready, taken up, overdue), Growing (what grows now);
 //  - a tab switch resets to the tab's preset (a tab always opens the same way).
 // Labels and Farm | Name stay in their own pill (plan/ui.jsx Sheet).
 import { useState } from 'react';
@@ -11,7 +11,7 @@ export const PRESETS = {
   cash: { style: 'sat', fill: 'agreements' },
   harvests: { style: 'sat', fill: 'growing' },
 };
-export const FILLS = [['none', 'No fill'], ['soil', 'Soil'], ['agreements', 'Agreements'], ['growing', 'Growing']];
+export const FILLS = [['none', 'Property'], ['soil', 'Soil'], ['agreements', 'Agreements'], ['growing', 'Growing']];
 
 /** [legend, setLegend] starting from the tab's preset; a new tab (a new screen) starts from its own. */
 export function useMapLegend(tab) {
@@ -33,7 +33,7 @@ export function LegendChips({ legend, onChange }) {
         onClick={() => set('style', legend.style === 'terrain' ? 'sat' : 'terrain')} style={{ ...pill, ...part, background: 'rgba(18,18,18,0.85)' }}>{legend.style === 'terrain' ? 'Terrain' : 'Sat'}</button>
       <div style={{ position: 'relative' }}>
         <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}
-          style={{ ...pill, ...part, borderRadius: R.round, background: 'rgba(18,18,18,0.85)', opacity: legend.fill === 'none' ? 0.5 : 1 }}>{fillName}</button>
+          style={{ ...pill, ...part, borderRadius: R.round, background: 'rgba(18,18,18,0.85)', }}>{fillName}</button>
         {open && (
           <div role="menu" style={{ position: 'absolute', bottom: 'calc(100% + 8px)', left: 0, display: 'flex', flexDirection: 'column', gap: 4, padding: 6,
             borderRadius: 16, background: 'rgba(18,18,18,0.92)', pointerEvents: 'auto', zIndex: 3 }}>
