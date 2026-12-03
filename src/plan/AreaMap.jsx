@@ -217,18 +217,12 @@ function fitView(g, b, pad, w, h) {
   return { center: new g.LatLng(lat, lng), zoom };
 }
 
-/** 3 Dec (Members ⇄ G2): a smooth refocus on the raster map, which animates a pan within the screen and one zoom level
- *  at a time: zooming in, pan first, then a level per step; zooming out, the levels first, then the pan. */
-function flyTo(g, m, view) {
-  m.__fly = (m.__fly || 0) + 1;
-  const run = m.__fly;
-  const step = (next) => g.event.addListenerOnce(m, 'idle', () => { if (m.__fly === run) next(); });
-  const zoomTo = (done) => {
-    const z = m.getZoom(); const d = view.zoom - z;
-    if (Math.abs(d) <= 1) { m.setZoom(view.zoom); if (done) step(done); return; }
-    m.setZoom(z + Math.sign(d)); step(() => zoomTo(done));
-  };
-  if (view.zoom >= m.getZoom()) { m.panTo(view.center); step(() => zoomTo(null)); } else zoomTo(() => m.panTo(view.center));
+/** 3 Dec (Members ⇄ G2): one soft settle on the raster map, which animates a single zoom level: the view jumps to one
+ *  level short of the target (one level too close when zooming out) and the last level is animated in. */
+function flyTo(m, view) {
+  const from = view.zoom >= m.getZoom() ? view.zoom - 1 : view.zoom + 1;
+  m.moveCamera ? m.moveCamera({ center: view.center, zoom: from }) : (m.setCenter(view.center), m.setZoom(from));
+  requestAnimationFrame(() => m.setZoom(view.zoom));
 }
 
 /** center ({ lat, lng }): where the map looks when there is no record to draw (26 Oct: a leader's filter with nothing
@@ -392,9 +386,8 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
       lastBox.current = box;
       if (glide) {
         const v = fitView(g, target, pad, m.getDiv().clientWidth, m.getDiv().clientHeight);
-        flyTo(g, m, { center: v.center, zoom: v.zoom + closer });
+        flyTo(m, { center: v.center, zoom: v.zoom + closer });
       } else {
-        m.__fly = (m.__fly || 0) + 1;   // a glide still going stops
         m.fitBounds(target, pad);
         // closer (3 Dec): a little past the fit, the outer edges just off the screen rather than empty map around them.
         if (closer) g.event.addListenerOnce(m, 'idle', () => m.setZoom(m.getZoom() + closer));
