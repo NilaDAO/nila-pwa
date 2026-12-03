@@ -197,7 +197,7 @@ function outlineOf(rings) {
 /** center ({ lat, lng }): where the map looks when there is no record to draw (26 Oct: a leader's filter with nothing
  *  in it shows the union's land, never a black screen). */
 // focus (17 Nov): several areas shown at once (a tapped job tile's areas): they stand out, the others fade, the map fits them.
-function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, focus = null, onSelect, fitBottom, fitSide = 40, center, chipsOff = false }) {
+function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, focus = null, onSelect, fitBottom, fitSide = 40, center, zoom = 14, chipsOff = false }) {
   const map = useRef(null);
   const drawn = useRef([]);
   const fitted = useRef(null);
@@ -207,8 +207,8 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
     drawn.current.forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; });
     drawn.current = [];
     if (!record) {
-      const key = center ? `c:${center.lat}:${center.lng}` : null;
-      if (key && fitted.current !== key) { fitted.current = key; m.setCenter(center); m.setZoom(14); }
+      const key = center ? `c:${center.lat}:${center.lng}:${zoom}` : null;
+      if (key && fitted.current !== key) { fitted.current = key; m.setCenter(center); m.setZoom(zoom); }
       return;
     }
     const bounds = new g.LatLngBounds();
@@ -322,7 +322,7 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
       m.fitBounds(target, full ? { top: 80, left: fitSide, right: fitSide, bottom: fitBottom ?? Math.round(window.innerHeight * 0.6) } : 16);
     }
   };
-  useEffect(draw, [record, labels, selected, focus, onSelect, height, fitBottom, center, chipsOff]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(draw, [record, labels, selected, focus, onSelect, height, fitBottom, center, zoom, chipsOff]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { drawn.current.forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; }); }, []);
   return (
     <div style={{ height, width: '100%', background: '#25361f' }} aria-label="Map of your areas">
@@ -332,7 +332,7 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
   );
 }
 
-function LeafletAreaMap({ record, labels = {}, height = 220, selected = null, focus = null, onSelect, fitBottom, center, chipsOff = false }) {
+function LeafletAreaMap({ record, labels = {}, height = 220, selected = null, focus = null, onSelect, fitBottom, center, zoom = 14, chipsOff = false }) {
   const box = useRef();
   const ready = useLeaflet();
   useEffect(() => {
@@ -341,7 +341,7 @@ function LeafletAreaMap({ record, labels = {}, height = 220, selected = null, fo
     const map = L.map(box.current, { zoomControl: false });
     map.attributionControl.setPrefix(false);
     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Esri World Imagery' }).addTo(map);
-    if (!record) { map.setView([center.lat, center.lng], 14); return () => map.remove(); }
+    if (!record) { map.setView([center.lat, center.lng], zoom); return () => map.remove(); }
     const areas = areasOf(record);
     const group = L.featureGroup().addTo(map);
     const focused = [];
@@ -407,7 +407,7 @@ function LeafletAreaMap({ record, labels = {}, height = 220, selected = null, fo
     if (focused.length) map.fitBounds(L.featureGroup(focused).getBounds(), { paddingTopLeft: [24, 80], paddingBottomRight: [24, fitBottom ?? Math.round(window.innerHeight * 0.55)] });
     else if (group.getLayers().length) map.fitBounds(group.getBounds(), { padding: [16, 16] });
     return () => map.remove();
-  }, [ready, record, labels, selected, focus, onSelect, fitBottom, center, chipsOff]);
+  }, [ready, record, labels, selected, focus, onSelect, fitBottom, center, zoom, chipsOff]);
   return (
     <>
       <style>{`.nila-area-label{background:${C.ink};color:${C.text};border:0;border-radius:9999px;padding:2px 8px;font:700 11px Inter,system-ui,sans-serif;box-shadow:none;text-align:center}.nila-area-label:before{display:none}`}</style>

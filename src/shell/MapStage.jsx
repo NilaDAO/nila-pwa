@@ -15,6 +15,8 @@ import { useCropPlan } from '../plan/hooks';
 import { currentSeason } from '../plan/ActivePlan';
 import { fmtKg, rowsInSeason, zonesOf } from '../plan/PlanResult';
 import { rowOf, useMyLand, useMyShares } from '../loan/MyShares';
+import { readCachedUnions, useUnions } from '../union/directory';
+import { useStellarConfig } from '../stellar/hooks';
 
 export { useStage } from './stageCtx';
 
@@ -86,6 +88,17 @@ export const areaHash = (zone, y0) => `#/croparea/${encodeURIComponent(zone)}${y
 /** Where a map looks with nothing of the member's to draw (the demo union's area; also the union map's start). */
 export const UNION_START = { lat: 11.878671, lng: 78.964561 };   // the union's place, as registration (register/FieldMap.jsx)
 
+/** The union office ({ lat, lng }, 3 Dec): its place in the union directory (the copy on this phone; the anchor is asked
+ *  only when that copy lacks the union). Null without one. */
+export function useUnionOffice() {
+  const { data: cfg } = useStellarConfig();
+  const find = (d) => (d?.unions || []).find((u) => u.union === cfg?.union && Number.isFinite(u.lat) && Number.isFinite(u.lon));
+  const kept = find(readCachedUnions());
+  const q = useUnions(kept || !cfg?.union ? undefined : cfg?.anchor_url, null);
+  const u = kept || find(q.data);
+  return useMemo(() => (u ? { lat: u.lat, lng: u.lon } : null), [u?.lat, u?.lon]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
 /** Where A1's card opens (its top, px): a strip of map above it. */
 export const homeTop = () => Math.round(window.innerHeight * 0.34);
 
@@ -108,8 +121,10 @@ export function useHomeMap(onShare, fitBottom) {
     const x = z && i >= 0 ? shareOn(shares, seasons, i, z) : undefined;
     if (x) onShare(x.token_id);
   }, [shares, plan, i, onShare]); // eslint-disable-line react-hooks/exhaustive-deps
-  // No land title record (none yet, or a title without one): the union's area, never a black stage (31 Oct).
+  // No land title record (none yet, or a title without one): the union office, close up (3 Dec); without its place the
+  // union's area (31 Oct), never a black stage.
+  const office = useUnionOffice();
   const map = record ? <AreaMap record={record} labels={labels} onSelect={i >= 0 ? onSelect : undefined} fitBottom={fitBottom} />
-    : <AreaMap center={UNION_START} fitBottom={fitBottom} />;
+    : office ? <AreaMap center={office} zoom={17} fitBottom={fitBottom} /> : <AreaMap center={UNION_START} fitBottom={fitBottom} />;
   return { map, record, loading: field.isLoading };
 }
