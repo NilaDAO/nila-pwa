@@ -65,8 +65,6 @@ export default function AreaMap(props) {
 // Every map can be zoomed and panned with one finger or the wheel (22 Oct, G1); a tap on an area still picks it.
 const G_OPTIONS = { mapTypeId: 'satellite', disableDefaultUI: true, gestureHandling: 'greedy', keyboardShortcuts: false, clickableIcons: false,
   maxZoom: 20, tilt: 0, mapId: '8fa18e8fd7e4c318', isFractionalZoomEnabled: true };
-// 3 Dec: the plain map (Harvests): a light street map without names or icons (map style "Nila harvest plain").
-const G_PLAIN = { ...G_OPTIONS, mapTypeId: 'roadmap', mapId: '81119d6581b9e7e7a739d081' };
 
 // CP10's map label (board CropPlanQ3-xdlz): one chip, the crop bold and the yield under it; the picked area's chip
 // is filled in the accent with on-accent (ink) text (21 Oct), the others fade; an accepted area shows a check. Text from the node, never as HTML.
@@ -206,6 +204,10 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
   const draw = () => {
     const m = map.current; const g = window.google?.maps;
     if (!m || !g) return;
+    // plain (3 Dec, Harvests): the street map of this map ID, whose style ("Nila harvest plain") hides names and icons;
+    // the same map switches type, so moving between tabs never makes a new map.
+    const type = plain ? 'roadmap' : 'satellite';
+    if (m.getMapTypeId() !== type) m.setMapTypeId(type);
     drawn.current.forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; });
     drawn.current = [];
     if (!record) {
@@ -335,9 +337,8 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
   useEffect(() => () => { drawn.current.forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; }); }, []);
   return (
     <div style={{ height, width: '100%', background: '#25361f' }} aria-label="Map of your areas">
-      {/* A map's style comes with its map ID, set only when the map is made: the plain map is its own map (key). */}
-      <GoogleMap key={plain ? 'plain' : 'satellite'} mapContainerStyle={{ height: '100%', width: '100%' }} options={plain ? G_PLAIN : G_OPTIONS}
-        onLoad={(m) => { map.current = m; fitted.current = null; m.setZoom(17); m.setCenter({ lat: 11.878671, lng: 78.964561 }); draw(); }} onUnmount={() => { map.current = null; }} />
+      <GoogleMap mapContainerStyle={{ height: '100%', width: '100%' }} options={G_OPTIONS}
+        onLoad={(m) => { map.current = m; m.setZoom(17); m.setCenter({ lat: 11.878671, lng: 78.964561 }); draw(); }} onUnmount={() => { map.current = null; }} />
     </div>
   );
 }
