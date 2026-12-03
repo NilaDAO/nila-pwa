@@ -6,8 +6,9 @@ export const StageCtx = createContext(null);
 /** The stage's setter ({ set(props) }), or null outside the map-central shell. */
 export const useStage = () => useContext(StageCtx);
 
-/** The map's labels on or off (25 Oct, a toggle above the card): { off, toggle }, kept on the phone. */
-export const LabelsCtx = createContext({ off: false, toggle: () => {} });
+/** The map's labels on or off (25 Oct, a toggle above the card): { off, toggle }, kept on the phone. names (3 Dec):
+ *  the union maps name each property by the leaders' contact book (toggleNames), kept on the phone too. */
+export const LabelsCtx = createContext({ off: false, toggle: () => {}, names: false, toggleNames: () => {} });
 
 /** Whether the open sheet is lowered (24 Oct): a fixed info note (NoteBar) goes down with the card. */
 export const SheetLowCtx = createContext(false);

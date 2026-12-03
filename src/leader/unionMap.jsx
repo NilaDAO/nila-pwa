@@ -8,7 +8,7 @@
 //  - cash: the property outline of each member with a crop agreement taken up (cash drawn), with the name (25 Nov);
 //  - harvests: what grows on each area now, from the record (its crop's colour; unidentified in grey).
 // (Crop plan keeps the leader's own property, CropPlanFlow.)
-import { useCallback, useMemo } from 'react';
+import { useCallback, useContext, useMemo } from 'react';
 import { areasOf } from '../plan/record';
 import AreaMap, { ringsOf } from '../plan/AreaMap';
 import { useCropCatalogue, usePlanClient } from '../plan/hooks';
@@ -17,6 +17,8 @@ import { C } from '../shell/tokens';
 import { useUnionMembers, useUnionShares } from './unionMembers';
 import { UNION_START } from '../shell/MapStage';
 import { SOIL_COLOUR } from '../border/BorderMap';
+import { LabelsCtx } from '../shell/stageCtx';
+import { useContactBook } from '../union/hooks';
 
 // Where the union map looks before any member has land on it: UNION_START (MapStage).
 
@@ -46,7 +48,14 @@ export function useLeaderMap(filter = 'members', fitBottom = 170, on = true, soi
   const members = useUnionMembers(api);
   const shares = useUnionShares(api);
   const catalogue = useCropCatalogue();
-  const all = useMemo(() => members.data || [], [members.data]);
+  // Names (3 Dec): with the chip on, each property by the leaders' contact book (its full name), else its farm name.
+  const { names } = useContext(LabelsCtx);
+  const book = useContactBook({ enabled: !!api && names });
+  const all = useMemo(() => {
+    const list = members.data || [];
+    if (!names || !book.data?.names) return list;
+    return list.map((m) => { const n = m.address && book.data.names.get(m.address)?.name; return n ? { ...m, label: n } : m; });
+  }, [members.data, names, book.data]);
   const me = s?.stellarAddress;
   const pick = useCallback((key) => {
     const m = all.find((x) => x.key === key);
@@ -130,7 +139,7 @@ export function useLeaderMap(filter = 'members', fitBottom = 170, on = true, soi
     // No property to show (26 Oct): the satellite map centred on the union's land, the chip saying 0.
     const box = unionBox(all);
     const map = <AreaMap record={zones.length || box ? { zones } : null} center={zones.length || box ? undefined : unionCentre(all)} labels={label} onSelect={(z) => z && pick(String(z).split('#')[0])}
-      fitSide={16} fitBottom={fitBottom} fitTo={box} closer={0.3} chip={chip} plain={filter === 'harvests'} labelZoom={15} />;
+      fitSide={16} fitBottom={fitBottom} fitTo={box} closer={0.3} chip={chip} plain={filter === 'harvests'} labelZoom={15} names={filter !== 'harvests'} />;
     return { map, count, loading: !members.data };
   }, [all, filter, shares.data, catalogue.data, pick, fitBottom, members.data, soil]);
 }

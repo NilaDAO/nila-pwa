@@ -20,7 +20,7 @@ import { useUnionOffice } from '../union/office';
 export { useStage } from './stageCtx';
 
 const same = (a, b) => (a === b) || (!!a && !!b && a.record === b.record && a.selected === b.selected && a.onSelect === b.onSelect
-  && a.fitBottom === b.fitBottom && a.chip === b.chip && !!a.plain === !!b.plain && JSON.stringify(a.fitTo || null) === JSON.stringify(b.fitTo || null)
+  && a.fitBottom === b.fitBottom && a.chip === b.chip && !!a.names === !!b.names && !!a.plain === !!b.plain && JSON.stringify(a.fitTo || null) === JSON.stringify(b.fitTo || null)
   // 18 Nov: focus too; without it every highlight (a tapped tile or area, a crop agreement's areas) was dropped as the same map.
   && JSON.stringify(a.focus || null) === JSON.stringify(b.focus || null) && JSON.stringify(a.center || null) === JSON.stringify(b.center || null) && JSON.stringify(a.labels || {}) === JSON.stringify(b.labels || {}));
 
@@ -34,13 +34,16 @@ const Chip = ({ text }) => (
 );
 
 const LABELS_KEY = 'nila.map.labels';
+const NAMES_KEY = 'nila.map.names';
 
 export default function MapStage({ children }) {
   const [props, setProps] = useState(null);
   const api = useMemo(() => ({ set: (p) => setProps((was) => (same(was, p) ? was : p)) }), []);
   // Labels off (25 Oct): the outlines stay, their names and notes are hidden; kept on this phone for every map.
   const [off, setOff] = useState(() => { try { return localStorage.getItem(LABELS_KEY) === 'off'; } catch { return false; } });
-  const labels = useMemo(() => ({ off, toggle: () => setOff((v) => { try { localStorage.setItem(LABELS_KEY, v ? 'on' : 'off'); } catch { /* private mode */ } return !v; }) }), [off]);
+  const [names, setNames] = useState(() => { try { return localStorage.getItem(NAMES_KEY) === 'on'; } catch { return false; } });
+  const labels = useMemo(() => ({ off, toggle: () => setOff((v) => { try { localStorage.setItem(LABELS_KEY, v ? 'on' : 'off'); } catch { /* private mode */ } return !v; }),
+    names, toggleNames: () => setNames((v) => { try { localStorage.setItem(NAMES_KEY, v ? 'off' : 'on'); } catch { /* private mode */ } return !v; }) }), [off, names]);
   // The status bar in the map's green while the stage shows a map (13 Nov).
   useStatusBar(STATUS.map, !!(props?.record || props?.center));
   const shownLabels = useMemo(() => (off && props?.labels
