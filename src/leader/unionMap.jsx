@@ -76,7 +76,7 @@ export function useLeaderMap(filter = 'members', fitBottom = 170, on = true, soi
     const label = {};
     const zones = [];
     let count = 0;
-    const add = (id, geometry, lab) => { if (geometry && !label[id]) { zones.push({ zone_id: id, geometry }); label[id] = lab; } };
+    const add = (id, geometry, lab) => { if (geometry && !label[id]) { zones.push({ zone_id: id, geometry }); label[id] = { ...lab, regular: true }; } };
     for (const m of all) {
       const areas = areasOf(m.record).filter((z) => z.geometry);   // 14 Nov: scattered unknown pieces shared out (plan/scattered.js)
       const mine = shares.data?.[m.address]?.shares || [];

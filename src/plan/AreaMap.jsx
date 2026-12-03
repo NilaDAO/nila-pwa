@@ -68,7 +68,7 @@ const G_OPTIONS = { mapTypeId: 'satellite', disableDefaultUI: true, gestureHandl
 
 // CP10's map label (board CropPlanQ3-xdlz): one chip, the crop bold and the yield under it; the picked area's chip
 // is filled in the accent with on-accent (ink) text (21 Oct), the others fade; an accepted area shows a check. Text from the node, never as HTML.
-function chip({ text, sub, acc, soil }, on, faded, clickable) {
+function chip({ text, sub, acc, soil, regular }, on, faded, clickable) {
   const el = document.createElement('div');
   // A soil cover's chip (21 Oct) has a dashed green border, so it never reads as a crop for sale.
   // 13 Nov: a size smaller (12/11 px, tighter padding), so the labels cover less of the land.
@@ -77,7 +77,8 @@ function chip({ text, sub, acc, soil }, on, faded, clickable) {
     background: on ? '#D4CF5A' : 'rgba(18,18,18,0.85)', color: on ? '#121212' : faded ? '#94A3B8' : '#F1F5F9', fontFamily: 'Inter, system-ui, sans-serif', whiteSpace: 'nowrap',
     border: on ? '0' : soil ? '1.5px dashed #7FB069' : '0', opacity: '1', cursor: clickable ? 'pointer' : 'default', transform: 'translateY(50%)' });
   const a = document.createElement('span');
-  Object.assign(a.style, { display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', lineHeight: '1.4', fontWeight: '700' });
+  // regular (3 Dec): the union maps' names in regular weight.
+  Object.assign(a.style, { display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', lineHeight: '1.4', fontWeight: regular ? '400' : '700' });
   if (acc) {
     a.insertAdjacentHTML('beforeend', `<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="${on ? '#121212' : '#D4CF5A'}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>`);
   }
