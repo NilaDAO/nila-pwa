@@ -117,10 +117,10 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
         });
       }
       under.forEach(([id, g, colour, text]) => add(`${m.key}#${id}`, g, { ...(text ? { text } : { hide: true }), colour, borderless: true }));
-      // The property outline, white, with her name (on the growing fill the crops carry the names). 3 Dec (a trial): with
-      // the soil fill and labels off, the outlines go too (MapStage), the soils alone.
+      // The property outline, white, with her name (on the growing fill the crops carry the names). 3 Dec: with a fill
+      // (soil, agreements, growing) and labels off, the outlines go too (MapStage), the fill alone.
       const named = fill !== 'growing';
-      const line = { colour: '#ffffff', outline: true, ...(fill === 'soil' && under.length ? { withLabels: true } : {}) };
+      const line = { colour: '#ffffff', outline: true, ...(fill !== 'none' && under.length ? { withLabels: true } : {}) };
       const shapes = m.places.length ? m.places.map((p) => p.geometry) : areas.map((z) => z.geometry);
       shapes.forEach((g, i) => add(`${m.key}#p${i}`, g, { ...(i || !named ? { hide: true } : { text: m.label }), ...line }));
       count += fill === 'none' ? 1 : under.length ? 1 : 0;
