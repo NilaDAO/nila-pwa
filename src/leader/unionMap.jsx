@@ -122,6 +122,8 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
         });
       }
       const dim = focus && m.key !== focus ? { dim: true } : {};   // 3 Dec: in G2 the others fade behind her land
+      // 3 Dec: on the growing fill a member with no known crop is left bare (no outline), except her own land in G2.
+      if (fill === 'growing' && !under.length && !(focus && m.key === focus)) continue;
       under.forEach(([id, g, colour, text]) => add(`${m.key}#${id}`, g, { ...(text ? { text } : { hide: true }), colour, borderless: true, ...dim }));
       // The property outline, white, with her name (on the growing fill the crops carry the names). 3 Dec: with a fill
       // (soil, agreements, growing) and labels off, the outlines go too (MapStage), the fill alone.
