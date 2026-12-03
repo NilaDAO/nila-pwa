@@ -245,7 +245,8 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
       if (!rings.length) return;
       let lab = labOf(z, i);
       if (lab.gone) return;   // an area she left out of the plan (5 Nov): not drawn, not tappable
-      const faded = selected ? !group.some((y) => y.zone_id === selected) : !!focus?.length && !group.some((y) => focus.includes(y.zone_id));
+      // lab.dim (3 Dec, G2): the other members' land, faded behind hers.
+      const faded = !!lab.dim || (selected ? !group.some((y) => y.zone_id === selected) : !!focus?.length && !group.some((y) => focus.includes(y.zone_id)));
       // 17 Nov: picked areas on the approved plan: the others nearly vanish, so the picked ones show at once.
       const FADE = !selected && focus?.length ? 0.06 : 0.3;
       // 18 Nov: a focused area with nothing on it in the season shown (or no labels at all, the take-up screen) is

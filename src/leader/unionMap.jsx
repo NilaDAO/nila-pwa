@@ -121,14 +121,15 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
           under.push([`g${z.zone_id}`, z.geometry, c.colour, c.name]);
         });
       }
-      under.forEach(([id, g, colour, text]) => add(`${m.key}#${id}`, g, { ...(text ? { text } : { hide: true }), colour, borderless: true }));
+      const dim = focus && m.key !== focus ? { dim: true } : {};   // 3 Dec: in G2 the others fade behind her land
+      under.forEach(([id, g, colour, text]) => add(`${m.key}#${id}`, g, { ...(text ? { text } : { hide: true }), colour, borderless: true, ...dim }));
       // The property outline, white, with her name (on the growing fill the crops carry the names). 3 Dec: with a fill
       // (soil, agreements, growing) and labels off, the outlines go too (MapStage), the fill alone.
       const named = fill !== 'growing';
       // 3 Dec: on the Property fill, rented land (the contact book's tenant tick) has a dashed outline, own land solid.
       const rented = fill === 'none' && !!(m.address && book.data?.state === 'ok' && book.data.names.get(m.address)?.tenant);
       const ten = rented ? { sub: 'Tenant' } : {};   // 3 Dec: a second line under the name on the Property fill
-      const line = { colour: '#ffffff', outline: true, ...(rented ? { dashed: true } : {}), ...(fill !== 'none' && under.length ? { withLabels: true } : {}) };
+      const line = { colour: '#ffffff', outline: true, ...dim, ...(rented ? { dashed: true } : {}), ...(fill !== 'none' && under.length ? { withLabels: true } : {}) };
       const own = focus && m.key === focus && (m.fields || []).some((f) => f.geometry);
       if (own) {
         // G2 (3 Dec): her title's fields. Farm: each field by its name (as on her land title); Name: her full name from

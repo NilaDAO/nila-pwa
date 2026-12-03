@@ -30,8 +30,13 @@ export function useMapLegend(tab) {
   return [v, set];
 }
 
+/** Back from G2 (3 Dec): Members opens with its card half way, where G2's card was, not at the top. A tap on the tab
+ *  bar opens it as usual. */
+export const g2Return = { on: false };
+
 /** A tap on a bottom tab: that tab opens on its preset again. */
 export function resetLegend(tab) {
+  g2Return.on = false;
   if (store.delete(tab)) notify();
 }
 
