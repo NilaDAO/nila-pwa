@@ -84,9 +84,11 @@ function TenureRow({ address }) {
   return e ? <Row k="Land" v={e.tenant ? 'Rented' : 'Own'} /> : null;
 }
 
+// 3 Dec: one height for every row (32, as the Route row's button), its text centred.
+const ROW_H = 32;
 function Row({ k, v, tone }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, minHeight: ROW_H }}>
       <span style={{ color: C.muted }}>{k}</span>
       <span style={{ fontWeight: 700, textAlign: 'right', color: tone || C.text }}>{v}</span>
     </div>
@@ -360,15 +362,16 @@ export default function MemberStatus({ id, go }) {
       style={{ fontFamily: FONT, color: C.text, fontSize: 14, lineHeight: 1.5 }}>
       {/* The card's 22 px side padding (MapCard takes the sheet's padding back for screens with cards of their own). */}
       <div style={{ padding: '0 14px', display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         {hasLand && <Row k="Property" v={`${acres.toFixed(1)} acres`} />}
         {/* Fields: the fields her title was minted with (L3/L4), from the title's record (meta.geometry.field_features);
             the record's areas are only for the crops on the map. "—" when the record lists none. */}
         {hasLand && <Row k="Fields" v={fields.length || '—'} />}
         {routeFields.length > 0 && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, minHeight: ROW_H }}>
             <span style={{ color: C.muted }}>Route</span>
-            <button type="button" onClick={() => setStep('route')} style={{ height: 32, padding: '0 14px', borderRadius: R.round, border: 0,
+            {/* 3 Dec: its text lines up with the other values (the pill reaches into the right margin). */}
+            <button type="button" onClick={() => setStep('route')} style={{ height: 28, padding: '0 12px', marginRight: -12, borderRadius: R.round, border: 0,
               background: C.raised, color: C.text, fontFamily: FONT, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>Show route</button>
           </div>
         )}

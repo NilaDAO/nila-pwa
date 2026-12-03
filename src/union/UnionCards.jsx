@@ -540,7 +540,7 @@ export function PersonalName({ address, phone: knownPhone }) {
   return (
     // No margin or min height (13 Nov): one more row in G2's Property / Fields group, same spacing.
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, fontSize: 14 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, fontSize: 14, minHeight: 32 }}>
         {label}
         {locked ? (
           <span style={{ color: C.muted, textAlign: 'right' }}>{book.data.state === 'mismatch' ? 'Union key does not match' : 'No union key on this phone'}</span>
