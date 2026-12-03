@@ -197,7 +197,7 @@ function outlineOf(rings) {
 /** center ({ lat, lng }): where the map looks when there is no record to draw (26 Oct: a leader's filter with nothing
  *  in it shows the union's land, never a black screen). */
 // focus (17 Nov): several areas shown at once (a tapped job tile's areas): they stand out, the others fade, the map fits them.
-function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, focus = null, onSelect, fitBottom, fitSide = 40, center, zoom = 14, chipsOff = false }) {
+function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, focus = null, onSelect, fitBottom, fitSide = 40, center, zoom = 14, chipsOff = false, fitTo = null, closer = 0 }) {
   const map = useRef(null);
   const drawn = useRef([]);
   const fitted = useRef(null);
@@ -308,21 +308,28 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
       const b = new g.LatLngBounds();
       (pickedArea ? [pickedArea] : focused).forEach((a) => ringsOf(a.geometry).forEach((ring) => ring.forEach(([lng, lat]) => b.extend({ lat, lng }))));
       if (!b.isEmpty()) target = b;
+    } else if (fitTo) {
+      // 3 Dec: the union maps (Members, Cash, Harvests) all fit every member's land, whatever their filter draws.
+      target = new g.LatLngBounds({ lat: fitTo.south, lng: fitTo.west }, { lat: fitTo.north, lng: fitTo.east });
     }
     // Which land, not only which report (13 Nov): a record without a report hash gave every land the same key, so the
     // map stayed on a member's land (G2) when the leader's crop plan opened.
     // 20 Nov: the areas drawn are in the key too: the union maps (Members, Cash, Harvests) have no land id, so moving
     // between those tabs drew new areas but never fitted the map to them.
     const drawnIds = record?.land_id == null ? (record?.zones || []).map((z) => z.zone_id).join(',') : '';
-    const fitKey = `${record?.land_id ?? ''}:${record?.report_hash_bytes32 || record?.report_hash || ''}:${fitBottom || ''}:${selected || ''}:${(focus || []).join('+')}:${drawnIds}`;
+    const fitKey = fitTo && !pickedArea && !focused.length
+      ? `box:${fitTo.south}:${fitTo.west}:${fitTo.north}:${fitTo.east}:${fitBottom || ''}`
+      : `${record?.land_id ?? ''}:${record?.report_hash_bytes32 || record?.report_hash || ''}:${fitBottom || ''}:${selected || ''}:${(focus || []).join('+')}:${drawnIds}`;
     if (!target.isEmpty() && fitted.current !== fitKey) {
       fitted.current = fitKey;
       // Her areas sit in the part above the card (the card covers the lower part of the screen).
       const full = height === '100%';
       m.fitBounds(target, full ? { top: 80, left: fitSide, right: fitSide, bottom: fitBottom ?? Math.round(window.innerHeight * 0.6) } : 16);
+      // closer (3 Dec): a little past the fit, the outer edges just off the screen rather than empty map around them.
+      if (closer) g.event.addListenerOnce(m, 'idle', () => m.setZoom(m.getZoom() + closer));
     }
   };
-  useEffect(draw, [record, labels, selected, focus, onSelect, height, fitBottom, center, zoom, chipsOff]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(draw, [record, labels, selected, focus, onSelect, height, fitBottom, center, zoom, chipsOff, fitTo, closer]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { drawn.current.forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; }); }, []);
   return (
     <div style={{ height, width: '100%', background: '#25361f' }} aria-label="Map of your areas">
