@@ -55,7 +55,8 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
   const catalogue = useCropCatalogue();
   // Names (3 Dec): with the chip on, each property by the leaders' contact book (its full name), else its farm name.
   const { names } = useContext(LabelsCtx);
-  const book = useContactBook({ enabled: !!api && names });
+  // 3 Dec: read for the tenant tick too (Property fill: rented land dashed), not only for Name.
+  const book = useContactBook({ enabled: !!api });
   const all = useMemo(() => {
     const list = members.data || [];
     if (!names || !book.data?.names) return list;
@@ -124,7 +125,9 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
       // The property outline, white, with her name (on the growing fill the crops carry the names). 3 Dec: with a fill
       // (soil, agreements, growing) and labels off, the outlines go too (MapStage), the fill alone.
       const named = fill !== 'growing';
-      const line = { colour: '#ffffff', outline: true, ...(fill !== 'none' && under.length ? { withLabels: true } : {}) };
+      // 3 Dec: on the Property fill, rented land (the contact book's tenant tick) has a dashed outline, own land solid.
+      const rented = fill === 'none' && !!(m.address && book.data?.state === 'ok' && book.data.names.get(m.address)?.tenant);
+      const line = { colour: '#ffffff', outline: true, ...(rented ? { dashed: true } : {}), ...(fill !== 'none' && under.length ? { withLabels: true } : {}) };
       const own = focus && m.key === focus && (m.fields || []).some((f) => f.geometry);
       if (own) {
         // G2 (3 Dec): her title's fields. Farm: each field by its name (as on her land title); Name: her full name from
@@ -145,5 +148,5 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
     const map = <AreaMap record={zones.length || box ? { zones } : null} center={zones.length || box ? undefined : unionCentre(all)} labels={label} onSelect={(z) => z && pick(String(z).split('#')[0])}
       fitSide={16} fitBottom={fitBottom} fitTo={box} closer={fm ? 0 : 0.3} chip={fm ? undefined : chip} labelZoom={15} names={fill !== 'growing'} />;
     return { map, count, loading: !members.data };
-  }, [all, fill, legend?.agree, focus, names, shares.data, catalogue.data, pick, fitBottom, members.data]);
+  }, [all, fill, legend?.agree, focus, names, book.data, shares.data, catalogue.data, pick, fitBottom, members.data]);
 }
