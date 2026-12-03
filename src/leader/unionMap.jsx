@@ -127,8 +127,11 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
       const line = { colour: '#ffffff', outline: true, ...(fill !== 'none' && under.length ? { withLabels: true } : {}) };
       const own = focus && m.key === focus && (m.fields || []).some((f) => f.geometry);
       if (own) {
-        // G2 (3 Dec): her title's fields, each with its name (as on her land title).
-        m.fields.filter((f) => f.geometry).forEach((f, i) => add(`${m.key}#f${i}`, f.geometry, { ...(named ? { text: f.name || `Field ${i + 1}` } : { hide: true }), ...line }));
+        // G2 (3 Dec): her title's fields. Farm: each field by its name (as on her land title); Name: her full name from
+        // the contact book on her land, as on Members.
+        const byPerson = names && m.label !== (members.data || []).find((x) => x.key === m.key)?.label;
+        m.fields.filter((f) => f.geometry).forEach((f, i) => add(`${m.key}#f${i}`, f.geometry, {
+          ...(!named ? { hide: true } : byPerson ? (i ? { hide: true } : { text: m.label }) : { text: f.name || `Field ${i + 1}` }), ...line }));
       } else {
         const shapes = m.places.length ? m.places.map((p) => p.geometry) : areas.map((z) => z.geometry);
         shapes.forEach((g, i) => add(`${m.key}#p${i}`, g, { ...(i || !named ? { hide: true } : { text: m.label }), ...line }));
@@ -142,5 +145,5 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
     const map = <AreaMap record={zones.length || box ? { zones } : null} center={zones.length || box ? undefined : unionCentre(all)} labels={label} onSelect={(z) => z && pick(String(z).split('#')[0])}
       fitSide={16} fitBottom={fitBottom} fitTo={box} closer={fm ? 0 : 0.3} chip={fm ? undefined : chip} labelZoom={15} names={fill !== 'growing'} />;
     return { map, count, loading: !members.data };
-  }, [all, fill, legend?.agree, focus, shares.data, catalogue.data, pick, fitBottom, members.data]);
+  }, [all, fill, legend?.agree, focus, names, shares.data, catalogue.data, pick, fitBottom, members.data]);
 }
