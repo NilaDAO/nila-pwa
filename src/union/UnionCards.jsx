@@ -43,13 +43,20 @@ const AddToggle = ({ on, onToggle, label }) => (
 const NOTE = "Only your union's leaders can read the full name and phone. They are locked with the union key. The farm name is public.";
 
 /** The name fields under a row: full name, optional phone and a secondary Save (the contact book entry for `address`). */
-function NameFields({ address, ed, setEd }) {
+function NameFields({ address, ed, setEd, withTenant = false }) {
   const { setName } = useBookActions();
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, margin: '4px 0 8px' }}>
       <input value={ed.name} onChange={(e) => setEd({ ...ed, name: e.target.value })} placeholder="Full name" aria-label="Full name" style={field} />
       <input value={ed.phone} onChange={(e) => setEd({ ...ed, phone: e.target.value })} placeholder="Phone (optional)" aria-label="Phone (optional)"
         inputMode="tel" style={field} />
+      {/* 3 Dec (executive decision): tenant in the contact book (leaders only), no longer on the title mint (L4). */}
+      {withTenant && (
+        <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, cursor: 'pointer', padding: '4px 0' }}>
+          <input type="checkbox" checked={!!ed.tenant} onChange={(e) => setEd({ ...ed, tenant: e.target.checked })} style={{ width: 20, height: 20, accentColor: C.accent }} />
+          The member rents this land (tenant)
+        </label>
+      )}
       <button type="button" disabled={setName.isPending} onClick={() => setName.mutate({ address, ...ed }, { onSuccess: () => setEd(null) })}
         style={{ ...btn, marginTop: 4 }}>{setName.isPending ? 'Saving…' : 'Save'}</button>
       <Err e={setName.error} />
@@ -549,13 +556,13 @@ export function PersonalName({ address, phone: knownPhone }) {
             )}
             {(!cur.name || showEdit || ed) && (
               <Segmented icon width="hug" label={ed ? 'Close' : cur.name ? 'Change the full name' : 'Add a full name'} value={ed ? 'x' : null}
-                onChange={() => { setEd(ed ? null : { name: cur.name, phone: cur.phone || knownPhone || '' }); if (ed) setShowEdit(false); }}
+                onChange={() => { setEd(ed ? null : { name: cur.name, phone: cur.phone || knownPhone || '', tenant: !!cur.tenant }); if (ed) setShowEdit(false); }}
                 options={[['x', ed ? cross : cur.name ? pencil : plus, ed ? 'Close' : 'Add a full name']]} />
             )}
           </span>
         )}
       </div>
-      {ed && <NameFields address={address} ed={ed} setEd={(v) => { setEd(v); if (!v) setShowEdit(false); }} />}
+      {ed && <NameFields address={address} ed={ed} setEd={(v) => { setEd(v); if (!v) setShowEdit(false); }} withTenant />}
       {note && <NoteBar>{NOTE}</NoteBar>}
     </div>
   );

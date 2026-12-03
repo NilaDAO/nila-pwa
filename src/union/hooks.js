@@ -52,7 +52,8 @@ export function useContactBook({ enabled = true } = {}) {
         }
         saveCache(union, { fp: myFp, seq: r.seq, entries });
       }
-      const names = new Map(state === 'ok' ? Object.values(entries).map((x) => [x.address, { name: x.name, phone: x.phone }]) : []);
+      // 3 Dec: tenant (the member rents her land) is kept in the contact book, only leaders read it.
+      const names = new Map(state === 'ok' ? Object.values(entries).map((x) => [x.address, { name: x.name, phone: x.phone, tenant: !!x.tenant }]) : []);
       return { state, names, nodeFp, myFp, union };
     },
   });
@@ -85,11 +86,11 @@ export function useBookActions() {
   });
   // Tag an address with a full name (and phone); an empty name removes the tag.
   const setName = useMutation({
-    mutationFn: async ({ address, name, phone }) => {
+    mutationFn: async ({ address, name, phone, tenant }) => {
       const key = loadKey(union);
       if (!key) throw new Error('No union key on this phone.');
       const tag = await tagOf(key, address);
-      const box = name?.trim() ? await seal(key, { address, name: name.trim(), phone: phone?.trim() || '' }) : null;
+      const box = name?.trim() ? await seal(key, { address, name: name.trim(), phone: phone?.trim() || '', ...(tenant ? { tenant: true } : {}) }) : null;
       return call('POST', '/stellar/union/book', { fp: await fingerprint(key), entries: [{ tag, box }] });
     },
     onSuccess: done,
