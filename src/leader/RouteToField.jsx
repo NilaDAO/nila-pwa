@@ -3,15 +3,15 @@
 // nearest edge. "Walk to the field" follows her with the phone's GPS (high accuracy, as the field points screen):
 // the dashed line runs from her dot to the field, with the distance and the direction, green once she is in it.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { GoogleMap } from '@react-google-maps/api';
+import SharedGoogleMap from '../shell/SharedGoogleMap';
 import MapCard from '../shell/MapCard';
 import { C, FONT, R } from '../shell/tokens';
-import { MAP_ID, useFieldMapLoaded } from '../register/FieldMap';
+import { useFieldMapLoaded } from '../register/FieldMap';
 import { NoRoute, routeTo } from './route';
 import { areas, direction, fmtDistance, fmtDuration, inField, insidePoint, nearestEdge } from './walk';
 
 const STYLE = { width: '100%', height: '100%' };
-const OPTIONS = { clickableIcons: false, disableDefaultUI: true, mapId: MAP_ID, mapTypeId: 'hybrid', gestureHandling: 'greedy' };
+const OPTIONS = { clickableIcons: false, disableDefaultUI: true, mapTypeId: 'hybrid', gestureHandling: 'greedy' };
 const GREEN = '#7FB069';
 const T = {
   title: 'Route to the field',
@@ -67,7 +67,8 @@ function RouteMap({ fields, sel, route, walkFrom, walkTo, office, me, near }) {
   useEffect(draw);   // every render: a handful of shapes, the dot moves with her
   useEffect(() => () => drawn.current.forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; }), []);
   if (!ok) return <div style={{ ...STYLE, background: C.ink }} />;
-  return <GoogleMap mapContainerStyle={STYLE} options={OPTIONS} onLoad={(m) => { map.current = m; draw(); }} onUnmount={() => { map.current = null; }} />;
+  return <SharedGoogleMap style={STYLE} options={OPTIONS} onLoad={(m) => { map.current = m; fitted.current = ''; draw(); }}
+    onPark={() => { drawn.current.forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; }); drawn.current = []; map.current = null; }} />;
 }
 
 RouteMap.ownMap = true;   // not the shell's land map: the Sheet draws it behind its card (as BorderMap, plan/ui.jsx)

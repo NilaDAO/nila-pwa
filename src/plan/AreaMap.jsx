@@ -5,7 +5,7 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { C } from '../shell/tokens';
 import { LabelsCtx } from '../shell/stageCtx';
 import { areasOf } from './record';
-import { GoogleMap } from '@react-google-maps/api';
+import SharedGoogleMap from '../shell/SharedGoogleMap';
 import { useFieldMapLoaded } from '../register/FieldMap';
 
 // Pinned 1.9.4 with Subresource Integrity (Leaflet's published hashes): unpkg cannot change the code.
@@ -368,8 +368,10 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
   useEffect(() => () => { drawn.current.forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; }); }, []);
   return (
     <div style={{ height, width: '100%', background: '#25361f' }} aria-label="Map of your areas">
-      <GoogleMap mapContainerStyle={{ height: '100%', width: '100%' }} options={G_OPTIONS}
-        onLoad={(m) => { map.current = m; m.setZoom(17); m.setCenter({ lat: 11.878671, lng: 78.964561 }); m.addListener('zoom_changed', showChips); draw(); }} onUnmount={() => { map.current = null; }} />
+      <SharedGoogleMap style={{ height: '100%', width: '100%' }} options={G_OPTIONS} listeners={{ zoom_changed: showChips }}
+        onLoad={(m) => { map.current = m; m.setZoom(17); m.setCenter({ lat: 11.878671, lng: 78.964561 }); draw(); }}
+        onResume={(m) => { map.current = m; draw(); }}
+        onPark={() => { drawn.current.forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; }); drawn.current = []; map.current = null; }} />
     </div>
   );
 }
