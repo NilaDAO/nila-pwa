@@ -19,20 +19,9 @@ import { UNION_START } from '../shell/MapStage';
 
 // Where the union map looks before any member has land on it: UNION_START (MapStage).
 
-/** The box around every member's land (3 Dec: Members, Cash and Harvests all fit it), or null without any. */
-export function unionBox(members) {
-  let south = 90; let north = -90; let west = 180; let east = -180; let k = 0;
-  for (const m of members || []) {
-    const geoms = [...(m.places || []).map((x) => x.geometry), ...(m.places?.length ? [] : areasOf(m.record).map((z) => z.geometry))];
-    for (const g of geoms) {
-      ringsOf(g).forEach((ring) => ring.forEach(([x, y]) => {
-        south = Math.min(south, y); north = Math.max(north, y); west = Math.min(west, x); east = Math.max(east, x); k += 1;
-      }));
-    }
-  }
-  const r = (v) => Math.round(v * 1e5) / 1e5;
-  return k ? { south: r(south), west: r(west), north: r(north), east: r(east) } : null;
-}
+import { unionBox } from './landBox';
+
+export { unionBox };
 
 /** The middle of all the union's land (every member's property and title fields), for a filter with nothing in it. */
 export function unionCentre(members) {
