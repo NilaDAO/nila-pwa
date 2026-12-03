@@ -67,7 +67,7 @@ export function markJoined(address) {
 // The list as it was last seen, kept on the phone per account and union (22 Oct): G1 shows it at once on the next open
 // and refreshes it in the background. Only the list fields are kept (no field records), so it stays small.
 const cacheKey = (acct, union) => `nila.members.${union}.${acct}`;
-const KEEP = ['key', 'address', 'name', 'phone', 'lands', 'loans', 'places', 'outlines', 'note', 'job', 'titleId', 'recordHash', 'route', 'label', 'joined', 'keypadId', 'formerTitle', 'formerPolygon'];
+const KEEP = ['key', 'address', 'name', 'phone', 'lands', 'loans', 'places', 'outlines', 'fields', 'note', 'job', 'titleId', 'recordHash', 'route', 'label', 'joined', 'keypadId', 'formerTitle', 'formerPolygon'];
 function readKept(acct, union) {
   try { const v = JSON.parse(localStorage.getItem(cacheKey(acct, union)) || 'null'); return Array.isArray(v) ? v : undefined; } catch { return undefined; }
 }

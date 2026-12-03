@@ -24,7 +24,7 @@ export function shapeToFields(shape) {
   let p;
   try { p = parseCompactMeta(shape); } catch { return null; }
   const fields = (p.fieldRings || []).filter((f) => f.coordinates?.length > 2)
-    .map((f, i) => ({ id: `f${i}`, name: f.name || `Field ${i + 1}`, geometry: { type: 'Polygon', coordinates: [closed(f.coordinates)] } }));
+    .map((f, i) => ({ id: `f${i}`, name: f.name || `Field ${i + 1}`, soil: Number(p.soils?.[i]) || 0, geometry: { type: 'Polygon', coordinates: [closed(f.coordinates)] } }));
   const rings = (p.outlineRings || []).filter((r) => r.length > 2);
   const outline = !rings.length ? null : rings.length === 1 ? { type: 'Polygon', coordinates: [closed(rings[0])] }
     : { type: 'MultiPolygon', coordinates: rings.map((r) => [closed(r)]) };
@@ -37,9 +37,9 @@ export function recordFields(record) {
   const outline = record.meta?.geometry?.out || null;
   const feats = record.meta?.geometry?.field_features?.features || [];
   if (feats.length) {
-    return { outline, fields: feats.map((f, i) => ({ id: `f${i}`, name: f.properties?.name || `Field ${i + 1}`, geometry: f.geometry })) };
+    return { outline, fields: feats.map((f, i) => ({ id: `f${i}`, name: f.properties?.name || `Field ${i + 1}`, soil: Number(f.properties?.soil) || 0, geometry: f.geometry })) };
   }
-  return { outline, fields: areasOf(record).map((z, i) => ({ id: String(z.zone_id), name: z.name || `Area ${i + 1}`, geometry: z.geometry })) };
+  return { outline, fields: areasOf(record).map((z, i) => ({ id: String(z.zone_id), name: z.name || `Area ${i + 1}`, soil: Number(z.soil) || 0, geometry: z.geometry })) };
 }
 
 /** For AreaMap: { record, labels } with one area per field and the title's outline. */

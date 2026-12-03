@@ -16,6 +16,7 @@ import { useNilaSigner } from '../wallet/signer';
 import { C } from '../shell/tokens';
 import { useUnionMembers, useUnionShares } from './unionMembers';
 import { UNION_START } from '../shell/MapStage';
+import { SOIL_COLOUR } from '../border/BorderMap';
 
 // Where the union map looks before any member has land on it: UNION_START (MapStage).
 
@@ -37,7 +38,8 @@ export const FILTER_NAMES = { members: 'Members', assets: 'Ready to use', cash: 
 
 /** { map, count }: the union map for a tab. fitBottom: the room the card leaves at the bottom (px). on: false reads
  *  nothing (a member's app, where the hook is still called). */
-export function useLeaderMap(filter = 'members', fitBottom = 170, on = true) {
+/** soil (3 Dec, Members): her fields in their soil's colours instead of the property outline. */
+export function useLeaderMap(filter = 'members', fitBottom = 170, on = true, soil = false) {
   const client = usePlanClient();
   const api = on ? client : null;
   const s = useNilaSigner();
@@ -81,9 +83,17 @@ export function useLeaderMap(filter = 'members', fitBottom = 170, on = true) {
       const outline = () => m.places.forEach((p, i) => add(`${m.key}#p${i}`, p.geometry, i ? { hide: true } : { text: m.label }));
       if (!areas.length && !m.places.length) continue;
       if (filter === 'members') {
-        // Every property as its outline (the title's), dashed white, with her name — not its record areas.
-        m.places.forEach((p, i) => add(`${m.key}#p${i}`, p.geometry, { ...(i ? { hide: true } : { text: m.label }), colour: '#ffffff', outline: true, dashed: true }));
-        if (!m.places.length) areas.forEach((z, i) => add(`${m.key}#${z.zone_id}`, z.geometry, { ...(i ? { hide: true } : { text: m.label }), colour: '#ffffff', outline: true, dashed: true }));
+        // Every property as its outline (the title's), white, with her name — not its record areas (3 Dec: a solid line).
+        // Soil on (3 Dec): her fields instead, each in its soil's colour (as on the border screens); a field without a
+        // soil set stays a white outline.
+        const soilFields = soil ? (m.fields || []).filter((f) => f.geometry) : [];
+        if (soilFields.length) {
+          soilFields.forEach((f, i) => add(`${m.key}#s${i}`, f.geometry, { ...(i ? { hide: true } : { text: m.label }),
+            ...(SOIL_COLOUR[f.soil] ? { colour: SOIL_COLOUR[f.soil] } : { colour: '#ffffff', outline: true }) }));
+        } else {
+          m.places.forEach((p, i) => add(`${m.key}#p${i}`, p.geometry, { ...(i ? { hide: true } : { text: m.label }), colour: '#ffffff', outline: true }));
+          if (!m.places.length) areas.forEach((z, i) => add(`${m.key}#${z.zone_id}`, z.geometry, { ...(i ? { hide: true } : { text: m.label }), colour: '#ffffff', outline: true }));
+        }
         count += 1;
       } else if (filter === 'assets') {
         // Every area as an outline; an area with a crop agreement ready to use in accent, named by its crop.
@@ -124,5 +134,5 @@ export function useLeaderMap(filter = 'members', fitBottom = 170, on = true) {
     const map = <AreaMap record={zones.length || box ? { zones } : null} center={zones.length || box ? undefined : unionCentre(all)} labels={label} onSelect={(z) => z && pick(String(z).split('#')[0])}
       fitSide={16} fitBottom={fitBottom} fitTo={box} closer={0.3} chip={chip} plain={filter === 'harvests'} />;
     return { map, count, loading: !members.data };
-  }, [all, filter, shares.data, catalogue.data, pick, fitBottom, members.data]);
+  }, [all, filter, shares.data, catalogue.data, pick, fitBottom, members.data, soil]);
 }

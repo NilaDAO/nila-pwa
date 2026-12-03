@@ -22,6 +22,8 @@ import { scannedNewMember } from './AddMember';
 import { memberOfQr } from '../stellar/session';
 import { useLeaderMap } from './unionMap';
 
+const SOIL_KEY = 'nila.map.soil';
+
 const PAGE = 10;
 const MORE = 20;
 // A row's second line: what she owes (coral when overdue), else where her onboarding stands, else her land.
@@ -40,7 +42,10 @@ export default function Members({ go }) {
   // A member picked on the map, in the list or by her QR opens G2.
   const pick = useMemo(() => (key) => { const m = all.find((x) => x.key === key); if (m) go(`members/${m.route}`); }, [all, go]);
   // The union map, Members filter (map-centred lane, 23 Oct): a tap opens G2, or her own Crop plan for the leader.
-  const { map } = useLeaderMap('members');
+  // Soil (3 Dec): a chip next to Show labels draws every field in its soil's colour; kept on this phone.
+  const [soil, setSoil] = useState(() => { try { return localStorage.getItem(SOIL_KEY) === 'on'; } catch { return false; } });
+  const toggleSoil = () => setSoil((v) => { try { localStorage.setItem(SOIL_KEY, v ? 'off' : 'on'); } catch { /* private mode */ } return !v; });
+  const { map } = useLeaderMap('members', 170, true, soil);
   // No S1 here (22 Oct): the card shows at once; grey rows until the first list, the phone's copy meanwhile.
   const waiting = !members.data;
   // The leaders' contact book (1 Nov): the full name a leader gave the account, with the public farm name.
@@ -83,7 +88,10 @@ export default function Members({ go }) {
   );
   const field = { height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: FONT, fontSize: 14 };
   return (
-    <MapCard style={{ padding: '0 8px', fontFamily: FONT, color: C.text }} head={head} map={map}>
+    <MapCard style={{ padding: '0 8px', fontFamily: FONT, color: C.text }} head={head} map={map}
+      tools={<button type="button" aria-pressed={soil} onClick={toggleSoil} style={{ height: 32, borderRadius: R.round, border: 0, padding: '0 12px',
+        background: soil ? C.accent : 'rgba(18,18,18,0.85)', color: soil ? C.ink : C.text, fontFamily: FONT, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
+        {soil ? 'Hide soil' : 'Show soil'}</button>}>
       <section aria-label="Members" style={{ background: C.ink, borderRadius: R.card, boxShadow: SHADOW, padding: '14px 22px 22px',
         display: 'flex', flexDirection: 'column', gap: 12, fontSize: 14, lineHeight: 1.5 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 8 }}>
