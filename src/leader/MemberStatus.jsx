@@ -76,6 +76,13 @@ function stateOf(x, loans) {
   return { label: fromLabel(x.from), bg: C.ink, fg: C.muted };
 }
 
+/** Land (3 Dec): Rented (the contact book's tenant tick) or Own, once a leader saved her contact book entry. */
+function TenureRow({ address }) {
+  const book = useContactBook();
+  const e = book.data?.state === 'ok' ? book.data.names.get(address) : null;
+  return e ? <Row k="Land" v={e.tenant ? 'Rented' : 'Own'} /> : null;
+}
+
 function Row({ k, v, tone }) {
   return (
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
@@ -360,6 +367,8 @@ export default function MemberStatus({ id, go }) {
           </div>
         )}
         {m.address && <AccountKind address={m.address} />}
+        {/* 3 Dec: rented or own land, from the contact book (leaders only); no entry for her yet, no row. */}
+        {m.address && <TenureRow address={m.address} />}
         {/* The leaders' contact book (1 Nov): the member's full name, beside the public farm name in the header. */}
         {m.address && <PersonalName address={m.address} phone={m.phone} />}
         {/* Moved by the operator (7 Nov): her account holds her title and investment but does not name the union yet; one
