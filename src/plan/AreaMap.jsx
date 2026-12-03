@@ -197,13 +197,15 @@ function outlineOf(rings) {
 /** center ({ lat, lng }): where the map looks when there is no record to draw (26 Oct: a leader's filter with nothing
  *  in it shows the union's land, never a black screen). */
 // focus (17 Nov): several areas shown at once (a tapped job tile's areas): they stand out, the others fade, the map fits them.
-function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, focus = null, onSelect, fitBottom, fitSide = 40, center, zoom = 14, chipsOff = false, fitTo = null, closer = 0 }) {
+function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, focus = null, onSelect, fitBottom, fitSide = 40, center, zoom = 14, chipsOff = false, fitTo = null, closer = 0, mapType = 'satellite' }) {
   const map = useRef(null);
   const drawn = useRef([]);
   const fitted = useRef(null);
   const draw = () => {
     const m = map.current; const g = window.google?.maps;
     if (!m || !g) return;
+    // 3 Dec: the map type per map (Harvests tries the terrain map); one shared map, so it is set on every draw.
+    if (m.getMapTypeId() !== mapType) m.setMapTypeId(mapType);
     drawn.current.forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; });
     drawn.current = [];
     if (!record) {
@@ -329,7 +331,7 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
       if (closer) g.event.addListenerOnce(m, 'idle', () => m.setZoom(m.getZoom() + closer));
     }
   };
-  useEffect(draw, [record, labels, selected, focus, onSelect, height, fitBottom, center, zoom, chipsOff, fitTo, closer]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(draw, [record, labels, selected, focus, onSelect, height, fitBottom, center, zoom, chipsOff, fitTo, closer, mapType]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { drawn.current.forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; }); }, []);
   return (
     <div style={{ height, width: '100%', background: '#25361f' }} aria-label="Map of your areas">
