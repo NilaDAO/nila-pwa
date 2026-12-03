@@ -6,7 +6,7 @@
 //    A1, A4/A4a and A5 all move the same map: labels, the picked area, where the card leaves room.
 //  - useHomeMap: A1's map, her areas labelled with what grows there in the season she is in; a tap on an area opens
 //    its crop agreement for that season.
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { LabelsCtx, StageCtx } from './stageCtx';
 import { STATUS, useStatusBar } from '../utils/metaTheme';
 import AreaMap from '../plan/AreaMap';
@@ -53,18 +53,23 @@ export default function MapStage({ children }) {
     style, toggleStyle: () => setStyle((v) => { const n = v === 'terrain' ? 'sat' : 'terrain'; try { localStorage.setItem(STYLE_KEY, n); } catch { /* private mode */ } return n; }) }), [off, names, shown, style]);
   // The status bar in the map's green while the stage shows a map (13 Nov).
   useStatusBar(STATUS.map, !!(props?.record || props?.center));
+  // 3 Dec: the Google map is made once per session (every new map is a map load, billed by Google): once shown it stays
+  // mounted with the last map it drew, and a screen with nothing to draw covers it with the logo instead.
+  const last = useRef(null);
+  if (props?.record || props?.center) last.current = props;
   const shownLabels = useMemo(() => (off && props?.labels
     ? Object.fromEntries(Object.entries(props.labels).map(([k, v]) => [k, v.withLabels ? { ...v, gone: true } : { ...v, text: undefined, sub: undefined, hide: true }])) : props?.labels), [off, props]);
   return (
     <StageCtx.Provider value={api}>
     <LabelsCtx.Provider value={labels}>
-      {props?.record || props?.center ? (
+      {last.current && (
         // Clipped: the map's tiles reach past its box and would otherwise make the page taller than the card.
-        <div style={{ position: 'fixed', inset: 0, zIndex: 0, overflow: 'hidden' }} data-testid="map-stage">
-          <AreaMap {...props} labels={shownLabels} chipsOff={off} height="100%" />
-          {props.chip && <Chip text={props.chip} />}
+        <div style={{ position: 'fixed', inset: 0, zIndex: 0, overflow: 'hidden' }} data-testid={props?.record || props?.center ? 'map-stage' : undefined}>
+          <AreaMap {...last.current} labels={props?.record || props?.center ? shownLabels : last.current.labels} chipsOff={off} height="100%" />
+          {(props?.record || props?.center) && props.chip && <Chip text={props.chip} />}
         </div>
-      ) : (
+      )}
+      {props?.record || props?.center ? null : (
         // No record (yet): a filter with nothing to show keeps its chip; a map still loading shows the bouncing logo
         // where the map will be, never a black screen (24 Oct).
         <div style={{ position: 'fixed', inset: 0, zIndex: 0, overflow: 'hidden', background: '#121212' }} data-testid="map-stage">

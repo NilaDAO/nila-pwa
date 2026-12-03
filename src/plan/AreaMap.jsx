@@ -60,7 +60,11 @@ function hatchPattern() {
 
 export default function AreaMap(props) {
   const { ok } = useFieldMapLoaded();
-  return ok ? <GoogleAreaMap {...props} /> : <LeafletAreaMap {...props} />;
+  // 3 Dec: a Google map once shown stays while the phone is offline for a moment (a swap to Leaflet and back made a new
+  // Google map, a new map load); a refused key still switches to Leaflet.
+  const shown = useRef(false);
+  if (ok) shown.current = true;
+  return ok || (shown.current && !navigator.onLine) ? <GoogleAreaMap {...props} /> : <LeafletAreaMap {...props} />;
 }
 
 // Every map can be zoomed and panned with one finger or the wheel (22 Oct, G1); a tap on an area still picks it.
