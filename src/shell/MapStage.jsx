@@ -15,11 +15,12 @@ import { useCropPlan } from '../plan/hooks';
 import { currentSeason } from '../plan/ActivePlan';
 import { fmtKg, rowsInSeason, zonesOf } from '../plan/PlanResult';
 import { rowOf, useMyLand, useMyShares } from '../loan/MyShares';
+import { useUnionOffice } from '../union/office';
 
 export { useStage } from './stageCtx';
 
 const same = (a, b) => (a === b) || (!!a && !!b && a.record === b.record && a.selected === b.selected && a.onSelect === b.onSelect
-  && a.fitBottom === b.fitBottom && a.chip === b.chip
+  && a.fitBottom === b.fitBottom && a.chip === b.chip && !!a.names === !!b.names && !!a.plain === !!b.plain && JSON.stringify(a.fitTo || null) === JSON.stringify(b.fitTo || null)
   // 18 Nov: focus too; without it every highlight (a tapped tile or area, a crop agreement's areas) was dropped as the same map.
   && JSON.stringify(a.focus || null) === JSON.stringify(b.focus || null) && JSON.stringify(a.center || null) === JSON.stringify(b.center || null) && JSON.stringify(a.labels || {}) === JSON.stringify(b.labels || {}));
 
@@ -33,17 +34,27 @@ const Chip = ({ text }) => (
 );
 
 const LABELS_KEY = 'nila.map.labels';
+const NAMES_KEY = 'nila.map.names';
+const STYLE_KEY = 'nila.map.style';
 
 export default function MapStage({ children }) {
   const [props, setProps] = useState(null);
   const api = useMemo(() => ({ set: (p) => setProps((was) => (same(was, p) ? was : p)) }), []);
   // Labels off (25 Oct): the outlines stay, their names and notes are hidden; kept on this phone for every map.
   const [off, setOff] = useState(() => { try { return localStorage.getItem(LABELS_KEY) === 'off'; } catch { return false; } });
-  const labels = useMemo(() => ({ off, toggle: () => setOff((v) => { try { localStorage.setItem(LABELS_KEY, v ? 'on' : 'off'); } catch { /* private mode */ } return !v; }) }), [off]);
+  const [names, setNames] = useState(() => { try { return localStorage.getItem(NAMES_KEY) === 'on'; } catch { return false; } });
+  // shown (3 Dec): counts each tap that asks to see labels (Labels on, Farm / Name); a map hiding its labels when zoomed
+  // out zooms in to where they show, so the tap is never without an effect.
+  const [shown, setShown] = useState(0);
+  const [style, setStyle] = useState(() => { try { return localStorage.getItem(STYLE_KEY) === 'terrain' ? 'terrain' : 'sat'; } catch { return 'sat'; } });
+  const labels = useMemo(() => ({ off, shown,
+    toggle: () => { if (off) setShown((n) => n + 1); setOff((v) => { try { localStorage.setItem(LABELS_KEY, v ? 'on' : 'off'); } catch { /* private mode */ } return !v; }); },
+    names, toggleNames: () => { setShown((n) => n + 1); setNames((v) => { try { localStorage.setItem(NAMES_KEY, v ? 'off' : 'on'); } catch { /* private mode */ } return !v; }); },
+    style, toggleStyle: () => setStyle((v) => { const n = v === 'terrain' ? 'sat' : 'terrain'; try { localStorage.setItem(STYLE_KEY, n); } catch { /* private mode */ } return n; }) }), [off, names, shown, style]);
   // The status bar in the map's green while the stage shows a map (13 Nov).
   useStatusBar(STATUS.map, !!(props?.record || props?.center));
   const shownLabels = useMemo(() => (off && props?.labels
-    ? Object.fromEntries(Object.entries(props.labels).map(([k, v]) => [k, { ...v, text: undefined, sub: undefined, hide: true }])) : props?.labels), [off, props]);
+    ? Object.fromEntries(Object.entries(props.labels).map(([k, v]) => [k, v.withLabels ? { ...v, gone: true } : { ...v, text: undefined, sub: undefined, hide: true }])) : props?.labels), [off, props]);
   return (
     <StageCtx.Provider value={api}>
     <LabelsCtx.Provider value={labels}>
@@ -108,8 +119,11 @@ export function useHomeMap(onShare, fitBottom) {
     const x = z && i >= 0 ? shareOn(shares, seasons, i, z) : undefined;
     if (x) onShare(x.token_id);
   }, [shares, plan, i, onShare]); // eslint-disable-line react-hooks/exhaustive-deps
-  // No land title record (none yet, or a title without one): the union's area, never a black stage (31 Oct).
+  // No land title record (none yet, still loading, or a title without one): the union office close up (3 Dec; its
+  // nila.geo on the union's account); without its place the union's area (31 Oct), never
+  // a black stage.
+  const office = useUnionOffice();
   const map = record ? <AreaMap record={record} labels={labels} onSelect={i >= 0 ? onSelect : undefined} fitBottom={fitBottom} />
-    : <AreaMap center={UNION_START} fitBottom={fitBottom} />;
+    : office ? <AreaMap center={office} zoom={17} fitBottom={fitBottom} /> : <AreaMap center={UNION_START} fitBottom={fitBottom} />;
   return { map, record, loading: field.isLoading };
 }

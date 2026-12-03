@@ -1,8 +1,9 @@
 // The area map on the crop-plan screens (CP1/CP2/CP4/CP10/CP13): her areas from the field record on a
 // satellite basemap, each labelled ("Area n", or what grows there in the season shown). Leaflet and the
 // Esri World Imagery tiles, loaded at runtime as the app's record viewer already does (no new dependency).
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { C } from '../shell/tokens';
+import { LabelsCtx } from '../shell/stageCtx';
 import { areasOf } from './record';
 import { GoogleMap } from '@react-google-maps/api';
 import { useFieldMapLoaded } from '../register/FieldMap';
@@ -64,11 +65,11 @@ export default function AreaMap(props) {
 
 // Every map can be zoomed and panned with one finger or the wheel (22 Oct, G1); a tap on an area still picks it.
 const G_OPTIONS = { mapTypeId: 'satellite', disableDefaultUI: true, gestureHandling: 'greedy', keyboardShortcuts: false, clickableIcons: false,
-  maxZoom: 20, tilt: 0, mapId: '8fa18e8fd7e4c318', isFractionalZoomEnabled: true };
+  maxZoom: 20, tilt: 0, mapId: '81119d6581b9e7e7a739d081', isFractionalZoomEnabled: true };   // 3 Dec: the map ID with the plain style (Terrain)
 
 // CP10's map label (board CropPlanQ3-xdlz): one chip, the crop bold and the yield under it; the picked area's chip
 // is filled in the accent with on-accent (ink) text (21 Oct), the others fade; an accepted area shows a check. Text from the node, never as HTML.
-function chip({ text, sub, acc, soil }, on, faded, clickable) {
+function chip({ text, sub, acc, soil, regular }, on, faded, clickable) {
   const el = document.createElement('div');
   // A soil cover's chip (21 Oct) has a dashed green border, so it never reads as a crop for sale.
   // 13 Nov: a size smaller (12/11 px, tighter padding), so the labels cover less of the land.
@@ -77,7 +78,8 @@ function chip({ text, sub, acc, soil }, on, faded, clickable) {
     background: on ? '#D4CF5A' : 'rgba(18,18,18,0.85)', color: on ? '#121212' : faded ? '#94A3B8' : '#F1F5F9', fontFamily: 'Inter, system-ui, sans-serif', whiteSpace: 'nowrap',
     border: on ? '0' : soil ? '1.5px dashed #7FB069' : '0', opacity: '1', cursor: clickable ? 'pointer' : 'default', transform: 'translateY(50%)' });
   const a = document.createElement('span');
-  Object.assign(a.style, { display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', lineHeight: '1.4', fontWeight: '700' });
+  // regular (3 Dec): the union maps' names in regular weight.
+  Object.assign(a.style, { display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', lineHeight: '1.4', fontWeight: regular ? '400' : '700' });
   if (acc) {
     a.insertAdjacentHTML('beforeend', `<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="${on ? '#121212' : '#D4CF5A'}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>`);
   }
@@ -197,18 +199,37 @@ function outlineOf(rings) {
 /** center ({ lat, lng }): where the map looks when there is no record to draw (26 Oct: a leader's filter with nothing
  *  in it shows the union's land, never a black screen). */
 // focus (17 Nov): several areas shown at once (a tapped job tile's areas): they stand out, the others fade, the map fits them.
-function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, focus = null, onSelect, fitBottom, fitSide = 40, center, chipsOff = false }) {
+function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, focus = null, onSelect, fitBottom, fitSide = 40, center, zoom = 14, chipsOff = false, fitTo = null, closer = 0, plain: plainProp, labelZoom = 0 }) {
+  // 3 Dec: the style is one choice for the whole stage (MapStage, kept on the phone); a map may still set plain itself.
+  const stageStyle = useContext(LabelsCtx).style;
+  const plain = plainProp ?? stageStyle === 'terrain';
   const map = useRef(null);
   const drawn = useRef([]);
   const fitted = useRef(null);
+  // labelZoom (3 Dec, the union maps): the name chips only from this zoom in; zoomed out they blur into one another.
+  const chips = useRef([]);
+  const chipZoom = useRef(labelZoom);
+  chipZoom.current = labelZoom;
+  const showChips = () => {
+    const m = map.current;
+    if (!m) return;
+    const on = !chipZoom.current || m.getZoom() >= chipZoom.current;
+    chips.current.forEach((mk) => { if ((mk.map === m) !== on) mk.map = on ? m : null; });
+  };
   const draw = () => {
     const m = map.current; const g = window.google?.maps;
     if (!m || !g) return;
+    chips.current = [];
+    // plain (3 Dec, Harvests): the street map of this map ID ('81119d65…', style "Nila harvest plain": no names or icons);
+    // the same map switches type, so moving between tabs never makes a new map.
+    // 3 Dec: the map ID is raster, so the terrain type draws Google's relief shading under the style's colours.
+    const type = plain ? 'terrain' : 'satellite';
+    if (m.getMapTypeId() !== type) m.setMapTypeId(type);
     drawn.current.forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; });
     drawn.current = [];
     if (!record) {
-      const key = center ? `c:${center.lat}:${center.lng}` : null;
-      if (key && fitted.current !== key) { fitted.current = key; m.setCenter(center); m.setZoom(14); }
+      const key = center ? `c:${center.lat}:${center.lng}:${zoom}` : null;
+      if (key && fitted.current !== key) { fitted.current = key; m.setCenter(center); m.setZoom(zoom); }
       return;
     }
     const bounds = new g.LatLngBounds();
@@ -224,7 +245,8 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
       if (!rings.length) return;
       let lab = labOf(z, i);
       if (lab.gone) return;   // an area she left out of the plan (5 Nov): not drawn, not tappable
-      const faded = selected ? !group.some((y) => y.zone_id === selected) : !!focus?.length && !group.some((y) => focus.includes(y.zone_id));
+      // lab.dim (3 Dec, G2): the other members' land, faded behind hers.
+      const faded = !!lab.dim || (selected ? !group.some((y) => y.zone_id === selected) : !!focus?.length && !group.some((y) => focus.includes(y.zone_id)));
       // 17 Nov: picked areas on the approved plan: the others nearly vanish, so the picked ones show at once.
       const FADE = !selected && focus?.length ? 0.06 : 0.3;
       // 18 Nov: a focused area with nothing on it in the season shown (or no labels at all, the take-up screen) is
@@ -256,7 +278,8 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
           // 20 Nov: a selected area keeps its own edge; its white line is drawn inside it (below).
           // lab.edge (20 Nov): the area's line in that colour whatever its fill (an area with a cover set keeps its line).
           strokeColor: sel && joined ? '#ffffff' : lab.edge || (lab.hatch ? '#D4CF5A' : colour),
-          strokeOpacity: joined && !lab.dashed ? 0 : sel ? 1 : lab.hatch || lab.edge ? (faded ? FADE : 1) : lab.dashed ? 0 : (lab.colour ? 1 : 0.15) * (faded ? FADE : 1),
+          // lab.borderless (3 Dec, the soil layer): a fill only, the property outline drawn on its own.
+          strokeOpacity: (joined && !lab.dashed) || lab.borderless ? 0 : sel ? 1 : lab.hatch || lab.edge ? (faded ? FADE : 1) : lab.dashed ? 0 : (lab.colour ? 1 : 0.15) * (faded ? FADE : 1),
           strokeWeight: 1.5, zIndex: sel ? 3 : 1 });
         if (sel && !joined) {
           paths.slice(0, 1).forEach(() => drawn.current.push(new g.Polyline({ map: m, clickable: false, zIndex: 4, strokeColor: '#ffffff', strokeOpacity: 1, strokeWeight: 3,
@@ -292,8 +315,10 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
           title: lab.text, content: chip(lab, sel, faded, !!pick) });
         if (pick) mk.addListener('click', pick(z.zone_id));
         drawn.current.push(mk);
+        chips.current.push(mk);
       }
     });
+    showChips();
     ringsOf(record?.meta?.geometry?.out).forEach((ring) => {
       const path = ring.map(([lng, lat]) => ({ lat, lng }));
       path.forEach((q) => bounds.extend(q));
@@ -308,31 +333,44 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
       const b = new g.LatLngBounds();
       (pickedArea ? [pickedArea] : focused).forEach((a) => ringsOf(a.geometry).forEach((ring) => ring.forEach(([lng, lat]) => b.extend({ lat, lng }))));
       if (!b.isEmpty()) target = b;
+    } else if (fitTo) {
+      // 3 Dec: the union maps (Members, Cash, Harvests) all fit every member's land, whatever their filter draws.
+      target = new g.LatLngBounds({ lat: fitTo.south, lng: fitTo.west }, { lat: fitTo.north, lng: fitTo.east });
     }
     // Which land, not only which report (13 Nov): a record without a report hash gave every land the same key, so the
     // map stayed on a member's land (G2) when the leader's crop plan opened.
     // 20 Nov: the areas drawn are in the key too: the union maps (Members, Cash, Harvests) have no land id, so moving
     // between those tabs drew new areas but never fitted the map to them.
     const drawnIds = record?.land_id == null ? (record?.zones || []).map((z) => z.zone_id).join(',') : '';
-    const fitKey = `${record?.land_id ?? ''}:${record?.report_hash_bytes32 || record?.report_hash || ''}:${fitBottom || ''}:${selected || ''}:${(focus || []).join('+')}:${drawnIds}`;
+    const fitKey = fitTo && !pickedArea && !focused.length
+      ? `box:${fitTo.south}:${fitTo.west}:${fitTo.north}:${fitTo.east}:${fitBottom || ''}`
+      : `${record?.land_id ?? ''}:${record?.report_hash_bytes32 || record?.report_hash || ''}:${fitBottom || ''}:${selected || ''}:${(focus || []).join('+')}:${drawnIds}`;
     if (!target.isEmpty() && fitted.current !== fitKey) {
       fitted.current = fitKey;
       // Her areas sit in the part above the card (the card covers the lower part of the screen).
       const full = height === '100%';
       m.fitBounds(target, full ? { top: 80, left: fitSide, right: fitSide, bottom: fitBottom ?? Math.round(window.innerHeight * 0.6) } : 16);
+      // closer (3 Dec): a little past the fit, the outer edges just off the screen rather than empty map around them.
+      if (closer) g.event.addListenerOnce(m, 'idle', () => m.setZoom(m.getZoom() + closer));
     }
   };
-  useEffect(draw, [record, labels, selected, focus, onSelect, height, fitBottom, center, chipsOff]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(draw, [record, labels, selected, focus, onSelect, height, fitBottom, center, zoom, chipsOff, fitTo, closer, plain, labelZoom]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 3 Dec: a tap asking for labels while zoomed out past labelZoom zooms in to it, so the labels appear.
+  const { shown } = useContext(LabelsCtx);
+  useEffect(() => {
+    const m = map.current;
+    if (shown && labelZoom && m && m.getZoom() < labelZoom) m.setZoom(labelZoom);
+  }, [shown]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { drawn.current.forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; }); }, []);
   return (
     <div style={{ height, width: '100%', background: '#25361f' }} aria-label="Map of your areas">
       <GoogleMap mapContainerStyle={{ height: '100%', width: '100%' }} options={G_OPTIONS}
-        onLoad={(m) => { map.current = m; m.setZoom(17); m.setCenter({ lat: 11.878671, lng: 78.964561 }); draw(); }} onUnmount={() => { map.current = null; }} />
+        onLoad={(m) => { map.current = m; m.setZoom(17); m.setCenter({ lat: 11.878671, lng: 78.964561 }); m.addListener('zoom_changed', showChips); draw(); }} onUnmount={() => { map.current = null; }} />
     </div>
   );
 }
 
-function LeafletAreaMap({ record, labels = {}, height = 220, selected = null, focus = null, onSelect, fitBottom, center, chipsOff = false }) {
+function LeafletAreaMap({ record, labels = {}, height = 220, selected = null, focus = null, onSelect, fitBottom, center, zoom = 14, chipsOff = false }) {
   const box = useRef();
   const ready = useLeaflet();
   useEffect(() => {
@@ -341,7 +379,7 @@ function LeafletAreaMap({ record, labels = {}, height = 220, selected = null, fo
     const map = L.map(box.current, { zoomControl: false });
     map.attributionControl.setPrefix(false);
     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Esri World Imagery' }).addTo(map);
-    if (!record) { map.setView([center.lat, center.lng], 14); return () => map.remove(); }
+    if (!record) { map.setView([center.lat, center.lng], zoom); return () => map.remove(); }
     const areas = areasOf(record);
     const group = L.featureGroup().addTo(map);
     const focused = [];
@@ -407,7 +445,7 @@ function LeafletAreaMap({ record, labels = {}, height = 220, selected = null, fo
     if (focused.length) map.fitBounds(L.featureGroup(focused).getBounds(), { paddingTopLeft: [24, 80], paddingBottomRight: [24, fitBottom ?? Math.round(window.innerHeight * 0.55)] });
     else if (group.getLayers().length) map.fitBounds(group.getBounds(), { padding: [16, 16] });
     return () => map.remove();
-  }, [ready, record, labels, selected, focus, onSelect, fitBottom, center, chipsOff]);
+  }, [ready, record, labels, selected, focus, onSelect, fitBottom, center, zoom, chipsOff]);
   return (
     <>
       <style>{`.nila-area-label{background:${C.ink};color:${C.text};border:0;border-radius:9999px;padding:2px 8px;font:700 11px Inter,system-ui,sans-serif;box-shadow:none;text-align:center}.nila-area-label:before{display:none}`}</style>

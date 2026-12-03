@@ -21,6 +21,7 @@ import MyMachine from '../machine/MyMachine';
 import { ReadyShareRows, TakeUp, rowOf, useMyShares } from '../loan/MyShares';
 import { LpCodeScreen, LpTaskRows } from '../anchor/LpOffers';
 import MapStage from './MapStage';
+import { resetLegend } from '../leader/MapLegend';
 import { ShellLookCtx } from './stageCtx';
 import { firstTab, screenToOpen } from './start';
 import { HarvestGroup, HarvestList } from '../leader/Harvests';
@@ -287,7 +288,7 @@ export default function Shell({ leader }) {
         <Fragment key={view}>{body}</Fragment>
         {leader && <KeypadAccounts />}
         {!leader && <KeepMyNumber />}
-        <BottomTabBar tabs={tabs} active={active} onSelect={(v) => { keepLowOnTab(); resetA1Scroll(); go(v); }} />
+        <BottomTabBar tabs={tabs} active={active} onSelect={(v) => { keepLowOnTab(); resetA1Scroll(); resetLegend(v); go(v); }} />
       </div>
     </MapStage>
     </ShellLookCtx.Provider>

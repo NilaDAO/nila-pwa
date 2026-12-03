@@ -21,6 +21,7 @@ import { accountOf } from '../stellar/account';
 import { scannedNewMember } from './AddMember';
 import { memberOfQr } from '../stellar/session';
 import { useLeaderMap } from './unionMap';
+import { LegendChips, StyleSwitch, g2Return, useMapLegend } from './MapLegend';
 
 const PAGE = 10;
 const MORE = 20;
@@ -40,7 +41,11 @@ export default function Members({ go }) {
   // A member picked on the map, in the list or by her QR opens G2.
   const pick = useMemo(() => (key) => { const m = all.find((x) => x.key === key); if (m) go(`members/${m.route}`); }, [all, go]);
   // The union map, Members filter (map-centred lane, 23 Oct): a tap opens G2, or her own Crop plan for the leader.
-  const { map } = useLeaderMap('members');
+  // The legend (3 Dec): the Members preset (satellite, no fill); the chips change it until the next tab switch.
+  const [legend, setLegend] = useMapLegend('members');
+  // Back from G2 (3 Dec): the card stays half way (where G2's was) and the map zooms out to every member.
+  const [half] = useState(() => { const v = g2Return.on; g2Return.on = false; return v; });
+  const { map } = useLeaderMap(legend, half ? Math.round(window.innerHeight * 0.62) : 170);
   // No S1 here (22 Oct): the card shows at once; grey rows until the first list, the phone's copy meanwhile.
   const waiting = !members.data;
   // The leaders' contact book (1 Nov): the full name a leader gave the account, with the public farm name.
@@ -83,7 +88,8 @@ export default function Members({ go }) {
   );
   const field = { height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: FONT, fontSize: 14 };
   return (
-    <MapCard style={{ padding: '0 8px', fontFamily: FONT, color: C.text }} head={head} map={map}>
+    <MapCard style={{ padding: '0 8px', fontFamily: FONT, color: C.text }} head={head} map={map} full={!half}
+      tools={<LegendChips legend={legend} onChange={setLegend} />} toolsEnd={<StyleSwitch />}>
       <section aria-label="Members" style={{ background: C.ink, borderRadius: R.card, boxShadow: SHADOW, padding: '14px 22px 22px',
         display: 'flex', flexDirection: 'column', gap: 12, fontSize: 14, lineHeight: 1.5 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 8 }}>

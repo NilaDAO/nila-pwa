@@ -28,7 +28,6 @@ import { useStage } from './stageCtx';
 import { homeTop, useHomeMap } from './MapStage';
 import { fieldsMap, useTitleFields } from '../plan/titleFields';
 import AreaMap from '../plan/AreaMap';
-import { useLeaderMap } from '../leader/unionMap';
 import { MEMBER_TODO_ROWS, useLeaderTaskCount } from './taskCount';
 
 // Where A1's card was left (map-central trial, 22 Oct): back from any asset screen it returns at the same scroll position
@@ -193,7 +192,8 @@ export default function A1({ leader, onTasks, onSettings, onHistory, onWalletQr,
     return () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(arm); window.removeEventListener('scroll', on); };
   }, [stage]);
   const home = useHomeMap(onShare, window.innerHeight - top + 32);
-  // A member's Assets tab shows her land as on her land title (A5, 24 Oct): the title's fields from the NFT's metadata
+  // The Assets tab shows her own land as on her land title (A5, 24 Oct), the leader's too (3 Dec, executive decision:
+  // back from the union's Ready-to-use map, which moves to Cash): the title's fields from the NFT's metadata
   // (else the record's), no crop labels; a tap opens A5. Trees, water and other improvements are not on the map yet:
   // their hooks (useWaterSources, useImprovements) are not built (design gap).
   const land = useMyLand();
@@ -201,8 +201,6 @@ export default function A1({ leader, onTasks, onSettings, onHistory, onWalletQr,
   const titleShape = useMemo(() => fieldsMap(tf), [tf]);
   const titleMap = titleShape.record ? <AreaMap record={titleShape.record} labels={titleShape.labels} onSelect={(z) => z && onLand()}
     fitBottom={window.innerHeight - top + 32} /> : null;
-  // The leader's Assets tab (map-centred lane, 23 Oct): the union map filtered to its assets (machines, Ready shares).
-  const union = useLeaderMap('assets', window.innerHeight - top + 32, !!leader);
   const buttons = (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
       <RoundButton label="History" onClick={onHistory}><HistoryIcon color={C.text} /></RoundButton>
@@ -289,7 +287,7 @@ export default function A1({ leader, onTasks, onSettings, onHistory, onWalletQr,
   );
   if (stage) {
     // Her map comes with the card; before her record is read the card stands on the map stage alone.
-    return <Sheet map={(leader ? union.map : titleMap || home.map) || <span />} head={buttons} top={top} startLow={memory.low} onLowered={(v) => { memory.low = v; }}>{content}</Sheet>;
+    return <Sheet map={titleMap || home.map || <span />} head={buttons} top={top} startLow={memory.low} onLowered={(v) => { memory.low = v; }}>{content}</Sheet>;
   }
   return (
     <div style={{ fontFamily: FONT, color: C.text, padding: '8px 8px 0' }}>
