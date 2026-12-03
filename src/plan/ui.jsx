@@ -145,9 +145,9 @@ export function Sheet({ title, children, landName, onBack, map, bar, resetKey, s
               <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8 }}>
                 {tools && <div style={{ display: 'flex', alignItems: 'center', gap: 8, pointerEvents: 'auto' }}>{tools}</div>}
                 {staged && labelled && (
-                  // 3 Dec: one word, yellow when on and dark when off (as the Soil chip on Members).
+                  // 3 Dec: one word, dark, on at full opacity and off at half (as the Soil chip on Members).
                   <button type="button" aria-pressed={!labelsCtx.off} onClick={labelsCtx.toggle} style={{ pointerEvents: 'auto', height: 32, borderRadius: R.round, border: 0, padding: '0 12px',
-                    background: labelsCtx.off ? 'rgba(18,18,18,0.85)' : C.accent, color: labelsCtx.off ? C.text : C.ink, fontFamily: FONT, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
+                    background: 'rgba(18,18,18,0.85)', color: C.text, fontFamily: FONT, fontSize: 13, fontWeight: 700, cursor: 'pointer', opacity: labelsCtx.off ? 0.5 : 1 }}>
                     Labels
                   </button>
                 )}
