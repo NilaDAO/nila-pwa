@@ -145,8 +145,8 @@ export function Sheet({ title, children, landName, onBack, map, bar, resetKey, s
               <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8 }}>
                 {tools && <div style={{ display: 'flex', alignItems: 'center', gap: 8, pointerEvents: 'auto' }}>{tools}</div>}
                 {staged && labelled && (
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8 }}>
-                  {/* Names (3 Dec): on the union maps, above Labels while labels are on: the contact book's names. */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  {/* Names (3 Dec): on the union maps, between Soil and Labels while labels are on: the contact book's names. */}
                   {map.props.names && !labelsCtx.off && (
                     <button type="button" aria-pressed={labelsCtx.names} onClick={labelsCtx.toggleNames} style={{ pointerEvents: 'auto', height: 32, borderRadius: R.round, border: 0, padding: '0 12px',
                       background: 'rgba(18,18,18,0.85)', color: C.text, fontFamily: FONT, fontSize: 13, fontWeight: 700, cursor: 'pointer', opacity: labelsCtx.names ? 1 : 0.5 }}>
