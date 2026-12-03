@@ -22,6 +22,7 @@ import { C, FONT, R, SHADOW } from '../shell/tokens';
 import { SkeletonRows } from '../shell/Skeleton';
 import MapCard from '../shell/MapCard';
 import { useLeaderMap } from './unionMap';
+import { LegendChips, useMapLegend } from './MapLegend';
 import RoundButton, { SettingsButton } from '../shell/RoundButton';
 import { HistoryIcon } from '../shell/icons';
 import { LeaderTasksButton } from '../shell/A1';
@@ -297,7 +298,9 @@ export default function CashBoard({ settle, onScanLp, tasks }) {
   // Members from the members list kept on the phone (25 Oct), not the titles read on chain one by one.
   const members = useUnionMembers(api);
   // A map card on the union map, Cash filter (map-centred lane, 23 Oct): the properties with an active loan, by repayment.
-  const { map } = useLeaderMap('cash');
+  const [legend, setLegend] = useMapLegend('cash');   // 3 Dec: the Cash preset (agreements); the chips change it
+  const { map } = useLeaderMap(legend);
+  const tools = <LegendChips legend={legend} onChange={setLegend} />;
   if (cashQ.isError) return <div style={{ ...card, margin: 16 }}>Could not read the union. Try again.</div>;
   // The header as on A1L (22 Oct): History, All tasks, Settings.
   const buttons = (
@@ -308,10 +311,10 @@ export default function CashBoard({ settle, onScanLp, tasks }) {
     </div>
   );
   // No S1 inside the app (22 Oct): the header at once and grey rows until the union is read.
-  if (!cash) return <MapCard head={buttons} map={map} style={{ padding: '0 8px', fontFamily: FONT, color: C.text }}><section style={card}><SkeletonRows rows={4} /></section></MapCard>;
+  if (!cash) return <MapCard head={buttons} map={map} tools={tools} style={{ padding: '0 8px', fontFamily: FONT, color: C.text }}><section style={card}><SkeletonRows rows={4} /></section></MapCard>;
   const dot = (on) => <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: R.round, background: on ? C.coral : C.accent, display: 'inline-block', marginRight: 8 }} />;
   return (
-    <MapCard head={buttons} map={map} style={{ padding: '0 8px', fontFamily: FONT, color: C.text }}>
+    <MapCard head={buttons} map={map} tools={tools} style={{ padding: '0 8px', fontFamily: FONT, color: C.text }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
         <section style={{ ...card, padding: '18px 22px', gap: 4, alignItems: 'center', textAlign: 'center' }} aria-label="Union treasury">
           <div style={{ color: C.muted }}>Union treasury</div>

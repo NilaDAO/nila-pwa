@@ -16,6 +16,7 @@ import { Primary, inr } from '../plan/ui';
 import { Stepper } from '../loan/AssetParts';
 import { useCropCatalogue, usePlanClient } from '../plan/hooks';
 import { unionCentre, useLeaderMap } from './unionMap';
+import { LegendChips, useMapLegend } from './MapLegend';
 import { areasOf } from '../plan/record';
 import AreaMap from '../plan/AreaMap';
 import { useUnionMembers, useUnionShares } from './unionMembers';
@@ -47,7 +48,7 @@ function groupMap(group, members) {
     });
   }
   const chip = `${group?.shares?.length || 0} crop agreement${group?.shares?.length === 1 ? '' : 's'}`;
-  return <AreaMap record={zones.length ? { zones } : null} center={zones.length ? undefined : unionCentre(members)} labels={labels} fitSide={90} fitBottom={Math.round(window.innerHeight * 0.5)} chip={chip} plain
+  return <AreaMap record={zones.length ? { zones } : null} center={zones.length ? undefined : unionCentre(members)} labels={labels} fitSide={90} fitBottom={Math.round(window.innerHeight * 0.5)} chip={chip}
     onSelect={(z) => { const t = z && String(z).split('#')[0]; const x = group?.shares?.find((y) => y.token === t); if (x?.route) window.location.hash = `#/members/${x.route}`; }} />;
 }
 
@@ -159,14 +160,16 @@ function Calendar({ groups, go }) {
 
 /** H1: the Harvests tab. The map shows every member's property (25 Oct). */
 export function HarvestList({ go }) {
-  const { map } = useLeaderMap('harvests');   // 13 Nov: what grows now per area (was the members map)
+  // 3 Dec: the Harvests preset (what grows now); the chips change it until the next tab switch.
+  const [legend, setLegend] = useMapLegend('harvests');
+  const { map } = useLeaderMap(legend);
   const { groups, priceOf, manures, loading, refetch, refreshing } = useHarvests();
   const [edit, setEdit] = useState();
   const [view, setView] = useState(() => { try { return localStorage.getItem(VIEW_KEY) || 'list'; } catch { return 'list'; } });
   const pickView = (v) => { setView(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode */ } };
   const value = groups.reduce((t, c) => t + c.groups.reduce((a, g) => a + g.shares.reduce((b, x) => b + (x.kg || 0), 0), 0) * priceOf(c.crop).inrPerKg, 0);
   return (
-    <MapCard head={<Head />} map={map} style={{ padding: '0 8px', fontFamily: FONT, color: C.text }}>
+    <MapCard head={<Head />} map={map} tools={<LegendChips legend={legend} onChange={setLegend} />} style={{ padding: '0 8px', fontFamily: FONT, color: C.text }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
         <section style={{ ...card, padding: '18px 22px', gap: 4, alignItems: 'center', textAlign: 'center' }} aria-label="Crop agreements value">
           <div style={{ color: C.muted }}>Crop agreements value</div>
