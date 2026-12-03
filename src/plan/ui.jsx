@@ -148,12 +148,14 @@ export function Sheet({ title, children, landName, onBack, map, bar, resetKey, s
               <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8 }}>
                 {tools && <div style={{ display: 'flex', alignItems: 'center', gap: 8, pointerEvents: 'auto' }}>{tools}</div>}
                 {staged && labelled && (
-                  // 3 Dec: Names and Labels in one pill with a thin divider (Names is an option of Labels, shown while labels
-                  // are on, on the union maps); one word each, on at full opacity and off at half.
+                  // 3 Dec: Farm/Personal and Labels in one pill with a thin divider (which names, an option of Labels, shown while
+                  // labels are on, on the union maps); Labels on at full opacity and off at half.
                   <div style={{ pointerEvents: 'auto', display: 'flex', alignItems: 'center', height: 32, borderRadius: R.round, background: 'rgba(18,18,18,0.85)', overflow: 'hidden' }}>
                     {map.props.names && !labelsCtx.off && (
                       <>
-                        <button type="button" aria-pressed={labelsCtx.names} onClick={labelsCtx.toggleNames} style={{ ...pillPart, opacity: labelsCtx.names ? 1 : 0.5 }}>Names</button>
+                        {/* A switch, not on/off (3 Dec): it names what the labels show; a tap swaps farm and personal names. */}
+                        <button type="button" aria-label={labelsCtx.names ? 'Personal names shown; show farm names' : 'Farm names shown; show personal names'}
+                          onClick={labelsCtx.toggleNames} style={pillPart}>{labelsCtx.names ? 'Personal' : 'Farm'}</button>
                         <span aria-hidden="true" style={{ width: 1, height: 16, background: 'rgba(241,245,249,0.25)' }} />
                       </>
                     )}
