@@ -47,7 +47,7 @@ function groupMap(group, members) {
     });
   }
   const chip = `${group?.shares?.length || 0} crop agreement${group?.shares?.length === 1 ? '' : 's'}`;
-  return <AreaMap record={zones.length ? { zones } : null} center={zones.length ? undefined : unionCentre(members)} labels={labels} fitSide={90} fitBottom={Math.round(window.innerHeight * 0.5)} chip={chip}
+  return <AreaMap record={zones.length ? { zones } : null} center={zones.length ? undefined : unionCentre(members)} labels={labels} fitSide={90} fitBottom={Math.round(window.innerHeight * 0.5)} chip={chip} plain
     onSelect={(z) => { const t = z && String(z).split('#')[0]; const x = group?.shares?.find((y) => y.token === t); if (x?.route) window.location.hash = `#/members/${x.route}`; }} />;
 }
 
