@@ -42,8 +42,12 @@ export default function MapStage({ children }) {
   // Labels off (25 Oct): the outlines stay, their names and notes are hidden; kept on this phone for every map.
   const [off, setOff] = useState(() => { try { return localStorage.getItem(LABELS_KEY) === 'off'; } catch { return false; } });
   const [names, setNames] = useState(() => { try { return localStorage.getItem(NAMES_KEY) === 'on'; } catch { return false; } });
-  const labels = useMemo(() => ({ off, toggle: () => setOff((v) => { try { localStorage.setItem(LABELS_KEY, v ? 'on' : 'off'); } catch { /* private mode */ } return !v; }),
-    names, toggleNames: () => setNames((v) => { try { localStorage.setItem(NAMES_KEY, v ? 'off' : 'on'); } catch { /* private mode */ } return !v; }) }), [off, names]);
+  // shown (3 Dec): counts each tap that asks to see labels (Labels on, Farm / Name); a map hiding its labels when zoomed
+  // out zooms in to where they show, so the tap is never without an effect.
+  const [shown, setShown] = useState(0);
+  const labels = useMemo(() => ({ off, shown,
+    toggle: () => { if (off) setShown((n) => n + 1); setOff((v) => { try { localStorage.setItem(LABELS_KEY, v ? 'on' : 'off'); } catch { /* private mode */ } return !v; }); },
+    names, toggleNames: () => { setShown((n) => n + 1); setNames((v) => { try { localStorage.setItem(NAMES_KEY, v ? 'off' : 'on'); } catch { /* private mode */ } return !v; }); } }), [off, names, shown]);
   // The status bar in the map's green while the stage shows a map (13 Nov).
   useStatusBar(STATUS.map, !!(props?.record || props?.center));
   const shownLabels = useMemo(() => (off && props?.labels

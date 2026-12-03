@@ -1,8 +1,9 @@
 // The area map on the crop-plan screens (CP1/CP2/CP4/CP10/CP13): her areas from the field record on a
 // satellite basemap, each labelled ("Area n", or what grows there in the season shown). Leaflet and the
 // Esri World Imagery tiles, loaded at runtime as the app's record viewer already does (no new dependency).
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { C } from '../shell/tokens';
+import { LabelsCtx } from '../shell/stageCtx';
 import { areasOf } from './record';
 import { GoogleMap } from '@react-google-maps/api';
 import { useFieldMapLoaded } from '../register/FieldMap';
@@ -349,6 +350,12 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
     }
   };
   useEffect(draw, [record, labels, selected, focus, onSelect, height, fitBottom, center, zoom, chipsOff, fitTo, closer, plain, labelZoom]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 3 Dec: a tap asking for labels while zoomed out past labelZoom zooms in to it, so the labels appear.
+  const { shown } = useContext(LabelsCtx);
+  useEffect(() => {
+    const m = map.current;
+    if (shown && labelZoom && m && m.getZoom() < labelZoom) m.setZoom(labelZoom);
+  }, [shown]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { drawn.current.forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; }); }, []);
   return (
     <div style={{ height, width: '100%', background: '#25361f' }} aria-label="Map of your areas">

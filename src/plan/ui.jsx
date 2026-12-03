@@ -154,8 +154,8 @@ export function Sheet({ title, children, landName, onBack, map, bar, resetKey, s
                     {map.props.names && !labelsCtx.off && (
                       <>
                         {/* A switch, not on/off (3 Dec): it names what the labels show; a tap swaps farm and personal names. */}
-                        <button type="button" aria-label={labelsCtx.names ? 'Personal names shown; show farm names' : 'Farm names shown; show personal names'}
-                          onClick={labelsCtx.toggleNames} style={pillPart}>{labelsCtx.names ? 'Personal' : 'Farm'}</button>
+                        <button type="button" aria-label={labelsCtx.names ? 'Member names shown; show farm names' : 'Farm names shown; show member names'}
+                          onClick={labelsCtx.toggleNames} style={pillPart}>{labelsCtx.names ? 'Name' : 'Farm'}</button>
                         <span aria-hidden="true" style={{ width: 1, height: 16, background: 'rgba(241,245,249,0.25)' }} />
                       </>
                     )}
