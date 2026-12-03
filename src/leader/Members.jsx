@@ -90,8 +90,8 @@ export default function Members({ go }) {
   return (
     <MapCard style={{ padding: '0 8px', fontFamily: FONT, color: C.text }} head={head} map={map}
       tools={<button type="button" aria-pressed={soil} onClick={toggleSoil} style={{ height: 32, borderRadius: R.round, border: 0, padding: '0 12px',
-        background: soil ? C.accent : 'rgba(18,18,18,0.85)', color: soil ? C.ink : C.text, fontFamily: FONT, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
-        {soil ? 'Hide soil' : 'Show soil'}</button>}>
+        background: C.accent, color: C.ink, fontFamily: FONT, fontSize: 13, fontWeight: 700, cursor: 'pointer', opacity: soil ? 1 : 0.5 }}>
+        Soil</button>}>
       <section aria-label="Members" style={{ background: C.ink, borderRadius: R.card, boxShadow: SHADOW, padding: '14px 22px 22px',
         display: 'flex', flexDirection: 'column', gap: 12, fontSize: 14, lineHeight: 1.5 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 8 }}>
