@@ -99,9 +99,11 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
         // Her fields in their soil's colour (as on the border screens); no soil set, no fill.
         (m.fields || []).filter((f) => f.geometry && SOIL_COLOUR[f.soil]).forEach((f, i) => under.push([`s${i}`, f.geometry, SOIL_COLOUR[f.soil]]));
       } else if (fill === 'agreements') {
-        // Each crop agreement on its areas (else her property): ready (accent), taken up (white), overdue (coral).
+        // Each crop agreement on its areas (else her property), by the legend's switch: ready (accent), or taken up
+        // (white, overdue in coral).
+        const taken = legend?.agree !== 'ready';
         mine.forEach((x, j) => {
-          const colour = x.loan?.overdue ? C.coral : x.loan ? '#ffffff' : x.ready ? C.accent : null;
+          const colour = taken ? (x.loan?.overdue ? C.coral : x.loan ? '#ffffff' : null) : x.ready ? C.accent : null;
           if (!colour) return;
           const parts = (x.zones || []).map((z) => byZone[String(z)]).filter(Boolean);
           (parts.length ? parts.map((z) => z.geometry) : m.places.map((p) => p.geometry)).forEach((g, i) => under.push([`a${j}-${i}`, g, colour]));
@@ -125,11 +127,11 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
       shapes.forEach((g, i) => add(`${m.key}#p${i}`, g, { ...(i || !named ? { hide: true } : { text: m.label }), ...line }));
       count += fill === 'none' ? 1 : under.length ? 1 : 0;
     }
-    const chip = `${FILTER_NAMES[fill] || fill} · ${count}`;
+    const chip = `${fill === 'agreements' ? (legend?.agree === 'ready' ? 'Ready' : 'Taken up') : FILTER_NAMES[fill] || fill} · ${count}`;
     // No property to show (26 Oct): the satellite map centred on the union's land, the chip saying 0.
     const box = unionBox(all);
     const map = <AreaMap record={zones.length || box ? { zones } : null} center={zones.length || box ? undefined : unionCentre(all)} labels={label} onSelect={(z) => z && pick(String(z).split('#')[0])}
       fitSide={16} fitBottom={fitBottom} fitTo={box} closer={0.3} chip={chip} plain={legend?.style === 'terrain'} labelZoom={15} names={fill !== 'growing'} />;
     return { map, count, loading: !members.data };
-  }, [all, fill, legend?.style, shares.data, catalogue.data, pick, fitBottom, members.data]);
+  }, [all, fill, legend?.style, legend?.agree, shares.data, catalogue.data, pick, fitBottom, members.data]);
 }
