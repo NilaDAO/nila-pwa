@@ -164,8 +164,9 @@ export default function MemberStatus({ id, go }) {
   // 3 Dec: G2's map is the Members map focused on her land, with the Members legend (shared, MapLegend) and its chips.
   const [legend, setLegend] = useMapLegend('members');
   const focused = useLeaderMap(legend, Math.round(window.innerHeight * 0.62), true, found?.key || null);
-  // Leaving G2 (back, or a tap on her land): Members opens half way, as this card (3 Dec).
-  useEffect(() => () => { g2Return.on = true; }, []);
+  // Members opened from here (back, or a tap on her land) opens half way, as this card (3 Dec). Set while G2 is open:
+  // Members reads it as it first renders, before G2's own clean-up would run. A tap on the tab bar clears it.
+  useEffect(() => { g2Return.on = true; }, []);
   // 3 Dec: a title minted on Polygon has its outline in the NFT's own metadata (the node keeps none): read once, for
   // Route to the field, as her land title page does (useTitleFields): one read when G2 opens, so the route's first
   // request already goes to the outline.
