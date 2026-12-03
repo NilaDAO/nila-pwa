@@ -13,6 +13,9 @@ import { BackIcon } from '../shell/icons';
 /** actions: round buttons (RoundButton) in the header row, left of Settings (28 Oct: Refresh on the no-title card). */
 /** low / lowKey (17 Nov, the areas step): the screen moves the card down (true) or up (false), as the point collector;
  *  a new lowKey repeats the move after she dragged the card. */
+// One half of the map's Names | Labels pill (3 Dec).
+const pillPart = { height: 32, border: 0, padding: '0 12px', background: 'transparent', color: C.text, fontFamily: FONT, fontSize: 13, fontWeight: 700, cursor: 'pointer' };
+
 export function Sheet({ title, children, landName, onBack, map, bar, resetKey, scroll, head: ownHead, top, onSwipe, full, startLow, onLowered, noSettings, actions, low, lowKey, tools }) {
   const drag = useSheetDrag(onLowered, resetKey, startLow, low, lowKey);   // the drag line as on R5 (all map screens, 21 Oct)
   // DEVIATION (executive decision 21 Oct, map-central trial): in the map-central shell the one map behind the tabs
@@ -145,19 +148,16 @@ export function Sheet({ title, children, landName, onBack, map, bar, resetKey, s
               <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8 }}>
                 {tools && <div style={{ display: 'flex', alignItems: 'center', gap: 8, pointerEvents: 'auto' }}>{tools}</div>}
                 {staged && labelled && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  {/* Names (3 Dec): on the union maps, between Soil and Labels while labels are on: the contact book's names. */}
-                  {map.props.names && !labelsCtx.off && (
-                    <button type="button" aria-pressed={labelsCtx.names} onClick={labelsCtx.toggleNames} style={{ pointerEvents: 'auto', height: 32, borderRadius: R.round, border: 0, padding: '0 12px',
-                      background: 'rgba(18,18,18,0.85)', color: C.text, fontFamily: FONT, fontSize: 13, fontWeight: 700, cursor: 'pointer', opacity: labelsCtx.names ? 1 : 0.5 }}>
-                      Names
-                    </button>
-                  )}
-                  {/* 3 Dec: one word, dark, on at full opacity and off at half (as the Soil chip on Members). */}
-                  <button type="button" aria-pressed={!labelsCtx.off} onClick={labelsCtx.toggle} style={{ pointerEvents: 'auto', height: 32, borderRadius: R.round, border: 0, padding: '0 12px',
-                    background: 'rgba(18,18,18,0.85)', color: C.text, fontFamily: FONT, fontSize: 13, fontWeight: 700, cursor: 'pointer', opacity: labelsCtx.off ? 0.5 : 1 }}>
-                    Labels
-                  </button>
+                  // 3 Dec: Names and Labels in one pill with a thin divider (Names is an option of Labels, shown while labels
+                  // are on, on the union maps); one word each, on at full opacity and off at half.
+                  <div style={{ pointerEvents: 'auto', display: 'flex', alignItems: 'center', height: 32, borderRadius: R.round, background: 'rgba(18,18,18,0.85)', overflow: 'hidden' }}>
+                    {map.props.names && !labelsCtx.off && (
+                      <>
+                        <button type="button" aria-pressed={labelsCtx.names} onClick={labelsCtx.toggleNames} style={{ ...pillPart, opacity: labelsCtx.names ? 1 : 0.5 }}>Names</button>
+                        <span aria-hidden="true" style={{ width: 1, height: 16, background: 'rgba(241,245,249,0.25)' }} />
+                      </>
+                    )}
+                    <button type="button" aria-pressed={!labelsCtx.off} onClick={labelsCtx.toggle} style={{ ...pillPart, opacity: labelsCtx.off ? 0.5 : 1 }}>Labels</button>
                   </div>
                 )}
               </div>
