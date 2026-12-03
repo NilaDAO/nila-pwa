@@ -8,7 +8,7 @@
 //  - cash: the property outline of each member with a crop agreement taken up (cash drawn), with the name (25 Nov);
 //  - harvests: what grows on each area now, from the record (its crop's colour; unidentified in grey).
 // (Crop plan keeps the leader's own property, CropPlanFlow.)
-import { useCallback, useMemo } from 'react';
+import { useCallback, useContext, useMemo } from 'react';
 import { areasOf } from '../plan/record';
 import AreaMap, { ringsOf } from '../plan/AreaMap';
 import { useCropCatalogue, usePlanClient } from '../plan/hooks';
@@ -16,8 +16,16 @@ import { useNilaSigner } from '../wallet/signer';
 import { C } from '../shell/tokens';
 import { useUnionMembers, useUnionShares } from './unionMembers';
 import { UNION_START } from '../shell/MapStage';
+import { SOIL_COLOUR } from '../border/BorderMap';
+import { LabelsCtx } from '../shell/stageCtx';
+import { useContactBook } from '../union/hooks';
+import { PRESETS } from './MapLegend';
 
 // Where the union map looks before any member has land on it: UNION_START (MapStage).
+
+import { unionBox } from './landBox';
+
+export { unionBox };
 
 /** The middle of all the union's land (every member's property and title fields), for a filter with nothing in it. */
 export function unionCentre(members) {
@@ -29,24 +37,40 @@ export function unionCentre(members) {
   }
   return k ? { lat: Math.round((lat / k) * 1e5) / 1e5, lng: Math.round((lng / k) * 1e5) / 1e5 } : UNION_START;
 }
-export const FILTER_NAMES = { members: 'Members', assets: 'Ready to use', cash: 'Taken up', harvests: 'Growing now' };
+export const FILTER_NAMES = { none: 'Members', soil: 'Soil', agreements: 'Agreements', growing: 'Growing now' };
 
 /** { map, count }: the union map for a tab. fitBottom: the room the card leaves at the bottom (px). on: false reads
  *  nothing (a member's app, where the hook is still called). */
-export function useLeaderMap(filter = 'members', fitBottom = 170, on = true) {
+// The growing fill's colour for land with no known crop (3 Dec).
+const EMPTY = '#6B7280';
+
+/** legend (3 Dec, MapLegend): { fill: 'none' | 'soil' | 'agreements' | 'growing' }. Every
+ *  property's outline always, with its name; the fill colours the land under it, one fill at a time. */
+// focus (3 Dec, G2): one member's key: the map zooms to her land, her title's fields outlined with their names; the
+// others as on Members. A tap on her land goes back to the list, on another member's to theirs.
+export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = true, focus = null) {
+  const fill = legend?.fill || 'none';
   const client = usePlanClient();
   const api = on ? client : null;
   const s = useNilaSigner();
   const members = useUnionMembers(api);
   const shares = useUnionShares(api);
   const catalogue = useCropCatalogue();
-  const all = useMemo(() => members.data || [], [members.data]);
+  // Names (3 Dec): with the chip on, each property by the leaders' contact book (its full name), else its farm name.
+  const { names } = useContext(LabelsCtx);
+  // 3 Dec: read for the tenant tick too (Property fill: rented land dashed), not only for Name.
+  const book = useContactBook({ enabled: !!api });
+  const all = useMemo(() => {
+    const list = members.data || [];
+    if (!names || !book.data?.names) return list;
+    return list.map((m) => { const n = m.address && book.data.names.get(m.address)?.name; return n ? { ...m, label: n } : m; });
+  }, [members.data, names, book.data]);
   const me = s?.stellarAddress;
   const pick = useCallback((key) => {
     const m = all.find((x) => x.key === key);
     if (!m) return;
-    window.location.hash = m.address && m.address === me ? '#/crop' : `#/members/${m.route}`;
-  }, [all, me]);
+    window.location.hash = focus && key === focus ? '#/members' : m.address && m.address === me ? '#/crop' : `#/members/${m.route}`;
+  }, [all, me, focus]);
 
   return useMemo(() => {
     const crops = catalogue.data?.crops || [];
@@ -70,53 +94,66 @@ export function useLeaderMap(filter = 'members', fitBottom = 170, on = true) {
     const label = {};
     const zones = [];
     let count = 0;
-    const add = (id, geometry, lab) => { if (geometry && !label[id]) { zones.push({ zone_id: id, geometry }); label[id] = lab; } };
+    const add = (id, geometry, lab) => { if (geometry && !label[id]) { zones.push({ zone_id: id, geometry }); label[id] = { ...lab, regular: true }; } };
     for (const m of all) {
       const areas = areasOf(m.record).filter((z) => z.geometry);   // 14 Nov: scattered unknown pieces shared out (plan/scattered.js)
       const mine = shares.data?.[m.address]?.shares || [];
-      const outline = () => m.places.forEach((p, i) => add(`${m.key}#p${i}`, p.geometry, i ? { hide: true } : { text: m.label }));
       if (!areas.length && !m.places.length) continue;
-      if (filter === 'members') {
-        // Every property as its outline (the title's), dashed white, with her name — not its record areas.
-        m.places.forEach((p, i) => add(`${m.key}#p${i}`, p.geometry, { ...(i ? { hide: true } : { text: m.label }), colour: '#ffffff', outline: true, dashed: true }));
-        if (!m.places.length) areas.forEach((z, i) => add(`${m.key}#${z.zone_id}`, z.geometry, { ...(i ? { hide: true } : { text: m.label }), colour: '#ffffff', outline: true, dashed: true }));
-        count += 1;
-      } else if (filter === 'assets') {
-        // Every area as an outline; an area with a crop agreement ready to use in accent, named by its crop.
-        const ready = new Map();
-        mine.filter((x) => x.ready).forEach((x) => (x.zones || []).forEach((z) => ready.set(z, x)));
-        if (areas.length) {
-          areas.forEach((z) => {
-            const x = ready.get(z.zone_id);
-            add(`${m.key}#${z.zone_id}`, z.geometry, x ? { text: x.crop || 'Ready', sub: 'Ready to use', colour: C.accent } : { hide: true });
-          });
-        } else outline();
-        count += ready.size ? 1 : 0;
-      } else if (filter === 'cash') {
-        // 25 Nov: a member with a crop agreement taken up (cash drawn) as the property outline, with the name (as Members);
-        // not the agreement's areas, whose merged parts drew as one small area.
-        if (!mine.some((x) => x.drawn)) continue;
-        if (m.places.length) m.places.forEach((p, i) => add(`${m.key}#p${i}`, p.geometry, { ...(i ? { hide: true } : { text: m.label }), colour: '#ffffff', outline: true }));
-        else areas.forEach((z, i) => add(`${m.key}#${z.zone_id}`, z.geometry, { ...(i ? { hide: true } : { text: m.label }), colour: '#ffffff', outline: true }));
-        count += 1;
-      } else if (filter === 'harvests') {
-        // What grows on each area now, in its crop's colour.
+      const byZone = Object.fromEntries(areas.map((z) => [String(z.zone_id), z]));
+      const under = [];   // this member's fill: [id, geometry, colour, text?]
+      if (fill === 'soil') {
+        // Her fields in their soil's colour (as on the border screens); no soil set, no fill.
+        (m.fields || []).filter((f) => f.geometry && SOIL_COLOUR[f.soil]).forEach((f, i) => under.push([`s${i}`, f.geometry, SOIL_COLOUR[f.soil]]));
+      } else if (fill === 'agreements') {
+        // Each crop agreement on its areas (else her property), by the legend's switch: ready (accent), or taken up
+        // (white, overdue in coral).
+        const taken = legend?.agree !== 'ready';
+        mine.forEach((x, j) => {
+          const colour = taken ? (x.loan?.overdue ? C.coral : x.loan ? '#ffffff' : null) : x.ready ? C.accent : null;
+          if (!colour) return;
+          const parts = (x.zones || []).map((z) => byZone[String(z)]).filter(Boolean);
+          (parts.length ? parts.map((z) => z.geometry) : m.places.map((p) => p.geometry)).forEach((g, i) => under.push([`a${j}-${i}`, g, colour]));
+        });
+      } else if (fill === 'growing') {
+        // What grows on each area now, in its crop's colour, named by its crop.
         const now = growing(m.record);
-        if (!areas.length) continue;
-        let any = false;
         areas.forEach((z) => {
           const k = now[z.zone_id];
-          if (k === undefined) { add(`${m.key}#${z.zone_id}`, z.geometry, { hide: true }); return; }
+          if (k === undefined || k === 'unknown') return;   // 3 Dec: unidentified crops not drawn (her land grey, below)
           const c = cropOf(k);
-          any = any || k !== 'unknown';
-          add(`${m.key}#${z.zone_id}`, z.geometry, { text: c.name, colour: c.colour });
+          under.push([`g${z.zone_id}`, z.geometry, c.colour, c.name]);
         });
-        count += any ? 1 : 0;
+        // 3 Dec: land with no known crop now: an empty, grey fill (no label), so it reads as nothing growing.
+        if (!under.length) (m.places.length ? m.places.map((p) => p.geometry) : areas.map((z) => z.geometry)).forEach((g, i) => under.push([`e${i}`, g, EMPTY]));
       }
+      const dim = focus && m.key !== focus ? { dim: true } : {};   // 3 Dec: in G2 the others fade behind her land
+      under.forEach(([id, g, colour, text]) => add(`${m.key}#${id}`, g, { ...(text ? { text } : { hide: true }), colour, borderless: true, ...dim }));
+      // The property outline, white, with her name (on the growing fill the crops carry the names). 3 Dec: with a fill
+      // (soil, agreements, growing) and labels off, the outlines go too (MapStage), the fill alone.
+      const named = fill !== 'growing';
+      // 3 Dec: on the Property fill, rented land (the contact book's tenant tick) has a dashed outline, own land solid.
+      const rented = fill === 'none' && !!(m.address && book.data?.state === 'ok' && book.data.names.get(m.address)?.tenant);
+      const ten = rented ? { sub: 'Tenant' } : {};   // 3 Dec: a second line under the name on the Property fill
+      const line = { colour: '#ffffff', outline: true, ...dim, ...(rented ? { dashed: true } : {}), ...(fill !== 'none' && under.length ? { withLabels: true } : {}) };
+      const own = focus && m.key === focus && (m.fields || []).some((f) => f.geometry);
+      if (own) {
+        // G2 (3 Dec): her title's fields. Farm: each field by its name (as on her land title); Name: her full name from
+        // the contact book on her land, as on Members.
+        const byPerson = names && m.label !== (members.data || []).find((x) => x.key === m.key)?.label;
+        m.fields.filter((f) => f.geometry).forEach((f, i) => add(`${m.key}#f${i}`, f.geometry, {
+          ...(!named ? { hide: true } : byPerson ? (i ? { hide: true } : { text: m.label, ...ten }) : { text: f.name || `Field ${i + 1}`, ...(i ? {} : ten) }), ...line }));
+      } else {
+        const shapes = m.places.length ? m.places.map((p) => p.geometry) : areas.map((z) => z.geometry);
+        shapes.forEach((g, i) => add(`${m.key}#p${i}`, g, { ...(i || !named ? { hide: true } : { text: m.label, ...ten }), ...line }));
+      }
+      count += fill === 'none' ? 1 : under.some((u) => u[2] !== EMPTY) ? 1 : 0;
     }
-    const chip = `${FILTER_NAMES[filter] || filter} · ${count}`;
+    const chip = `${fill === 'agreements' ? (legend?.agree === 'ready' ? 'Ready' : 'Taken up') : FILTER_NAMES[fill] || fill} · ${count}`;
     // No property to show (26 Oct): the satellite map centred on the union's land, the chip saying 0.
-    const map = <AreaMap record={zones.length ? { zones } : null} center={zones.length ? undefined : unionCentre(all)} labels={label} onSelect={(z) => z && pick(String(z).split('#')[0])} fitSide={90} fitBottom={fitBottom} chip={chip} />;
+    const fm = focus ? all.find((x) => x.key === focus) : null;
+    const box = fm ? unionBox([fm.fields?.length ? { places: fm.fields } : fm]) : unionBox(all);
+    const map = <AreaMap record={zones.length || box ? { zones } : null} center={zones.length || box ? undefined : unionCentre(all)} labels={label} onSelect={(z) => z && pick(String(z).split('#')[0])}
+      fitSide={16} fitBottom={fitBottom} fitTo={box} closer={fm ? 0 : 0.3} chip={fm ? undefined : chip} labelZoom={15} names={fill !== 'growing'} />;
     return { map, count, loading: !members.data };
-  }, [all, filter, shares.data, catalogue.data, pick, fitBottom, members.data]);
+  }, [all, fill, legend?.agree, focus, names, book.data, shares.data, catalogue.data, pick, fitBottom, members.data]);
 }

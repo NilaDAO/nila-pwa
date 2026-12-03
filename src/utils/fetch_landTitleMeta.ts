@@ -155,5 +155,7 @@ export function parseCompactMeta(metaLike: string | CompactMeta) {
     ? { minLat: m.b[0] / s, minLng: m.b[1] / s, maxLat: m.b[2] / s, maxLng: m.b[3] / s }
     : undefined;
 
-  return { version: m.v, outlineRings, fieldRings, centroid, bbox, scale: s, gpsQuality: m.q ?? null };
+  // 13 Nov: each field's soil (1 red, 2 black, 3 sandy, 4 clay / tank silt, 5 gravelly), in the order of the fields.
+  const soils: number[] = Array.isArray((m as any).soil) ? (m as any).soil : [];
+  return { version: m.v, outlineRings, fieldRings, centroid, bbox, scale: s, gpsQuality: m.q ?? null, soils };
 }

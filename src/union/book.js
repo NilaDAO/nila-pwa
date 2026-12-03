@@ -44,9 +44,10 @@ export async function tagOf(raw, address) {
   return hex(await crypto.subtle.sign('HMAC', await hmacKey(raw), enc.encode(address)));
 }
 
-export async function seal(raw, { address, name, phone }) {
+export async function seal(raw, { address, name, phone, tenant }) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const body = JSON.stringify({ a: address, n: name, ...(phone ? { p: phone } : {}) });
+  // t (3 Dec): the member rents her land (tenant), only when set.
+  const body = JSON.stringify({ a: address, n: name, ...(phone ? { p: phone } : {}), ...(tenant ? { t: 1 } : {}) });
   const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await aesKey(raw), enc.encode(body));
   return b64(new Uint8Array([...iv, ...new Uint8Array(ct)]));
 }
@@ -55,7 +56,7 @@ export async function open(raw, box) {
   const all = unb64(box);
   const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, await aesKey(raw), all.slice(12));
   const o = JSON.parse(dec.decode(pt));
-  return { address: o.a, name: o.n || '', phone: o.p || '' };
+  return { address: o.a, name: o.n || '', phone: o.p || '', tenant: !!o.t };
 }
 
 /** The opened book kept on the phone ({seq, fp, entries: {tag: {address, name, phone}}}), so only changes are fetched. */

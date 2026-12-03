@@ -21,7 +21,7 @@ import { C, FONT, R } from '../shell/tokens';
 import { ChevronIcon, FileIcon, TrashIcon, WarnIcon } from '../shell/icons';
 import MapCard from '../shell/MapCard';
 import AreaMap from '../plan/AreaMap';
-import { unionCentre } from './unionMap';
+import { unionCentre, useLeaderMap } from './unionMap';
 import { areaM2 } from '../plan/mapTap';
 import { areasOf } from '../plan/record';
 import { rowsInSeason } from '../plan/PlanResult';
@@ -40,7 +40,9 @@ import { Primary } from '../plan/ui';
 import WithdrawStart from '../loan/WithdrawStart';
 import StartHelp from '../loan/StartHelp';
 import RouteToField from './RouteToField';
-import { readCachedUnions } from '../union/directory';
+import { LegendChips, StyleSwitch, g2Return, useMapLegend } from './MapLegend';
+import { useUnionOffice } from '../union/office';
+import { useTitleFields } from '../plan/titleFields';
 import { PersonalName } from '../union/UnionCards';
 import { useContactBook } from '../union/hooks';
 import { qrSignedByKey, useSessionUntil } from '../stellar/session';
@@ -75,9 +77,18 @@ function stateOf(x, loans) {
   return { label: fromLabel(x.from), bg: C.ink, fg: C.muted };
 }
 
+/** Land (3 Dec): Rented (the contact book's tenant tick) or Own, once a leader saved her contact book entry. */
+function TenureRow({ address }) {
+  const book = useContactBook();
+  const e = book.data?.state === 'ok' ? book.data.names.get(address) : null;
+  return e ? <Row k="Land" v={e.tenant ? 'Rented' : 'Own'} /> : null;
+}
+
+// 3 Dec: one height for every row (32, as the Route row's button), its text centred.
+const ROW_H = 32;
 function Row({ k, v, tone }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, minHeight: ROW_H }}>
       <span style={{ color: C.muted }}>{k}</span>
       <span style={{ fontWeight: 700, textAlign: 'right', color: tone || C.text }}>{v}</span>
     </div>
@@ -149,6 +160,18 @@ export default function MemberStatus({ id, go }) {
   const s = useNilaSigner();
   const [act, setAct] = useState();          // 'invest': the row shows the count choice
   const [step, setStep] = useState();        // 'count' (C6)
+  const office = useUnionOffice();           // where Route to the field starts without a GPS fix (3 Dec)
+  // 3 Dec: G2's map is the Members map focused on her land, with the Members legend (shared, MapLegend) and its chips.
+  const [legend, setLegend] = useMapLegend('members');
+  const focused = useLeaderMap(legend, Math.round(window.innerHeight * 0.62), true, found?.key || null);
+  // Members opened from here (back, or a tap on her land) opens half way, as this card (3 Dec). Set while G2 is open:
+  // Members reads it as it first renders, before G2's own clean-up would run. A tap on the tab bar clears it.
+  useEffect(() => { g2Return.on = true; }, []);
+  // 3 Dec: a title minted on Polygon has its outline in the NFT's own metadata (the node keeps none): read once, for
+  // Route to the field, as her land title page does (useTitleFields): one read when G2 opens, so the route's first
+  // request already goes to the outline.
+  const polyTitle = found && !found.outlines?.length ? found.titleId ?? found.lands?.[0] ?? null : null;
+  const polyShape = useTitleFields(polyTitle, polyTitle != null, null, null);
   const [noPhotos, setNoPhotos] = useState(false);
   const [bring, setBring] = useState(0);     // Invest (7 Nov): Bring cash to the office, the amount she invests
   const [scanning, setScanning] = useState(false);
@@ -272,7 +295,9 @@ export default function MemberStatus({ id, go }) {
   const titleFields = m.fields?.length ? m.fields : fields;
   // White borders, a faint fill (outline: fill 0.06).
   const jobFields = pendingJob && border.data?.fields?.length ? border.data : null;
+  const onUnionMap = titleFields.length > 0 && !!focused.map;
   const map = jobFields && !titleFields.length ? <BorderMap fields={jobFields.fields} plan={jobFields.plan} fitBottom={Math.round(window.innerHeight * 0.55)} />
+    : onUnionMap ? focused.map
     : titleFields.length ? <AreaMap record={{ zones: titleFields.map((f, i) => ({ zone_id: f.id || `f${i}`, geometry: f.geometry })) }}
     labels={Object.fromEntries(titleFields.map((f, i) => [f.id || `f${i}`, { text: f.name || `Field ${i + 1}`, colour: '#ffffff', outline: true }]))} onSelect={() => go('members')} />
     : m.record ? <AreaMap record={m.record} labels={labels} onSelect={() => go('members')} />
@@ -323,33 +348,39 @@ export default function MemberStatus({ id, go }) {
           {noPhotos && <span style={{ color: C.coral }}>The photos were not saved, so the cash was not recorded. Count again.</span>}
         </Section>
       );
-  // Route to the field (2 Dec, executive decision): from the union office (its place in the union directory) to the
+  // Route to the field (2 Dec, executive decision): from the union office (3 Dec: its nila.geo, useUnionOffice) to the
   // field, then the walk line; only for a member whose fields are on the map.
-  const routeFields = titleFields.map((f, i) => ({ name: f.name || f.properties?.name || `Field ${i + 1}`, geometry: f.geometry }))
+  // 3 Dec (executive decision): the title's property outline (its metadata), each part on its own; her fields only when
+  // the title has no outline.
+  const outlineParts = (m.outlines?.length ? m.outlines : polyShape?.outline ? [polyShape.outline] : []).flatMap((g) => (g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : []))
+    .map((coordinates) => ({ name: 'Property', geometry: { type: 'Polygon', coordinates } }));
+  const routeFields = (outlineParts.length ? outlineParts : titleFields.map((f, i) => ({ name: f.name || f.properties?.name || `Field ${i + 1}`, geometry: f.geometry })))
     .filter((f) => f.geometry);
   if (step === 'route' && routeFields.length) {
-    const u = (readCachedUnions()?.unions || []).find((x) => x.union === cfg?.union && Number.isFinite(x.lat) && Number.isFinite(x.lon));
-    return <RouteToField fields={routeFields} office={u ? { lat: u.lat, lng: u.lon } : null} onBack={() => setStep()} />;
+    return <RouteToField fields={routeFields} office={office} onBack={() => setStep()} />;
   }
   return (
-    <MapCard full={false} map={map} header={{ title: (m.address && book.data?.names.get(m.address)?.name) || m.label, onBack: back, onSettings: () => go('settings'), busy: refreshing,
+    <MapCard full={false} map={map} tools={onUnionMap ? <LegendChips legend={legend} onChange={setLegend} /> : undefined} toolsEnd={onUnionMap ? <StyleSwitch /> : undefined} header={{ title: (m.address && book.data?.names.get(m.address)?.name) || m.label, onBack: back, onSettings: () => go('settings'), busy: refreshing,
       onRefresh: refresh }}
       style={{ fontFamily: FONT, color: C.text, fontSize: 14, lineHeight: 1.5 }}>
       {/* The card's 22 px side padding (MapCard takes the sheet's padding back for screens with cards of their own). */}
       <div style={{ padding: '0 14px', display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         {hasLand && <Row k="Property" v={`${acres.toFixed(1)} acres`} />}
         {/* Fields: the fields her title was minted with (L3/L4), from the title's record (meta.geometry.field_features);
             the record's areas are only for the crops on the map. "—" when the record lists none. */}
         {hasLand && <Row k="Fields" v={fields.length || '—'} />}
         {routeFields.length > 0 && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, minHeight: ROW_H }}>
             <span style={{ color: C.muted }}>Route</span>
-            <button type="button" onClick={() => setStep('route')} style={{ height: 32, padding: '0 14px', borderRadius: R.round, border: 0,
+            {/* 3 Dec: its text lines up with the other values (the pill reaches into the right margin). */}
+            <button type="button" onClick={() => setStep('route')} style={{ height: 28, padding: '0 12px', marginRight: -12, borderRadius: R.round, border: 0,
               background: C.raised, color: C.text, fontFamily: FONT, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>Show route</button>
           </div>
         )}
         {m.address && <AccountKind address={m.address} />}
+        {/* 3 Dec: rented or own land, from the contact book (leaders only); no entry for her yet, no row. */}
+        {m.address && <TenureRow address={m.address} />}
         {/* The leaders' contact book (1 Nov): the member's full name, beside the public farm name in the header. */}
         {m.address && <PersonalName address={m.address} phone={m.phone} />}
         {/* Moved by the operator (7 Nov): her account holds her title and investment but does not name the union yet; one

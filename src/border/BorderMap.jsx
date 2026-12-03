@@ -38,7 +38,7 @@ BorderMap.ownMap = true;   // not the shell's land map: a Sheet draws it behind 
 
 // maxZoom 20: satellite imagery stops there in rural Tamil Nadu (zoom 22 tiles answer 404); no + / − buttons.
 const G_OPTIONS = { mapTypeId: 'satellite', disableDefaultUI: true, zoomControl: false, maxZoom: 20, gestureHandling: 'greedy', tilt: 0,
-  clickableIcons: false, mapId: '8fa18e8fd7e4c318' };
+  clickableIcons: false, mapId: '81119d6581b9e7e7a739d081' };   // 3 Dec: as AreaMap (satellite is the same under any style)
 
 /** Google: the same drawing rules as below, on the satellite map. */
 function GoogleBorderMap({ fields = [], plan = {}, active, shapeOverride, drawing, onField, others = [], red = {}, height = 360, fitBottom, plots = [], plotOn, onPlot, soils = {} }) {

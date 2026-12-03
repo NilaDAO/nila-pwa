@@ -6,8 +6,7 @@
 import { useEffect, useState } from 'react';
 import { C, FONT, R } from '../shell/tokens';
 import { UNION_START } from '../shell/MapStage';
-import { readCachedUnions } from '../union/directory';
-import { useStellarConfig } from '../stellar/hooks';
+import { useUnionOffice } from '../union/office';
 import { useFieldMapLoaded } from '../register/FieldMap';
 import RegFrame, { Bouncing, MapFrame, btnDisabled, btnPrimary, btnSecondary, cardTitle, fieldInput, sheetText } from '../register/RegFrame';
 
@@ -98,14 +97,13 @@ export function PointsStep({ evm, onDone, forName, onBack, startAt = null, shape
     fix((m) => { setMe(m); setBlocked(false); setLoc('on'); }, (e) => { setBlocked(e.code === 1); setLoc('off'); });
   };
   // "Choose on the map" starts at the union's location in every build (executive decision 13 Nov; was the demo only).
-  // 25 Nov: the union's own place (its nila.geo, from the union directory kept on this phone), else UNION_START; no
+  // 25 Nov: the union's own place (3 Dec: its nila.geo read from its account, useUnionOffice), else UNION_START; no
   // longer the middle of its members' land, which one stray border job (points taken at a desk) pulled far away.
-  const { data: cfg } = useStellarConfig();
+  const office = useUnionOffice();
   const choose = () => {
     save({ ...q, pan: true });
     if (startAt) { setMe(startAt); return; }
-    const own = (readCachedUnions()?.unions || []).find((u) => u.union === cfg?.union && Number.isFinite(u.lat) && Number.isFinite(u.lon));
-    setMe(own ? { lat: own.lat, lng: own.lon, acc: 0 } : { ...UNION_START, acc: 0 });
+    setMe(office ? { ...office, acc: 0 } : { ...UNION_START, acc: 0 });
   };
   useEffect(() => {
     let live = true;

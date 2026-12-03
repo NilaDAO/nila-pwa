@@ -311,9 +311,7 @@ function Check({ job, n, onDone, onBack }) {
 function Done({ job, onField, onBack, onAdd }) {
   const mint = useMintLandTitle(job.id);
   const [farm, setFarm] = useState('');   // the title's name: hers from R6, else the leader names it here
-  // Whether the member rents the land (13 Nov; kept with the job, not on the public title). The fields' soils are
-  // accepted with their shapes on L3.
-  const [tenant, setTenant] = useState(false);
+  // The fields' soils are accepted with their shapes on L3. Tenant (3 Dec): in the contact book now, not here.
   const [plotId, setPlotId] = useState();
   const plot = (job.plots || []).find((p) => p.id === plotId);
   const nb = useNeighbourLand(job);
@@ -333,7 +331,7 @@ function Done({ job, onField, onBack, onAdd }) {
   // 14 Nov: the button is grey (not just inert) until the land has a name.
   const named = !!job.farm || !!farm.trim();
   const off = mint.isPending || !ok.length || !named;
-  const startMint = () => { setStarted(true); setClosed(false); mint.mutate({ ...(job.farm ? {} : { farm: farm.trim() }), soils, tenant }); };
+  const startMint = () => { setStarted(true); setClosed(false); mint.mutate({ ...(job.farm ? {} : { farm: farm.trim() }), soils }); };
   if (!closed && (minting || (started && (st === 'minted' || st === 'failed' || mint.error)))) {
     const tx = {
       status: st === 'minted' ? 'success' : st === 'failed' || mint.error ? 'failed' : 'pending',
@@ -343,7 +341,7 @@ function Done({ job, onField, onBack, onAdd }) {
       reason: mint.error?.message || job.mint?.error || 'The mint failed.',
     };
     return <TxScreens tx={tx} network="Polygon" onClose={() => { setClosed(true); if (st === 'minted') onBack(); }}
-      onRetry={() => { mint.reset(); mint.mutate({ ...(job.farm ? {} : { farm: farm.trim() }), soils, tenant }); }} />;
+      onRetry={() => { mint.reset(); mint.mutate({ ...(job.farm ? {} : { farm: farm.trim() }), soils }); }} />;
   }
   return (
     // Sign later (plan 050, 15 Nov): the mint waits for no QR; the member's account joins at a later scan (G2).
@@ -368,13 +366,6 @@ function Done({ job, onField, onBack, onAdd }) {
         <label style={{ display: 'grid', gap: 4, fontSize: 14 }}>Name this land (publicly visible)
           <input value={farm} onChange={(e) => setFarm(e.target.value)} maxLength={64} placeholder="e.g. Lake side farm, not a person's name"
             style={{ padding: 10, fontSize: 16, borderRadius: 8, border: `1px solid ${C.muted}`, background: C.raised, color: C.text }} />
-        </label>
-      )}
-      {!st && (
-        // 13 Nov: kept with the job (not on the public title).
-        <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, cursor: 'pointer' }}>
-          <input type="checkbox" checked={tenant} onChange={(e) => setTenant(e.target.checked)} style={{ width: 20, height: 20, accentColor: C.accent }} />
-          The member rents this land (tenant)
         </label>
       )}
       {!st && !job.polygon && (
