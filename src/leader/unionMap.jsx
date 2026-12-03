@@ -88,8 +88,10 @@ export function useLeaderMap(filter = 'members', fitBottom = 170, on = true, soi
         // 3 Dec: the soils as a fill without borders, under the property outline (the only line).
         const soilFields = soil ? (m.fields || []).filter((f) => f.geometry && SOIL_COLOUR[f.soil]) : [];
         soilFields.forEach((f, i) => add(`${m.key}#s${i}`, f.geometry, { hide: true, colour: SOIL_COLOUR[f.soil], borderless: true }));
-        m.places.forEach((p, i) => add(`${m.key}#p${i}`, p.geometry, { ...(i ? { hide: true } : { text: m.label }), colour: '#ffffff', outline: true }));
-        if (!m.places.length) areas.forEach((z, i) => add(`${m.key}#${z.zone_id}`, z.geometry, { ...(i ? { hide: true } : { text: m.label }), colour: '#ffffff', outline: true }));
+        // 3 Dec (a trial): with soil on, the outlines go with the labels: labels off shows the soil fills alone (MapStage).
+        const line = { colour: '#ffffff', outline: true, ...(soilFields.length ? { withLabels: true } : {}) };
+        m.places.forEach((p, i) => add(`${m.key}#p${i}`, p.geometry, { ...(i ? { hide: true } : { text: m.label }), ...line }));
+        if (!m.places.length) areas.forEach((z, i) => add(`${m.key}#${z.zone_id}`, z.geometry, { ...(i ? { hide: true } : { text: m.label }), ...line }));
         count += 1;
       } else if (filter === 'assets') {
         // Every area as an outline; an area with a crop agreement ready to use in accent, named by its crop.
@@ -128,7 +130,7 @@ export function useLeaderMap(filter = 'members', fitBottom = 170, on = true, soi
     // No property to show (26 Oct): the satellite map centred on the union's land, the chip saying 0.
     const box = unionBox(all);
     const map = <AreaMap record={zones.length || box ? { zones } : null} center={zones.length || box ? undefined : unionCentre(all)} labels={label} onSelect={(z) => z && pick(String(z).split('#')[0])}
-      fitSide={16} fitBottom={fitBottom} fitTo={box} closer={0.3} chip={chip} plain={filter === 'harvests'} />;
+      fitSide={16} fitBottom={fitBottom} fitTo={box} closer={0.3} chip={chip} plain={filter === 'harvests'} labelZoom={16} />;
     return { map, count, loading: !members.data };
   }, [all, filter, shares.data, catalogue.data, pick, fitBottom, members.data, soil]);
 }

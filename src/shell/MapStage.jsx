@@ -44,7 +44,7 @@ export default function MapStage({ children }) {
   // The status bar in the map's green while the stage shows a map (13 Nov).
   useStatusBar(STATUS.map, !!(props?.record || props?.center));
   const shownLabels = useMemo(() => (off && props?.labels
-    ? Object.fromEntries(Object.entries(props.labels).map(([k, v]) => [k, { ...v, text: undefined, sub: undefined, hide: true }])) : props?.labels), [off, props]);
+    ? Object.fromEntries(Object.entries(props.labels).map(([k, v]) => [k, v.withLabels ? { ...v, gone: true } : { ...v, text: undefined, sub: undefined, hide: true }])) : props?.labels), [off, props]);
   return (
     <StageCtx.Provider value={api}>
     <LabelsCtx.Provider value={labels}>

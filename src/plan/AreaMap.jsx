@@ -197,13 +197,24 @@ function outlineOf(rings) {
 /** center ({ lat, lng }): where the map looks when there is no record to draw (26 Oct: a leader's filter with nothing
  *  in it shows the union's land, never a black screen). */
 // focus (17 Nov): several areas shown at once (a tapped job tile's areas): they stand out, the others fade, the map fits them.
-function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, focus = null, onSelect, fitBottom, fitSide = 40, center, zoom = 14, chipsOff = false, fitTo = null, closer = 0, plain = false }) {
+function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, focus = null, onSelect, fitBottom, fitSide = 40, center, zoom = 14, chipsOff = false, fitTo = null, closer = 0, plain = false, labelZoom = 0 }) {
   const map = useRef(null);
   const drawn = useRef([]);
   const fitted = useRef(null);
+  // labelZoom (3 Dec, the union maps): the name chips only from this zoom in; zoomed out they blur into one another.
+  const chips = useRef([]);
+  const chipZoom = useRef(labelZoom);
+  chipZoom.current = labelZoom;
+  const showChips = () => {
+    const m = map.current;
+    if (!m) return;
+    const on = !chipZoom.current || m.getZoom() >= chipZoom.current;
+    chips.current.forEach((mk) => { if ((mk.map === m) !== on) mk.map = on ? m : null; });
+  };
   const draw = () => {
     const m = map.current; const g = window.google?.maps;
     if (!m || !g) return;
+    chips.current = [];
     // plain (3 Dec, Harvests): the street map of this map ID, whose style ("Nila harvest plain") hides names and icons;
     // the same map switches type, so moving between tabs never makes a new map.
     const type = plain ? 'roadmap' : 'satellite';
@@ -297,8 +308,10 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
           title: lab.text, content: chip(lab, sel, faded, !!pick) });
         if (pick) mk.addListener('click', pick(z.zone_id));
         drawn.current.push(mk);
+        chips.current.push(mk);
       }
     });
+    showChips();
     ringsOf(record?.meta?.geometry?.out).forEach((ring) => {
       const path = ring.map(([lng, lat]) => ({ lat, lng }));
       path.forEach((q) => bounds.extend(q));
@@ -334,12 +347,12 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
       if (closer) g.event.addListenerOnce(m, 'idle', () => m.setZoom(m.getZoom() + closer));
     }
   };
-  useEffect(draw, [record, labels, selected, focus, onSelect, height, fitBottom, center, zoom, chipsOff, fitTo, closer, plain]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(draw, [record, labels, selected, focus, onSelect, height, fitBottom, center, zoom, chipsOff, fitTo, closer, plain, labelZoom]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { drawn.current.forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; }); }, []);
   return (
     <div style={{ height, width: '100%', background: '#25361f' }} aria-label="Map of your areas">
       <GoogleMap mapContainerStyle={{ height: '100%', width: '100%' }} options={G_OPTIONS}
-        onLoad={(m) => { map.current = m; m.setZoom(17); m.setCenter({ lat: 11.878671, lng: 78.964561 }); draw(); }} onUnmount={() => { map.current = null; }} />
+        onLoad={(m) => { map.current = m; m.setZoom(17); m.setCenter({ lat: 11.878671, lng: 78.964561 }); m.addListener('zoom_changed', showChips); draw(); }} onUnmount={() => { map.current = null; }} />
     </div>
   );
 }
