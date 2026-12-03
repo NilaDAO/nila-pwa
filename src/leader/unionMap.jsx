@@ -116,7 +116,7 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
         const now = growing(m.record);
         areas.forEach((z) => {
           const k = now[z.zone_id];
-          if (k === undefined) return;
+          if (k === undefined || k === 'unknown') return;   // 3 Dec: unidentified crops not drawn
           const c = cropOf(k);
           under.push([`g${z.zone_id}`, z.geometry, c.colour, c.name]);
         });
