@@ -200,15 +200,47 @@ function outlineOf(rings) {
 
 /** outline: the parcel (record meta.geometry.out), drawn as a dashed white line; areas get their crop colour as fill
  *  and border (board CP10). selected / onSelect: tapping an area or its chip picks it; the others fade. */
+/** The view that fitBounds would give (centre, zoom) for bounds b with padding pad in a box of w × h px (Web Mercator). */
+function fitView(g, b, pad, w, h) {
+  const ne = b.getNorthEast(); const sw = b.getSouthWest();
+  const x = (lng) => (lng + 180) / 360;
+  const y = (lat) => { const s = Math.sin((lat * Math.PI) / 180); return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); };
+  const dx = Math.max(1e-9, x(ne.lng()) - x(sw.lng())); const dy = Math.max(1e-9, y(sw.lat()) - y(ne.lat()));
+  const aw = Math.max(40, w - pad.left - pad.right); const ah = Math.max(40, h - pad.top - pad.bottom);
+  const zoom = Math.min(21, Math.log2(Math.min(aw / (256 * dx), ah / (256 * dy))));
+  const scale = 256 * 2 ** zoom;
+  // The bounds' middle sits in the middle of the padded box: the map's centre is shifted by half the padding difference.
+  const cx = (x(sw.lng()) + x(ne.lng())) / 2 + (pad.right - pad.left) / 2 / scale;
+  const cy = (y(sw.lat()) + y(ne.lat())) / 2 + (pad.bottom - pad.top) / 2 / scale;
+  const lng = cx * 360 - 180;
+  const lat = (Math.atan(Math.sinh(Math.PI * (1 - 2 * cy))) * 180) / Math.PI;
+  return { center: new g.LatLng(lat, lng), zoom };
+}
+
+/** 3 Dec (Members ⇄ G2): a smooth refocus on the raster map, which animates a pan within the screen and one zoom level
+ *  at a time: zooming in, pan first, then a level per step; zooming out, the levels first, then the pan. */
+function flyTo(g, m, view) {
+  m.__fly = (m.__fly || 0) + 1;
+  const run = m.__fly;
+  const step = (next) => g.event.addListenerOnce(m, 'idle', () => { if (m.__fly === run) next(); });
+  const zoomTo = (done) => {
+    const z = m.getZoom(); const d = view.zoom - z;
+    if (Math.abs(d) <= 1) { m.setZoom(view.zoom); if (done) step(done); return; }
+    m.setZoom(z + Math.sign(d)); step(() => zoomTo(done));
+  };
+  if (view.zoom >= m.getZoom()) { m.panTo(view.center); step(() => zoomTo(null)); } else zoomTo(() => m.panTo(view.center));
+}
+
 /** center ({ lat, lng }): where the map looks when there is no record to draw (26 Oct: a leader's filter with nothing
  *  in it shows the union's land, never a black screen). */
 // focus (17 Nov): several areas shown at once (a tapped job tile's areas): they stand out, the others fade, the map fits them.
-function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, focus = null, onSelect, fitBottom, fitSide = 40, center, zoom = 14, chipsOff = false, fitTo = null, closer = 0, plain: plainProp, labelZoom = 0 }) {
+function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, focus = null, onSelect, fitBottom, fitSide = 40, center, zoom = 14, chipsOff = false, fitTo = null, closer = 0, plain: plainProp, labelZoom = 0, fly = false }) {
   // 3 Dec: the style is one choice for the whole stage (MapStage, kept on the phone); a map may still set plain itself.
   const stageStyle = useContext(LabelsCtx).style;
   const plain = plainProp ?? stageStyle === 'terrain';
   const map = useRef(null);
   const drawn = useRef([]);
+  const lastBox = useRef(null);
   const fitted = useRef(null);
   // labelZoom (3 Dec, the union maps): the name chips only from this zoom in; zoomed out they blur into one another.
   const chips = useRef([]);
@@ -353,9 +385,20 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
       fitted.current = fitKey;
       // Her areas sit in the part above the card (the card covers the lower part of the screen).
       const full = height === '100%';
-      m.fitBounds(target, full ? { top: 80, left: fitSide, right: fitSide, bottom: fitBottom ?? Math.round(window.innerHeight * 0.6) } : 16);
-      // closer (3 Dec): a little past the fit, the outer edges just off the screen rather than empty map around them.
-      if (closer) g.event.addListenerOnce(m, 'idle', () => m.setZoom(m.getZoom() + closer));
+      const pad = full ? { top: 80, left: fitSide, right: fitSide, bottom: fitBottom ?? Math.round(window.innerHeight * 0.6) } : 16;
+      // fly (3 Dec, Members ⇄ G2): another box than the last one fitted (the union's ⇄ a member's) glides there.
+      const box = fitTo ? `${fitTo.south}:${fitTo.west}:${fitTo.north}:${fitTo.east}` : null;
+      const glide = fly && full && box && lastBox.current && lastBox.current !== box;
+      lastBox.current = box;
+      if (glide) {
+        const v = fitView(g, target, pad, m.getDiv().clientWidth, m.getDiv().clientHeight);
+        flyTo(g, m, { center: v.center, zoom: v.zoom + closer });
+      } else {
+        m.__fly = (m.__fly || 0) + 1;   // a glide still going stops
+        m.fitBounds(target, pad);
+        // closer (3 Dec): a little past the fit, the outer edges just off the screen rather than empty map around them.
+        if (closer) g.event.addListenerOnce(m, 'idle', () => m.setZoom(m.getZoom() + closer));
+      }
     }
   };
   useEffect(draw, [record, labels, selected, focus, onSelect, height, fitBottom, center, zoom, chipsOff, fitTo, closer, plain, labelZoom]); // eslint-disable-line react-hooks/exhaustive-deps

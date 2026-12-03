@@ -153,7 +153,7 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
     const fm = focus ? all.find((x) => x.key === focus) : null;
     const box = fm ? unionBox([fm.fields?.length ? { places: fm.fields } : fm]) : unionBox(all);
     const map = <AreaMap record={zones.length || box ? { zones } : null} center={zones.length || box ? undefined : unionCentre(all)} labels={label} onSelect={(z) => z && pick(String(z).split('#')[0])}
-      fitSide={16} fitBottom={fitBottom} fitTo={box} closer={fm ? 0 : 0.3} chip={fm ? undefined : chip} labelZoom={15} names={fill !== 'growing'} />;
+      fitSide={16} fitBottom={fitBottom} fitTo={box} closer={fm ? 0 : 0.3} chip={fm ? undefined : chip} labelZoom={15} names={fill !== 'growing'} fly />;
     return { map, count, loading: !members.data };
   }, [all, fill, legend?.agree, focus, names, book.data, shares.data, catalogue.data, pick, fitBottom, members.data]);
 }
