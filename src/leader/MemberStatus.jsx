@@ -326,7 +326,11 @@ export default function MemberStatus({ id, go }) {
       );
   // Route to the field (2 Dec, executive decision): from the union office (3 Dec: its nila.geo, useUnionOffice) to the
   // field, then the walk line; only for a member whose fields are on the map.
-  const routeFields = titleFields.map((f, i) => ({ name: f.name || f.properties?.name || `Field ${i + 1}`, geometry: f.geometry }))
+  // 3 Dec (executive decision): the title's property outline (its metadata), each part on its own; her fields only when
+  // the title has no outline.
+  const outlineParts = (m.outlines || []).flatMap((g) => (g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : []))
+    .map((coordinates) => ({ name: 'Property', geometry: { type: 'Polygon', coordinates } }));
+  const routeFields = (outlineParts.length ? outlineParts : titleFields.map((f, i) => ({ name: f.name || f.properties?.name || `Field ${i + 1}`, geometry: f.geometry })))
     .filter((f) => f.geometry);
   if (step === 'route' && routeFields.length) {
     return <RouteToField fields={routeFields} office={office} onBack={() => setStep()} />;
