@@ -40,7 +40,7 @@ import { Primary } from '../plan/ui';
 import WithdrawStart from '../loan/WithdrawStart';
 import StartHelp from '../loan/StartHelp';
 import RouteToField from './RouteToField';
-import { readCachedUnions } from '../union/directory';
+import { useUnionOffice } from '../union/office';
 import { PersonalName } from '../union/UnionCards';
 import { useContactBook } from '../union/hooks';
 import { qrSignedByKey, useSessionUntil } from '../stellar/session';
@@ -149,6 +149,7 @@ export default function MemberStatus({ id, go }) {
   const s = useNilaSigner();
   const [act, setAct] = useState();          // 'invest': the row shows the count choice
   const [step, setStep] = useState();        // 'count' (C6)
+  const office = useUnionOffice();           // where Route to the field starts without a GPS fix (3 Dec)
   const [noPhotos, setNoPhotos] = useState(false);
   const [bring, setBring] = useState(0);     // Invest (7 Nov): Bring cash to the office, the amount she invests
   const [scanning, setScanning] = useState(false);
@@ -323,13 +324,12 @@ export default function MemberStatus({ id, go }) {
           {noPhotos && <span style={{ color: C.coral }}>The photos were not saved, so the cash was not recorded. Count again.</span>}
         </Section>
       );
-  // Route to the field (2 Dec, executive decision): from the union office (its place in the union directory) to the
+  // Route to the field (2 Dec, executive decision): from the union office (3 Dec: its nila.geo, useUnionOffice) to the
   // field, then the walk line; only for a member whose fields are on the map.
   const routeFields = titleFields.map((f, i) => ({ name: f.name || f.properties?.name || `Field ${i + 1}`, geometry: f.geometry }))
     .filter((f) => f.geometry);
   if (step === 'route' && routeFields.length) {
-    const u = (readCachedUnions()?.unions || []).find((x) => x.union === cfg?.union && Number.isFinite(x.lat) && Number.isFinite(x.lon));
-    return <RouteToField fields={routeFields} office={u ? { lat: u.lat, lng: u.lon } : null} onBack={() => setStep()} />;
+    return <RouteToField fields={routeFields} office={office} onBack={() => setStep()} />;
   }
   return (
     <MapCard full={false} map={map} header={{ title: (m.address && book.data?.names.get(m.address)?.name) || m.label, onBack: back, onSettings: () => go('settings'), busy: refreshing,
