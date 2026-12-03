@@ -42,6 +42,7 @@ import { useUnionInfo } from '../shell/SettingsParts';
 import HelpQr from '../loan/HelpQr';
 import { titlePending, useMyBorderJob } from '../border/hooks';
 import { unionCentre } from '../leader/unionMap';
+import { useUnionOffice } from '../union/office';
 import { useUnionMembers } from '../leader/unionMembers';
 import { useContactBook } from '../union/hooks';
 
@@ -586,7 +587,9 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
   // No title yet (28 Oct): the satellite map on the union's land behind the card, never an empty screen.
   const planApi = usePlanClient();
   const unionMembers = useUnionMembers(self && !record ? planApi : null);
-  const noLandMap = <AreaMap record={null} center={unionCentre(unionMembers.data)} />;
+  // 3 Dec: as the assets map without a title (MapStage useHomeMap): the union office close up, else the union's land.
+  const office = useUnionOffice();
+  const noLandMap = office ? <AreaMap record={null} center={office} zoom={17} /> : <AreaMap record={null} center={unionCentre(unionMembers.data)} />;
   // Her field points already with the union (28 Oct): the title is minted from that border job (L2a–L4), never by
   // registering again.
   const myJob = useMyBorderJob();
