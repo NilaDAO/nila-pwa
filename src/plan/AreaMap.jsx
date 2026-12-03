@@ -260,7 +260,8 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
           // 20 Nov: a selected area keeps its own edge; its white line is drawn inside it (below).
           // lab.edge (20 Nov): the area's line in that colour whatever its fill (an area with a cover set keeps its line).
           strokeColor: sel && joined ? '#ffffff' : lab.edge || (lab.hatch ? '#D4CF5A' : colour),
-          strokeOpacity: joined && !lab.dashed ? 0 : sel ? 1 : lab.hatch || lab.edge ? (faded ? FADE : 1) : lab.dashed ? 0 : (lab.colour ? 1 : 0.15) * (faded ? FADE : 1),
+          // lab.borderless (3 Dec, the soil layer): a fill only, the property outline drawn on its own.
+          strokeOpacity: (joined && !lab.dashed) || lab.borderless ? 0 : sel ? 1 : lab.hatch || lab.edge ? (faded ? FADE : 1) : lab.dashed ? 0 : (lab.colour ? 1 : 0.15) * (faded ? FADE : 1),
           strokeWeight: 1.5, zIndex: sel ? 3 : 1 });
         if (sel && !joined) {
           paths.slice(0, 1).forEach(() => drawn.current.push(new g.Polyline({ map: m, clickable: false, zIndex: 4, strokeColor: '#ffffff', strokeOpacity: 1, strokeWeight: 3,

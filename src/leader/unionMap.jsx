@@ -84,16 +84,12 @@ export function useLeaderMap(filter = 'members', fitBottom = 170, on = true, soi
       if (!areas.length && !m.places.length) continue;
       if (filter === 'members') {
         // Every property as its outline (the title's), white, with her name — not its record areas (3 Dec: a solid line).
-        // Soil on (3 Dec): her fields instead, each in its soil's colour (as on the border screens); a field without a
-        // soil set stays a white outline.
-        const soilFields = soil ? (m.fields || []).filter((f) => f.geometry) : [];
-        if (soilFields.length) {
-          soilFields.forEach((f, i) => add(`${m.key}#s${i}`, f.geometry, { ...(i ? { hide: true } : { text: m.label }),
-            ...(SOIL_COLOUR[f.soil] ? { colour: SOIL_COLOUR[f.soil] } : { colour: '#ffffff', outline: true }) }));
-        } else {
-          m.places.forEach((p, i) => add(`${m.key}#p${i}`, p.geometry, { ...(i ? { hide: true } : { text: m.label }), colour: '#ffffff', outline: true }));
-          if (!m.places.length) areas.forEach((z, i) => add(`${m.key}#${z.zone_id}`, z.geometry, { ...(i ? { hide: true } : { text: m.label }), colour: '#ffffff', outline: true }));
-        }
+        // Soil on (3 Dec): her fields filled in their soil's colour (as on the border screens); no soil set, no fill.
+        // 3 Dec: the soils as a fill without borders, under the property outline (the only line).
+        const soilFields = soil ? (m.fields || []).filter((f) => f.geometry && SOIL_COLOUR[f.soil]) : [];
+        soilFields.forEach((f, i) => add(`${m.key}#s${i}`, f.geometry, { hide: true, colour: SOIL_COLOUR[f.soil], borderless: true }));
+        m.places.forEach((p, i) => add(`${m.key}#p${i}`, p.geometry, { ...(i ? { hide: true } : { text: m.label }), colour: '#ffffff', outline: true }));
+        if (!m.places.length) areas.forEach((z, i) => add(`${m.key}#${z.zone_id}`, z.geometry, { ...(i ? { hide: true } : { text: m.label }), colour: '#ffffff', outline: true }));
         count += 1;
       } else if (filter === 'assets') {
         // Every area as an outline; an area with a crop agreement ready to use in accent, named by its crop.
