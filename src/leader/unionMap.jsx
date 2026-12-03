@@ -122,8 +122,7 @@ export function useLeaderMap(filter = 'members', fitBottom = 170, on = true) {
     // No property to show (26 Oct): the satellite map centred on the union's land, the chip saying 0.
     const box = unionBox(all);
     const map = <AreaMap record={zones.length || box ? { zones } : null} center={zones.length || box ? undefined : unionCentre(all)} labels={label} onSelect={(z) => z && pick(String(z).split('#')[0])}
-      fitSide={16} fitBottom={fitBottom} fitTo={box} closer={0.3} chip={chip}
-      mapType={filter === 'harvests' ? 'terrain' : 'satellite'} />;
+      fitSide={16} fitBottom={fitBottom} fitTo={box} closer={0.3} chip={chip} />;
     return { map, count, loading: !members.data };
   }, [all, filter, shares.data, catalogue.data, pick, fitBottom, members.data]);
 }
