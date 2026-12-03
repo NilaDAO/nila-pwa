@@ -21,7 +21,7 @@ import { accountOf } from '../stellar/account';
 import { scannedNewMember } from './AddMember';
 import { memberOfQr } from '../stellar/session';
 import { useLeaderMap } from './unionMap';
-import { LegendChips, useMapLegend } from './MapLegend';
+import { LegendChips, StyleSwitch, useMapLegend } from './MapLegend';
 
 const PAGE = 10;
 const MORE = 20;
@@ -87,7 +87,7 @@ export default function Members({ go }) {
   const field = { height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: FONT, fontSize: 14 };
   return (
     <MapCard style={{ padding: '0 8px', fontFamily: FONT, color: C.text }} head={head} map={map}
-      tools={<LegendChips legend={legend} onChange={setLegend} />}>
+      tools={<LegendChips legend={legend} onChange={setLegend} />} toolsEnd={<StyleSwitch legend={legend} onChange={setLegend} />}>
       <section aria-label="Members" style={{ background: C.ink, borderRadius: R.card, boxShadow: SHADOW, padding: '14px 22px 22px',
         display: 'flex', flexDirection: 'column', gap: 12, fontSize: 14, lineHeight: 1.5 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 8 }}>

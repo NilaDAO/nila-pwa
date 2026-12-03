@@ -22,18 +22,13 @@ export function useMapLegend(tab) {
 const pill = { pointerEvents: 'auto', display: 'flex', alignItems: 'center', height: 32, borderRadius: R.round, background: 'rgba(18,18,18,0.85)' };
 const part = { height: 32, border: 0, padding: '0 12px', background: 'transparent', color: C.text, fontFamily: FONT, fontSize: 13, fontWeight: 700, cursor: 'pointer' };
 
-/** The legend's chips above the card: the style switch (Sat / Terrain) and the fill (a tap opens its choices). */
+/** The legend's fill chip above the card (a tap opens its choices); the style switch is StyleSwitch, at the row's end. */
 export function LegendChips({ legend, onChange }) {
   const [open, setOpen] = useState(false);
   const set = (k, v) => onChange({ ...legend, [k]: v });
   const fillName = (FILLS.find(([k]) => k === legend.fill) || FILLS[0])[1];
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-      {/* A switch (3 Dec): its icon shows the map shown (a globe: satellite, a mountain: terrain); a tap swaps them. */}
-      <button type="button" aria-label={legend.style === 'terrain' ? 'Terrain map shown; show satellite' : 'Satellite map shown; show terrain'}
-        onClick={() => set('style', legend.style === 'terrain' ? 'sat' : 'terrain')} style={{ ...pill, ...part, width: 32, padding: 0, justifyContent: 'center', background: 'rgba(18,18,18,0.85)' }}>
-        {legend.style === 'terrain' ? <TerrainIcon /> : <SatIcon />}
-      </button>
       <div style={{ position: 'relative' }}>
         <div style={{ ...pill, overflow: 'hidden' }}>
           {/* Agreements (3 Dec): a switch in the same pill, as Farm | Name with Labels: Ready or Taken up. */}
@@ -57,6 +52,20 @@ export function LegendChips({ legend, onChange }) {
         )}
       </div>
     </div>
+  );
+}
+
+/** Sat / Terrain (3 Dec): at the right end of the chip row, after Labels (MapCard toolsEnd). */
+export function StyleSwitch({ legend, onChange }) {
+  const set = (k, v) => onChange({ ...legend, [k]: v });
+  return (
+    <>
+      {/* A switch (3 Dec): its icon shows the map shown (a globe: satellite, a mountain: terrain); a tap swaps them. */}
+      <button type="button" aria-label={legend.style === 'terrain' ? 'Terrain map shown; show satellite' : 'Satellite map shown; show terrain'}
+        onClick={() => set('style', legend.style === 'terrain' ? 'sat' : 'terrain')} style={{ ...pill, ...part, width: 32, padding: 0, justifyContent: 'center', background: 'rgba(18,18,18,0.85)' }}>
+        {legend.style === 'terrain' ? <TerrainIcon /> : <SatIcon />}
+      </button>
+    </>
   );
 }
 
