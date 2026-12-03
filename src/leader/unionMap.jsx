@@ -41,6 +41,9 @@ export const FILTER_NAMES = { none: 'Members', soil: 'Soil', agreements: 'Agreem
 
 /** { map, count }: the union map for a tab. fitBottom: the room the card leaves at the bottom (px). on: false reads
  *  nothing (a member's app, where the hook is still called). */
+// The growing fill's colour for land with no known crop (3 Dec).
+const EMPTY = '#6B7280';
+
 /** legend (3 Dec, MapLegend): { fill: 'none' | 'soil' | 'agreements' | 'growing' }. Every
  *  property's outline always, with its name; the fill colours the land under it, one fill at a time. */
 // focus (3 Dec, G2): one member's key: the map zooms to her land, her title's fields outlined with their names; the
@@ -116,14 +119,14 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
         const now = growing(m.record);
         areas.forEach((z) => {
           const k = now[z.zone_id];
-          if (k === undefined || k === 'unknown') return;   // 3 Dec: unidentified crops not drawn
+          if (k === undefined || k === 'unknown') return;   // 3 Dec: unidentified crops not drawn (her land grey, below)
           const c = cropOf(k);
           under.push([`g${z.zone_id}`, z.geometry, c.colour, c.name]);
         });
+        // 3 Dec: land with no known crop now: an empty, grey fill (no label), so it reads as nothing growing.
+        if (!under.length) (m.places.length ? m.places.map((p) => p.geometry) : areas.map((z) => z.geometry)).forEach((g, i) => under.push([`e${i}`, g, EMPTY]));
       }
       const dim = focus && m.key !== focus ? { dim: true } : {};   // 3 Dec: in G2 the others fade behind her land
-      // 3 Dec: on the growing fill a member with no known crop is left bare (no outline), except her own land in G2.
-      if (fill === 'growing' && !under.length && !(focus && m.key === focus)) continue;
       under.forEach(([id, g, colour, text]) => add(`${m.key}#${id}`, g, { ...(text ? { text } : { hide: true }), colour, borderless: true, ...dim }));
       // The property outline, white, with her name (on the growing fill the crops carry the names). 3 Dec: with a fill
       // (soil, agreements, growing) and labels off, the outlines go too (MapStage), the fill alone.
@@ -143,7 +146,7 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
         const shapes = m.places.length ? m.places.map((p) => p.geometry) : areas.map((z) => z.geometry);
         shapes.forEach((g, i) => add(`${m.key}#p${i}`, g, { ...(i || !named ? { hide: true } : { text: m.label, ...ten }), ...line }));
       }
-      count += fill === 'none' ? 1 : under.length ? 1 : 0;
+      count += fill === 'none' ? 1 : under.some((u) => u[2] !== EMPTY) ? 1 : 0;
     }
     const chip = `${fill === 'agreements' ? (legend?.agree === 'ready' ? 'Ready' : 'Taken up') : FILTER_NAMES[fill] || fill} · ${count}`;
     // No property to show (26 Oct): the satellite map centred on the union's land, the chip saying 0.
