@@ -41,6 +41,7 @@ import WithdrawStart from '../loan/WithdrawStart';
 import StartHelp from '../loan/StartHelp';
 import RouteToField from './RouteToField';
 import { useUnionOffice } from '../union/office';
+import { useTitleFields } from '../plan/titleFields';
 import { PersonalName } from '../union/UnionCards';
 import { useContactBook } from '../union/hooks';
 import { qrSignedByKey, useSessionUntil } from '../stellar/session';
@@ -150,6 +151,11 @@ export default function MemberStatus({ id, go }) {
   const [act, setAct] = useState();          // 'invest': the row shows the count choice
   const [step, setStep] = useState();        // 'count' (C6)
   const office = useUnionOffice();           // where Route to the field starts without a GPS fix (3 Dec)
+  // 3 Dec: a title minted on Polygon has its outline in the NFT's own metadata (the node keeps none): read once, for
+  // Route to the field, as her land title page does (useTitleFields): one read when G2 opens, so the route's first
+  // request already goes to the outline.
+  const polyTitle = found && !found.outlines?.length ? found.titleId ?? found.lands?.[0] ?? null : null;
+  const polyShape = useTitleFields(polyTitle, polyTitle != null, null, null);
   const [noPhotos, setNoPhotos] = useState(false);
   const [bring, setBring] = useState(0);     // Invest (7 Nov): Bring cash to the office, the amount she invests
   const [scanning, setScanning] = useState(false);
@@ -328,7 +334,7 @@ export default function MemberStatus({ id, go }) {
   // field, then the walk line; only for a member whose fields are on the map.
   // 3 Dec (executive decision): the title's property outline (its metadata), each part on its own; her fields only when
   // the title has no outline.
-  const outlineParts = (m.outlines || []).flatMap((g) => (g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : []))
+  const outlineParts = (m.outlines?.length ? m.outlines : polyShape?.outline ? [polyShape.outline] : []).flatMap((g) => (g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : []))
     .map((coordinates) => ({ name: 'Property', geometry: { type: 'Polygon', coordinates } }));
   const routeFields = (outlineParts.length ? outlineParts : titleFields.map((f, i) => ({ name: f.name || f.properties?.name || `Field ${i + 1}`, geometry: f.geometry })))
     .filter((f) => f.geometry);

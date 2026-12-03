@@ -41,9 +41,10 @@ const outline = (record) => record?.meta?.geometry?.out
 // else the record's fields or areas.
 // land (16 Nov): the title's name on each field, for the border overlap warning ("Overlap with <land>").
 // 3 Dec: the title's property outline too (its metadata's, else the record's), for Route to the field.
-const addFields = (m, tf, land) => {
+const addFields = (m, tf, land, record) => {
   if (tf?.fields?.length) m.fields.push(...tf.fields.map((f) => ({ ...f, land })));
-  if (tf?.outline) (m.outlines ||= []).push(tf.outline);
+  const out = tf?.outline || record?.meta?.geometry?.out;   // a title minted without an outline: its record's
+  if (out) (m.outlines ||= []).push(out);
 };
 // A title whose field record is not built yet (28 Oct): its place on the map is the title's own outline (else its
 // fields), as the Assets map draws it, so the Members map and G2 show the land too.
@@ -166,7 +167,7 @@ export function useUnionMembers(api) {
             m.lands.add(t.title_id);
             const record = t.record_hash ? await fromNodeCached(t.record_hash).catch(() => null) : null;
             if (record) { m.places.push({ id: `land-${t.title_id}`, geometry: outline(record) }); if (!m.record) Object.assign(m, { record, recordHash: t.record_hash, titleId: t.title_id }); }
-            addFields(m, shapeToFields(t.shape) || recordFields(record), t.farm || `Land ${t.title_id}`);
+            addFields(m, shapeToFields(t.shape) || recordFields(record), t.farm || `Land ${t.title_id}`, record);
             if (!record) addTitlePlace(m, t, shapeToFields(t.shape));
           }));
           return m;
@@ -196,7 +197,7 @@ export function useUnionMembers(api) {
           const m = get(t.holder); m.lands.add(t.title_id); m.name = m.name || t.farm || '';
           const record = t.record_hash ? await fromNodeCached(t.record_hash).catch(() => null) : null;
           if (record) { m.places.push({ id: `land-${t.title_id}`, geometry: outline(record) }); if (!m.record) Object.assign(m, { record, recordHash: t.record_hash, titleId: t.title_id }); }
-          addFields(m, shapeToFields(t.shape) || recordFields(record), t.farm || `Land ${t.title_id}`);
+          addFields(m, shapeToFields(t.shape) || recordFields(record), t.farm || `Land ${t.title_id}`, record);
           if (!record) addTitlePlace(m, t, shapeToFields(t.shape));
         })),
         Promise.all(jobs.map(async (j) => {

@@ -109,11 +109,11 @@ export function useHomeMap(onShare, fitBottom) {
     const x = z && i >= 0 ? shareOn(shares, seasons, i, z) : undefined;
     if (x) onShare(x.token_id);
   }, [shares, plan, i, onShare]); // eslint-disable-line react-hooks/exhaustive-deps
-  // No land title record (none yet, still loading, or a title without one): the union office (3 Dec; its nila.geo on
-  // the union's account, about ±0.6 km: zoom 15 keeps it in view); without its place the union's area (31 Oct), never
+  // No land title record (none yet, still loading, or a title without one): the union office close up (3 Dec; its
+  // nila.geo on the union's account); without its place the union's area (31 Oct), never
   // a black stage.
   const office = useUnionOffice();
   const map = record ? <AreaMap record={record} labels={labels} onSelect={i >= 0 ? onSelect : undefined} fitBottom={fitBottom} />
-    : office ? <AreaMap center={office} zoom={15} fitBottom={fitBottom} /> : <AreaMap center={UNION_START} fitBottom={fitBottom} />;
+    : office ? <AreaMap center={office} zoom={17} fitBottom={fitBottom} /> : <AreaMap center={UNION_START} fitBottom={fitBottom} />;
   return { map, record, loading: field.isLoading };
 }
