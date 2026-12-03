@@ -7,9 +7,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GoogleMap, useJsApiLoader } from '@react-google-maps/api';
 
 const LIBRARIES = ['maps', 'marker'];
-// 3 Dec: its own map ID with Google's default style (names on the hybrid map); the shared map's ID ('8fa18e8fd7e4c318',
-// plan/AreaMap and border/BorderMap) carries the plain Harvests style. Also the route to the field (leader/RouteToField).
-export const MAP_ID = '81119d6581b9e7e7a739d081';
+// 3 Dec: the map ID with Google's default style (names on the route's hybrid map); the shared map (plan/AreaMap,
+// border/BorderMap) uses '81119d6581b9e7e7a739d081', which carries the plain style for Terrain. Also the route to the
+// field (leader/RouteToField).
+export const MAP_ID = '8fa18e8fd7e4c318';
 const UNION_LOCATION = { lat: 11.878671, lng: 78.964561 };   // today's one union (components/Forms/memberUnion.js)
 const OPTIONS = {
   mapTypeId: 'satellite', streetViewControl: false, fullscreenControl: false, zoomControl: false, mapTypeControl: false,
