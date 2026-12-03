@@ -169,7 +169,7 @@ export function HarvestList({ go }) {
   const pickView = (v) => { setView(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode */ } };
   const value = groups.reduce((t, c) => t + c.groups.reduce((a, g) => a + g.shares.reduce((b, x) => b + (x.kg || 0), 0), 0) * priceOf(c.crop).inrPerKg, 0);
   return (
-    <MapCard head={<Head />} map={map} tools={<LegendChips legend={legend} onChange={setLegend} />} toolsEnd={<StyleSwitch legend={legend} onChange={setLegend} />} style={{ padding: '0 8px', fontFamily: FONT, color: C.text }}>
+    <MapCard head={<Head />} map={map} tools={<LegendChips legend={legend} onChange={setLegend} />} toolsEnd={<StyleSwitch />} style={{ padding: '0 8px', fontFamily: FONT, color: C.text }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
         <section style={{ ...card, padding: '18px 22px', gap: 4, alignItems: 'center', textAlign: 'center' }} aria-label="Crop agreements value">
           <div style={{ color: C.muted }}>Crop agreements value</div>

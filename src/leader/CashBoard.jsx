@@ -301,7 +301,7 @@ export default function CashBoard({ settle, onScanLp, tasks }) {
   const [legend, setLegend] = useMapLegend('cash');   // 3 Dec: the Cash preset (agreements); the chips change it
   const { map } = useLeaderMap(legend);
   const tools = <LegendChips legend={legend} onChange={setLegend} />;
-  const toolsEnd = <StyleSwitch legend={legend} onChange={setLegend} />;
+  const toolsEnd = <StyleSwitch />;
   if (cashQ.isError) return <div style={{ ...card, margin: 16 }}>Could not read the union. Try again.</div>;
   // The header as on A1L (22 Oct): History, All tasks, Settings.
   const buttons = (

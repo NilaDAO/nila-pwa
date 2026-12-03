@@ -8,7 +8,8 @@ export const useStage = () => useContext(StageCtx);
 
 /** The map's labels on or off (25 Oct, a toggle above the card): { off, toggle }, kept on the phone. names (3 Dec):
  *  the union maps name each property by the leaders' contact book (toggleNames), kept on the phone too. */
-export const LabelsCtx = createContext({ off: false, toggle: () => {}, names: false, toggleNames: () => {}, shown: 0 });
+// style (3 Dec): the map style, 'sat' or 'terrain', one choice for every map on the stage (tabs and G2), kept on the phone.
+export const LabelsCtx = createContext({ off: false, toggle: () => {}, names: false, toggleNames: () => {}, shown: 0, style: 'sat', toggleStyle: () => {} });
 
 /** Whether the open sheet is lowered (24 Oct): a fixed info note (NoteBar) goes down with the card. */
 export const SheetLowCtx = createContext(false);

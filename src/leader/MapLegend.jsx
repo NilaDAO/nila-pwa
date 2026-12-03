@@ -1,22 +1,38 @@
 // The union maps' legend (3 Dec, executive decision): the bottom tabs only pick a preset; the legend changes the map.
-//  - style: a switch, Sat or Terrain (the plain map), on every tab;
+//  - style: a switch, Sat or Terrain, one choice for every map (kept between tabs and G2, StyleSwitch);
 //  - fill: one at a time — Property (outlines only), Soil, Agreements (a switch: Ready, or Taken up with overdue in coral),
 //    Growing (what grows now);
-//  - a tab switch resets to the tab's preset (a tab always opens the same way).
+//  - a tap on a bottom tab resets it to the tab's preset; G2 shares the Members legend.
 // Labels and Farm | Name stay in their own pill (plan/ui.jsx Sheet).
-import { useState } from 'react';
+import { useContext, useEffect, useReducer, useState } from 'react';
+import { LabelsCtx } from '../shell/stageCtx';
 import { C, FONT, R } from '../shell/tokens';
 
 export const PRESETS = {
-  members: { style: 'sat', fill: 'none', agree: 'taken' },
-  cash: { style: 'sat', fill: 'agreements', agree: 'taken' },
-  harvests: { style: 'sat', fill: 'growing', agree: 'taken' },
+  members: { fill: 'none', agree: 'taken' },
+  cash: { fill: 'agreements', agree: 'taken' },
+  harvests: { fill: 'growing', agree: 'taken' },
 };
 export const FILLS = [['none', 'Property'], ['soil', 'Soil'], ['agreements', 'Agreements'], ['growing', 'Growing']];
 
-/** [legend, setLegend] starting from the tab's preset; a new tab (a new screen) starts from its own. */
+// The legend per tab, shared by the tab and the screens opened from it (G2 from Members), until a tap on the tab bar
+// resets it (resetLegend, Shell). Kept in memory only.
+const store = new Map();
+const subs = new Set();
+const notify = () => subs.forEach((f) => f());
+
+/** [legend, setLegend] of a tab: its preset until changed; the same state in G2 as on its tab. */
 export function useMapLegend(tab) {
-  return useState(() => ({ ...(PRESETS[tab] || PRESETS.members) }));
+  const [, force] = useReducer((x) => x + 1, 0);
+  useEffect(() => { subs.add(force); return () => { subs.delete(force); }; }, []);
+  const v = store.get(tab) || { ...(PRESETS[tab] || PRESETS.members) };
+  const set = (nv) => { store.set(tab, typeof nv === 'function' ? nv(store.get(tab) || v) : nv); notify(); };
+  return [v, set];
+}
+
+/** A tap on a bottom tab: that tab opens on its preset again. */
+export function resetLegend(tab) {
+  if (store.delete(tab)) notify();
 }
 
 const pill = { pointerEvents: 'auto', display: 'flex', alignItems: 'center', height: 32, borderRadius: R.round, background: 'rgba(18,18,18,0.85)' };
@@ -55,17 +71,15 @@ export function LegendChips({ legend, onChange }) {
   );
 }
 
-/** Sat / Terrain (3 Dec): at the right end of the chip row, after Labels (MapCard toolsEnd). */
-export function StyleSwitch({ legend, onChange }) {
-  const set = (k, v) => onChange({ ...legend, [k]: v });
+/** Sat / Terrain (3 Dec): at the right end of the chip row, after Labels (MapCard toolsEnd). One choice for every map
+ *  (MapStage's LabelsCtx, kept on the phone): it stays when moving between the tabs and G2. */
+export function StyleSwitch() {
+  const { style, toggleStyle } = useContext(LabelsCtx);
   return (
-    <>
-      {/* A switch (3 Dec): its icon shows the map shown (a globe: satellite, a mountain: terrain); a tap swaps them. */}
-      <button type="button" aria-label={legend.style === 'terrain' ? 'Terrain map shown; show satellite' : 'Satellite map shown; show terrain'}
-        onClick={() => set('style', legend.style === 'terrain' ? 'sat' : 'terrain')} style={{ ...pill, ...part, width: 32, padding: 0, justifyContent: 'center', background: 'rgba(18,18,18,0.85)' }}>
-        {legend.style === 'terrain' ? <TerrainIcon /> : <SatIcon />}
-      </button>
-    </>
+    <button type="button" aria-label={style === 'terrain' ? 'Terrain map shown; show satellite' : 'Satellite map shown; show terrain'}
+      onClick={toggleStyle} style={{ ...pill, ...part, width: 32, padding: 0, justifyContent: 'center', background: 'rgba(18,18,18,0.85)' }}>
+      {style === 'terrain' ? <TerrainIcon /> : <SatIcon />}
+    </button>
   );
 }
 

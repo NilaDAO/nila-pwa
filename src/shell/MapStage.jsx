@@ -35,6 +35,7 @@ const Chip = ({ text }) => (
 
 const LABELS_KEY = 'nila.map.labels';
 const NAMES_KEY = 'nila.map.names';
+const STYLE_KEY = 'nila.map.style';
 
 export default function MapStage({ children }) {
   const [props, setProps] = useState(null);
@@ -45,9 +46,11 @@ export default function MapStage({ children }) {
   // shown (3 Dec): counts each tap that asks to see labels (Labels on, Farm / Name); a map hiding its labels when zoomed
   // out zooms in to where they show, so the tap is never without an effect.
   const [shown, setShown] = useState(0);
+  const [style, setStyle] = useState(() => { try { return localStorage.getItem(STYLE_KEY) === 'terrain' ? 'terrain' : 'sat'; } catch { return 'sat'; } });
   const labels = useMemo(() => ({ off, shown,
     toggle: () => { if (off) setShown((n) => n + 1); setOff((v) => { try { localStorage.setItem(LABELS_KEY, v ? 'on' : 'off'); } catch { /* private mode */ } return !v; }); },
-    names, toggleNames: () => { setShown((n) => n + 1); setNames((v) => { try { localStorage.setItem(NAMES_KEY, v ? 'off' : 'on'); } catch { /* private mode */ } return !v; }); } }), [off, names, shown]);
+    names, toggleNames: () => { setShown((n) => n + 1); setNames((v) => { try { localStorage.setItem(NAMES_KEY, v ? 'off' : 'on'); } catch { /* private mode */ } return !v; }); },
+    style, toggleStyle: () => setStyle((v) => { const n = v === 'terrain' ? 'sat' : 'terrain'; try { localStorage.setItem(STYLE_KEY, n); } catch { /* private mode */ } return n; }) }), [off, names, shown, style]);
   // The status bar in the map's green while the stage shows a map (13 Nov).
   useStatusBar(STATUS.map, !!(props?.record || props?.center));
   const shownLabels = useMemo(() => (off && props?.labels

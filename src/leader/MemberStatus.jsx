@@ -21,7 +21,7 @@ import { C, FONT, R } from '../shell/tokens';
 import { ChevronIcon, FileIcon, TrashIcon, WarnIcon } from '../shell/icons';
 import MapCard from '../shell/MapCard';
 import AreaMap from '../plan/AreaMap';
-import { unionCentre } from './unionMap';
+import { unionCentre, useLeaderMap } from './unionMap';
 import { areaM2 } from '../plan/mapTap';
 import { areasOf } from '../plan/record';
 import { rowsInSeason } from '../plan/PlanResult';
@@ -40,6 +40,7 @@ import { Primary } from '../plan/ui';
 import WithdrawStart from '../loan/WithdrawStart';
 import StartHelp from '../loan/StartHelp';
 import RouteToField from './RouteToField';
+import { LegendChips, StyleSwitch, useMapLegend } from './MapLegend';
 import { useUnionOffice } from '../union/office';
 import { useTitleFields } from '../plan/titleFields';
 import { PersonalName } from '../union/UnionCards';
@@ -158,6 +159,9 @@ export default function MemberStatus({ id, go }) {
   const [act, setAct] = useState();          // 'invest': the row shows the count choice
   const [step, setStep] = useState();        // 'count' (C6)
   const office = useUnionOffice();           // where Route to the field starts without a GPS fix (3 Dec)
+  // 3 Dec: G2's map is the Members map focused on her land, with the Members legend (shared, MapLegend) and its chips.
+  const [legend, setLegend] = useMapLegend('members');
+  const focused = useLeaderMap(legend, Math.round(window.innerHeight * 0.62), true, found?.key || null);
   // 3 Dec: a title minted on Polygon has its outline in the NFT's own metadata (the node keeps none): read once, for
   // Route to the field, as her land title page does (useTitleFields): one read when G2 opens, so the route's first
   // request already goes to the outline.
@@ -286,7 +290,9 @@ export default function MemberStatus({ id, go }) {
   const titleFields = m.fields?.length ? m.fields : fields;
   // White borders, a faint fill (outline: fill 0.06).
   const jobFields = pendingJob && border.data?.fields?.length ? border.data : null;
+  const onUnionMap = titleFields.length > 0 && !!focused.map;
   const map = jobFields && !titleFields.length ? <BorderMap fields={jobFields.fields} plan={jobFields.plan} fitBottom={Math.round(window.innerHeight * 0.55)} />
+    : onUnionMap ? focused.map
     : titleFields.length ? <AreaMap record={{ zones: titleFields.map((f, i) => ({ zone_id: f.id || `f${i}`, geometry: f.geometry })) }}
     labels={Object.fromEntries(titleFields.map((f, i) => [f.id || `f${i}`, { text: f.name || `Field ${i + 1}`, colour: '#ffffff', outline: true }]))} onSelect={() => go('members')} />
     : m.record ? <AreaMap record={m.record} labels={labels} onSelect={() => go('members')} />
@@ -349,7 +355,7 @@ export default function MemberStatus({ id, go }) {
     return <RouteToField fields={routeFields} office={office} onBack={() => setStep()} />;
   }
   return (
-    <MapCard full={false} map={map} header={{ title: (m.address && book.data?.names.get(m.address)?.name) || m.label, onBack: back, onSettings: () => go('settings'), busy: refreshing,
+    <MapCard full={false} map={map} tools={onUnionMap ? <LegendChips legend={legend} onChange={setLegend} /> : undefined} toolsEnd={onUnionMap ? <StyleSwitch /> : undefined} header={{ title: (m.address && book.data?.names.get(m.address)?.name) || m.label, onBack: back, onSettings: () => go('settings'), busy: refreshing,
       onRefresh: refresh }}
       style={{ fontFamily: FONT, color: C.text, fontSize: 14, lineHeight: 1.5 }}>
       {/* The card's 22 px side padding (MapCard takes the sheet's padding back for screens with cards of their own). */}

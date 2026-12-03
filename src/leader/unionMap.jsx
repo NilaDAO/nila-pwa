@@ -41,9 +41,11 @@ export const FILTER_NAMES = { none: 'Members', soil: 'Soil', agreements: 'Agreem
 
 /** { map, count }: the union map for a tab. fitBottom: the room the card leaves at the bottom (px). on: false reads
  *  nothing (a member's app, where the hook is still called). */
-/** legend (3 Dec, MapLegend): { style: 'sat' | 'terrain', fill: 'none' | 'soil' | 'agreements' | 'growing' }. Every
+/** legend (3 Dec, MapLegend): { fill: 'none' | 'soil' | 'agreements' | 'growing' }. Every
  *  property's outline always, with its name; the fill colours the land under it, one fill at a time. */
-export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = true) {
+// focus (3 Dec, G2): one member's key: the map zooms to her land, her title's fields outlined with their names; the
+// others as on Members. A tap on her land goes back to the list, on another member's to theirs.
+export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = true, focus = null) {
   const fill = legend?.fill || 'none';
   const client = usePlanClient();
   const api = on ? client : null;
@@ -63,8 +65,8 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
   const pick = useCallback((key) => {
     const m = all.find((x) => x.key === key);
     if (!m) return;
-    window.location.hash = m.address && m.address === me ? '#/crop' : `#/members/${m.route}`;
-  }, [all, me]);
+    window.location.hash = focus && key === focus ? '#/members' : m.address && m.address === me ? '#/crop' : `#/members/${m.route}`;
+  }, [all, me, focus]);
 
   return useMemo(() => {
     const crops = catalogue.data?.crops || [];
@@ -123,15 +125,22 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
       // (soil, agreements, growing) and labels off, the outlines go too (MapStage), the fill alone.
       const named = fill !== 'growing';
       const line = { colour: '#ffffff', outline: true, ...(fill !== 'none' && under.length ? { withLabels: true } : {}) };
-      const shapes = m.places.length ? m.places.map((p) => p.geometry) : areas.map((z) => z.geometry);
-      shapes.forEach((g, i) => add(`${m.key}#p${i}`, g, { ...(i || !named ? { hide: true } : { text: m.label }), ...line }));
+      const own = focus && m.key === focus && (m.fields || []).some((f) => f.geometry);
+      if (own) {
+        // G2 (3 Dec): her title's fields, each with its name (as on her land title).
+        m.fields.filter((f) => f.geometry).forEach((f, i) => add(`${m.key}#f${i}`, f.geometry, { ...(named ? { text: f.name || `Field ${i + 1}` } : { hide: true }), ...line }));
+      } else {
+        const shapes = m.places.length ? m.places.map((p) => p.geometry) : areas.map((z) => z.geometry);
+        shapes.forEach((g, i) => add(`${m.key}#p${i}`, g, { ...(i || !named ? { hide: true } : { text: m.label }), ...line }));
+      }
       count += fill === 'none' ? 1 : under.length ? 1 : 0;
     }
     const chip = `${fill === 'agreements' ? (legend?.agree === 'ready' ? 'Ready' : 'Taken up') : FILTER_NAMES[fill] || fill} · ${count}`;
     // No property to show (26 Oct): the satellite map centred on the union's land, the chip saying 0.
-    const box = unionBox(all);
+    const fm = focus ? all.find((x) => x.key === focus) : null;
+    const box = fm ? unionBox([fm.fields?.length ? { places: fm.fields } : fm]) : unionBox(all);
     const map = <AreaMap record={zones.length || box ? { zones } : null} center={zones.length || box ? undefined : unionCentre(all)} labels={label} onSelect={(z) => z && pick(String(z).split('#')[0])}
-      fitSide={16} fitBottom={fitBottom} fitTo={box} closer={0.3} chip={chip} plain={legend?.style === 'terrain'} labelZoom={15} names={fill !== 'growing'} />;
+      fitSide={16} fitBottom={fitBottom} fitTo={box} closer={fm ? 0 : 0.3} chip={fm ? undefined : chip} labelZoom={15} names={fill !== 'growing'} />;
     return { map, count, loading: !members.data };
-  }, [all, fill, legend?.style, legend?.agree, shares.data, catalogue.data, pick, fitBottom, members.data]);
+  }, [all, fill, legend?.agree, focus, shares.data, catalogue.data, pick, fitBottom, members.data]);
 }
