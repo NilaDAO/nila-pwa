@@ -117,10 +117,10 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
         // Her fields in their soil's colour (as on the border screens); no soil set, no fill.
         (m.fields || []).filter((f) => f.geometry && SOIL_COLOUR[f.soil]).forEach((f, i) => under.push([`s${i}`, f.geometry, SOIL_COLOUR[f.soil]]));
       } else if (fill === 'agreements') {
-        // Her whole land in one shade (4 Dec, the heat map above): ready in accent, taken up white, any overdue coral.
+        // Her whole land in one shade (4 Dec, the heat map above): white (Ready and Taken up alike), any overdue coral.
         const t = totals.get(m.key);
         if (t) {
-          const colour = t.overdue ? C.coral : taken ? '#ffffff' : C.accent;
+          const colour = t.overdue ? C.coral : '#ffffff';
           (m.places.length ? m.places.map((p) => p.geometry) : areas.map((z) => z.geometry)).forEach((g, i) => under.push([`a${i}`, g, colour, undefined, heatOf(t)]));
         }
       } else if (fill === 'growing') {
