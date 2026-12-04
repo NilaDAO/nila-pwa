@@ -252,8 +252,8 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
     chips.current = [];
     // plain (3 Dec, Harvests): the street map of this map ID ('81119d65…', style "Nila harvest plain": no names or icons);
     // the same map switches type, so moving between tabs never makes a new map.
-    // 3 Dec: the terrain type draws Google's relief shading under the style's colours (kept, 4 Dec).
-    const type = plain ? 'terrain' : 'satellite';
+    // 4 Dec: the plain road map (the map ID's style drawn flat); the terrain type added Google's hill shading.
+    const type = plain ? 'roadmap' : 'satellite';
     if (m.getMapTypeId() !== type) m.setMapTypeId(type);
     drawn.current.forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; });
     drawn.current = [];

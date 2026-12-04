@@ -35,17 +35,10 @@ self.addEventListener('activate', event => {
 // 1️⃣ precache all inject‑manifest assets + index.html
 precacheAndRoute(self.__WB_MANIFEST);
 
-// 4 Dec: the caches that held Google's files go once; they fill again with the app's own files only.
-self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k === 'static-resources' || k === 'images').map((k) => caches.delete(k)))));
-});
-
 // 2️⃣ Handle JS & CSS dynamically
-// 4 Dec: only the app's own files. Google's Maps script and map images were kept here with no time limit: an old
-// Maps script (its load token long expired) could break the map, and old map images kept a map style after it changed.
 registerRoute(
-({ request, url }) => url.origin === self.location.origin
-  && (request.destination === 'script' || request.destination === 'style'),
+({ request }) =>
+  request.destination === 'script' || request.destination === 'style',
 new CacheFirst({
   cacheName: 'static-resources',
   plugins: [
@@ -58,7 +51,7 @@ new CacheFirst({
 );
 // 3️⃣ Images → CacheFirst
 registerRoute(
-  ({ request, url }) => url.origin === self.location.origin && request.destination === 'image',
+  ({request}) => request.destination === 'image',
   new CacheFirst({
     cacheName: 'images',
     plugins: [new ExpirationPlugin({ maxEntries: 100 })],
