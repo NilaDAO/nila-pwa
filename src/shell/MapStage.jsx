@@ -22,7 +22,7 @@ export { useStage } from './stageCtx';
 const same = (a, b) => (a === b) || (!!a && !!b && a.record === b.record && a.selected === b.selected && a.onSelect === b.onSelect
   && a.fitBottom === b.fitBottom && a.chip === b.chip && !!a.names === !!b.names && !!a.plain === !!b.plain && JSON.stringify(a.fitTo || null) === JSON.stringify(b.fitTo || null)
   // 18 Nov: focus too; without it every highlight (a tapped tile or area, a crop agreement's areas) was dropped as the same map.
-  && JSON.stringify(a.focus || null) === JSON.stringify(b.focus || null) && JSON.stringify(a.center || null) === JSON.stringify(b.center || null) && JSON.stringify(a.labels || {}) === JSON.stringify(b.labels || {}));
+  && JSON.stringify(a.focus || null) === JSON.stringify(b.focus || null) && JSON.stringify(a.scale || null) === JSON.stringify(b.scale || null) && JSON.stringify(a.center || null) === JSON.stringify(b.center || null) && JSON.stringify(a.labels || {}) === JSON.stringify(b.labels || {}));
 
 const LOGO = `${process.env.PUBLIC_URL || ''}/images/reg-logo.png`;
 
@@ -31,6 +31,31 @@ const Chip = ({ text }) => (
   <div style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 16px)', left: '50%', transform: 'translateX(-50%)', zIndex: 2,
     pointerEvents: 'none', background: 'rgba(18,18,18,0.85)', color: '#F1F5F9', borderRadius: 9999, padding: '4px 12px',
     fontFamily: 'Inter, system-ui, sans-serif', fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap' }}>{text}</div>
+);
+
+// Short amounts (4 Dec): 1k … 99k, then 1L, 1.5L, 12L (lakh); below 1,000 as is.
+const rupees = (v) => (v >= 100000 ? `${+(v / 100000).toFixed(v < 1000000 ? 1 : 0)}L` : v >= 1000 ? `${Math.round(v / 1000)}k` : `${Math.round(v)}`);
+
+/** The agreements heat map's scale (4 Dec): top right, the highest total above, the lowest below, the fill's white from
+ *  strong to faint between them; a coral swatch when a loan is overdue. */
+const Scale = ({ lo, hi, overdue }) => (
+  <div style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 16px)', right: 12, zIndex: 2, pointerEvents: 'none',
+    background: 'rgba(18,18,18,0.85)', color: '#F1F5F9', borderRadius: 12, padding: '8px 10px', fontFamily: 'Inter, system-ui, sans-serif',
+    fontSize: 12, fontWeight: 700, display: 'flex', flexDirection: 'column', gap: 6 }}>
+    <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
+      <div style={{ width: 10, height: hi > lo ? 72 : 14, borderRadius: 3, background: hi > lo ? 'linear-gradient(rgba(255,255,255,0.75), rgba(255,255,255,0.15))' : 'rgba(255,255,255,0.75)' }} />
+      <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+        <span>{rupees(hi)}</span>
+        {hi > lo && <span>{rupees(lo)}</span>}
+      </div>
+    </div>
+    {overdue && (
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <div style={{ width: 10, height: 10, borderRadius: 3, background: 'rgba(230,146,131,0.75)' }} />
+        <span>Overdue</span>
+      </div>
+    )}
+  </div>
 );
 
 const LABELS_KEY = 'nila.map.labels';
@@ -67,6 +92,7 @@ export default function MapStage({ children }) {
         <div style={{ position: 'fixed', inset: 0, zIndex: 0, overflow: 'hidden' }} data-testid={props?.record || props?.center ? 'map-stage' : undefined}>
           <AreaMap {...last.current} labels={props?.record || props?.center ? shownLabels : last.current.labels} chipsOff={off} height="100%" />
           {(props?.record || props?.center) && props.chip && <Chip text={props.chip} />}
+          {(props?.record || props?.center) && props.scale && <Scale {...props.scale} />}
         </div>
       )}
       {props?.record || props?.center ? null : (

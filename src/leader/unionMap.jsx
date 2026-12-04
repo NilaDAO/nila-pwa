@@ -107,6 +107,8 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
     const sums = [...totals.values()].map((t) => t.sum);
     const lo = Math.min(...sums);
     const hi = Math.max(...sums);
+    // 4 Dec: the heat map's scale, top right on the map (MapStage): its lowest and highest totals, coral if any overdue.
+    const scale = sums.length ? { lo, hi, overdue: [...totals.values()].some((t) => t.overdue) } : undefined;
     const heatOf = (t) => (t.overdue || !(hi > lo) ? 0.75 : 0.15 + (0.6 * (t.sum - lo)) / (hi - lo));
     const add = (id, geometry, lab) => { if (geometry && !label[id]) { zones.push({ zone_id: id, geometry }); label[id] = { ...lab, regular: true }; } };
     for (const m of all) {
@@ -164,7 +166,7 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
     const fm = focus ? all.find((x) => x.key === focus) : null;
     const box = fm ? unionBox([fm.fields?.length ? { places: fm.fields } : fm]) : unionBox(all);
     const map = <AreaMap record={zones.length || box ? { zones } : null} center={zones.length || box ? undefined : unionCentre(all)} labels={label} onSelect={(z) => z && pick(String(z).split('#')[0])}
-      fitSide={16} fitBottom={fitBottom} fitTo={box} closer={fm ? 0 : 0.3} chip={fm ? undefined : chip} labelZoom={15} names={fill !== 'growing'} fly />;
+      fitSide={16} fitBottom={fitBottom} fitTo={box} closer={fm ? 0 : 0.3} chip={fm ? undefined : chip} labelZoom={15} names={fill !== 'growing'} scale={scale} fly />;
     return { map, count, loading: !members.data };
   }, [all, fill, legend?.agree, focus, names, book.data, shares.data, catalogue.data, pick, fitBottom, members.data]);
 }
