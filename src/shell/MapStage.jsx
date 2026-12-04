@@ -42,17 +42,18 @@ const Scale = ({ lo, hi, overdue }) => (
   <div style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 16px)', right: 12, zIndex: 2, pointerEvents: 'none',
     background: 'rgba(18,18,18,0.85)', color: '#F1F5F9', borderRadius: 12, padding: '8px 10px', fontFamily: 'Inter, system-ui, sans-serif',
     fontSize: 12, fontWeight: 700, display: 'flex', flexDirection: 'column', gap: 6 }}>
-    <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
-      <div style={{ width: 10, height: hi > lo ? 72 : 14, borderRadius: 3, background: hi > lo ? 'linear-gradient(rgba(255,255,255,0.75), rgba(255,255,255,0.15))' : 'rgba(255,255,255,0.75)' }} />
-      <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+    {/* 4 Dec: mirrored, the texts left and the bar right, against the map's right edge. */}
+    <div style={{ display: 'flex', gap: 8, alignItems: 'stretch', justifyContent: 'flex-end' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', alignItems: 'flex-end' }}>
         <span>{rupees(hi)}</span>
         {hi > lo && <span>{rupees(lo)}</span>}
       </div>
+      <div style={{ width: 10, height: hi > lo ? 72 : 14, borderRadius: 3, background: hi > lo ? 'linear-gradient(rgba(255,255,255,0.75), rgba(255,255,255,0.15))' : 'rgba(255,255,255,0.75)' }} />
     </div>
     {overdue && (
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'flex-end' }}>
+        <span>Late</span>
         <div style={{ width: 10, height: 10, borderRadius: 3, background: 'rgba(230,146,131,0.75)' }} />
-        <span>Overdue</span>
       </div>
     )}
   </div>
