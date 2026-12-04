@@ -273,7 +273,7 @@ export function useUnionShares(api, { fresh } = {}) {
           // Her loan read from the share itself (23 Oct): a fresh draw is not in the node's loan list until its next sync.
           const g = ft?.loan || {};
           const loan = drawn && ft && !(flags & FLAG_CLOSED)
-            ? { token: x.token, left: n(g.principal) - n(g.principal_paid) + n(g.interest_accrued) - n(g.interest_paid), overdue: !!(flags & FLAG_OVERDUE) } : null;
+            ? { token: x.token, principal: n(g.principal), left: n(g.principal) - n(g.principal_paid) + n(g.interest_accrued) - n(g.interest_paid), overdue: !!(flags & FLAG_OVERDUE) } : null;
           // Its window (25 Oct): Ready from its opening (a week before its sowing window) until the last draw date.
           const from = ft ? opensOf(ft) : Number(x.open || 0);
           // Attested before the last-date rule (25 Oct): no last date on-chain, so never lapsed.
