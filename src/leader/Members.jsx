@@ -45,7 +45,7 @@ export default function Members({ go }) {
   const [legend, setLegend] = useMapLegend('members');
   // Back from G2 (3 Dec): the card stays half way (where G2's was) and the map zooms out to every member.
   const [half] = useState(() => { const v = g2Return.on; g2Return.on = false; return v; });
-  const { map } = useLeaderMap(legend, half ? Math.round(window.innerHeight * 0.62) : 170);
+  const { map } = useLeaderMap(legend, half ? Math.round(window.innerHeight * 0.62) : 170, true, null, setLegend);
   // No S1 here (22 Oct): the card shows at once; grey rows until the first list, the phone's copy meanwhile.
   const waiting = !members.data;
   // The leaders' contact book (1 Nov): the full name a leader gave the account, with the public farm name.
