@@ -333,10 +333,13 @@ export default function MemberStatus({ id, go }) {
               <span style={{ color: C.muted }}>Bring cash to the office</span>
               <Stepper value={bring} set={setBring} min={0} unit="₹" label="Rupees to invest" />
               {desk.data && bring > desk.data.room && <span style={{ color: C.coral }}>{overRoom(desk.data, bring)}</span>}
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button type="button" style={btn(bring >= 1)} disabled={bring < 1 || (desk.data && bring > desk.data.room)} onClick={() => setStep('count')}>Photo count</button>
-                <button type="button" style={btn(false)} disabled>Cash teller · soon</button>
-              </div>
+              {/* 4 Dec: above the room, the count buttons are hidden; the line above says why. */}
+              {!(desk.data && bring > desk.data.room) && (
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button type="button" style={btn(bring >= 1)} disabled={bring < 1} onClick={() => setStep('count')}>Photo count</button>
+                  <button type="button" style={btn(false)} disabled>Cash teller · soon</button>
+                </div>
+              )}
             </>
           )}
           {act && (

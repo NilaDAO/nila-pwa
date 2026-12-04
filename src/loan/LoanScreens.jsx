@@ -414,13 +414,16 @@ export function LeaderLoan({ initial }) {
             {needsInvest && member && (
               <>
                 <div style={line} />
-                <Stepper label="Invest" value={invest ?? gateShort} set={setInvest} step={100} min={gateShort} max={Math.max(gateShort, desk.data?.room ?? gateShort * 100)} fmt={inr} />
+                <Stepper label="Invest" value={invest ?? gateShort} set={setInvest} step={100} min={gateShort} max={Infinity} fmt={inr} />
                 {desk.data && (invest ?? gateShort) > desk.data.room && <span style={{ color: C.coral, fontSize: 14 }}>{overRoom(desk.data, invest ?? gateShort)}</span>}
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button type="button" style={btn(!desk.data || (invest ?? gateShort) <= desk.data.room)} disabled={!!desk.data && (invest ?? gateShort) > desk.data.room}
-                    onClick={() => { setNoPhotos(false); setInvest(invest ?? gateShort); setCounting(true); }}>Photo count</button>
-                  <button type="button" style={btn(false)} disabled>Cash teller · soon</button>
-                </div>
+                {/* 4 Dec: no cap at the room on the amount (it stopped there without a word); above it the count buttons are
+                    hidden and the line above says why. */}
+                {!(desk.data && (invest ?? gateShort) > desk.data.room) && (
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button type="button" style={btn(true)} onClick={() => { setNoPhotos(false); setInvest(invest ?? gateShort); setCounting(true); }}>Photo count</button>
+                    <button type="button" style={btn(false)} disabled>Cash teller · soon</button>
+                  </div>
+                )}
               </>
             )}
             {!needsInvest && sel.share?.permit && !dropped.manure && !more && (

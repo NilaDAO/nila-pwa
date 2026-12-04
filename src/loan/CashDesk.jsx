@@ -169,8 +169,9 @@ function Scan({ purpose, onBack, initialMember = '', initialToken, initialAmount
       <Amount value={amount} set={setAmount} />
       {over && <p style={{ color: C.coral, margin: 0 }}>{overRoom(desk.data, amount)}</p>}
       {noPhotos && <p style={{ color: C.coral }}>The photos were not saved, so the cash was not recorded. Count again.</p>}
-      <Primary disabled={!amount || !isG(who) || !tx.ready || !desk.data || over} onClick={() => { setNoPhotos(false); setCounting(true); }}>Photo count</Primary>
-      <Secondary disabled>Cash teller · soon</Secondary>
+      {/* 4 Dec: above the room the count buttons are hidden; the line above says why. */}
+      {!over && <Primary disabled={!amount || !isG(who) || !tx.ready || !desk.data} onClick={() => { setNoPhotos(false); setCounting(true); }}>Photo count</Primary>}
+      {!over && <Secondary disabled>Cash teller · soon</Secondary>}
     </DeskCard>
   );
 }
