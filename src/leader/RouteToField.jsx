@@ -8,7 +8,9 @@ import MapCard from '../shell/MapCard';
 import { C, FONT, R } from '../shell/tokens';
 import { useFieldMapLoaded } from '../register/FieldMap';
 import { NoRoute, routeTo } from './route';
-import { areas, direction, fmtDistance, fmtDuration, inField, insidePoint, nearestEdge } from './walk';
+import { areas, direction, fmtDistance, fmtDuration, inField, insidePoint, metres, nearestEdge } from './walk';
+
+const FAR_M = 30_000;   // farther from the union office than this, the route starts at the office
 
 const STYLE = { width: '100%', height: '100%' };
 const OPTIONS = { clickableIcons: false, disableDefaultUI: true, mapTypeId: 'hybrid', gestureHandling: 'greedy' };
@@ -89,6 +91,7 @@ export default function RouteToField({ fields, office, onBack }) {
 
   // The GPS from the moment the screen opens until she leaves it (high accuracy, as the field points screen). Her
   // first fix is where the route starts; no fix within 15 s (or no permission): the union office.
+  // 6 Dec: a first fix more than 30 km from the union office (a leader away from the union) starts at the office.
   useEffect(() => {
     let first = true;
     const fallback = setTimeout(() => { if (first) { first = false; setStart(office || null); if (!office) { setBusy(false); setError(T.gpsOff); } } }, 15_000);
@@ -97,7 +100,7 @@ export default function RouteToField({ fields, office, onBack }) {
       (p) => {
         const at = { lat: p.coords.latitude, lng: p.coords.longitude };
         setMe(at);
-        if (first) { first = false; clearTimeout(fallback); setStart(at); }
+        if (first) { first = false; clearTimeout(fallback); setStart(office && metres(at, office) > FAR_M ? office : at); }
       },
       (e) => {
         if (e.code === 1 && first) { first = false; clearTimeout(fallback); setStart(office || null); setError(office ? null : T.gpsOff); if (!office) setBusy(false); }
