@@ -4,7 +4,7 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { C } from '../shell/tokens';
 import { LabelsCtx } from '../shell/stageCtx';
-import { areasOf } from './record';
+import { areasOf, recordOutline } from './record';
 import SharedGoogleMap from '../shell/SharedGoogleMap';
 import { useFieldMapLoaded } from '../register/FieldMap';
 
@@ -350,7 +350,7 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
       }
     });
     showChips();
-    ringsOf(record?.meta?.geometry?.out).forEach((ring) => {
+    ringsOf(recordOutline(record)).forEach((ring) => {
       const path = ring.map(([lng, lat]) => ({ lat, lng }));
       path.forEach((q) => bounds.extend(q));
       drawn.current.push(new g.Polyline({ map: m, path: [...path, path[0]], strokeOpacity: 0, clickable: false, zIndex: 3,
@@ -482,7 +482,7 @@ function LeafletAreaMap({ record, labels = {}, height = 220, selected = null, fo
       if (onSelect) layer.on('click', () => onSelect(selected === tapTo ? null : tapTo));
       if (!lab.hide && !chipsOff) layer.bindTooltip(labelEl(lab.text, lab.sub), { permanent: true, direction: 'center', className: 'nila-area-label' });
     });
-    const out = record?.meta?.geometry?.out;
+    const out = recordOutline(record);
     if (out) L.geoJSON(out, { interactive: false, style: { color: '#F1F5F9', weight: 1.5, dashArray: '6 4', fill: false } }).addTo(map);
     // 17 Nov: focused areas (a tapped tile or areas tapped on the map): the map zooms to them, above the half-open card.
     if (focused.length) map.fitBounds(L.featureGroup(focused).getBounds(), { paddingTopLeft: [24, 80], paddingBottomRight: [24, fitBottom ?? Math.round(window.innerHeight * 0.55)] });

@@ -10,7 +10,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ethers } from 'ethers';
 import { useProvider } from '../hooks/useWallet.ts';
 import { parseCompactMeta } from '../utils/fetch_landTitleMeta.ts';
-import { areasOf } from './record';
+import { areasOf, recordOutline } from './record';
 
 const closed = (ring) => {
   const c = ring.map((p) => [p.lng, p.lat]);
@@ -34,7 +34,7 @@ export function shapeToFields(shape) {
 /** The fallback from the field record: its listed fields, else its areas. */
 export function recordFields(record) {
   if (!record) return null;
-  const outline = record.meta?.geometry?.out || null;
+  const outline = recordOutline(record);
   const feats = record.meta?.geometry?.field_features?.features || [];
   if (feats.length) {
     return { outline, fields: feats.map((f, i) => ({ id: `f${i}`, name: f.properties?.name || `Field ${i + 1}`, soil: Number(f.properties?.soil) || 0, geometry: f.geometry })) };

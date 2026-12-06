@@ -13,7 +13,7 @@ import { useStellarConfig } from '../stellar/hooks';
 import { readContract, readFoodTokens, sv } from '../stellar/soroban';
 import { borderClient } from '../border/api';
 import { keypadClient } from '../keypad/api';
-import { fromNodeCached } from '../plan/record';
+import { fromNodeCached, recordOutline } from '../plan/record';
 import { recordFields, shapeToFields } from '../plan/titleFields';
 import { useNilaSigner } from '../wallet/signer';
 import { opensOf } from '../loan/MyShares';
@@ -33,7 +33,7 @@ const square = ({ lat, lng }) => {
   return [[lng - e, lat - d], [lng + e, lat - d], [lng + e, lat + d], [lng - e, lat + d], [lng - e, lat - d]];
 };
 // One property as one geometry: the record's outline, else all its areas together.
-const outline = (record) => record?.meta?.geometry?.out
+const outline = (record) => recordOutline(record)
   || { type: 'MultiPolygon', coordinates: (record?.zones || []).flatMap((z) => (z.geometry?.type === 'Polygon' ? [z.geometry.coordinates]
     : z.geometry?.type === 'MultiPolygon' ? z.geometry.coordinates : [])) };
 
@@ -43,7 +43,7 @@ const outline = (record) => record?.meta?.geometry?.out
 // 3 Dec: the title's property outline too (its metadata's, else the record's), for Route to the field.
 const addFields = (m, tf, land, record) => {
   if (tf?.fields?.length) m.fields.push(...tf.fields.map((f) => ({ ...f, land })));
-  const out = tf?.outline || record?.meta?.geometry?.out;   // a title minted without an outline: its record's
+  const out = tf?.outline || recordOutline(record);   // a title minted without an outline: its record's
   if (out) (m.outlines ||= []).push(out);
 };
 // A title whose field record is not built yet (28 Oct): its place on the map is the title's own outline (else its
