@@ -310,7 +310,7 @@ function Check({ job, n, onDone, onBack }) {
 /** L4: every field accepted (or left out): mint her land title. */
 function Done({ job, onField, onBack, onAdd }) {
   const mint = useMintLandTitle(job.id);
-  const [farm, setFarm] = useState('');   // the title's name: hers from R6, else the leader names it here
+  const [farm, setFarm] = useState('');   // the title's name: the leader names it here (6 Dec: always)
   // The fields' soils are accepted with their shapes on L3. Tenant (3 Dec): in the contact book now, not here.
   const [plotId, setPlotId] = useState();
   const plot = (job.plots || []).find((p) => p.id === plotId);
@@ -329,19 +329,20 @@ function Done({ job, onField, onBack, onAdd }) {
   const [started, setStarted] = useState(false);   // the result screens only for a mint asked for here
   const minting = mint.isPending || st === 'minting';
   // 14 Nov: the button is grey (not just inert) until the land has a name.
-  const named = !!job.farm || !!farm.trim();
+  // 6 Dec: always the name typed here (the job's name is the contact book's, never the land's).
+  const named = !!farm.trim();
   const off = mint.isPending || !ok.length || !named;
-  const startMint = () => { setStarted(true); setClosed(false); mint.mutate({ ...(job.farm ? {} : { farm: farm.trim() }), soils }); };
+  const startMint = () => { setStarted(true); setClosed(false); mint.mutate({ farm: farm.trim(), soils }); };
   if (!closed && (minting || (started && (st === 'minted' || st === 'failed' || mint.error)))) {
     const tx = {
       status: st === 'minted' ? 'success' : st === 'failed' || mint.error ? 'failed' : 'pending',
       label: 'Minting the land title',
-      rows: [['Land', job.farm || farm || 'Land title'], ['Fields', `${ok.length} · ${total.toFixed(2)} acres`], ['For', memberName(job)]],
+      rows: [['Land', farm || 'Land title'], ['Fields', `${ok.length} · ${total.toFixed(2)} acres`], ['For', memberName(job)]],
       when: new Date(),
       reason: mint.error?.message || job.mint?.error || 'The mint failed.',
     };
     return <TxScreens tx={tx} network="Polygon" onClose={() => { setClosed(true); if (st === 'minted') onBack(); }}
-      onRetry={() => { mint.reset(); mint.mutate({ ...(job.farm ? {} : { farm: farm.trim() }), soils }); }} />;
+      onRetry={() => { mint.reset(); mint.mutate({ farm: farm.trim(), soils }); }} />;
   }
   return (
     // Sign later (plan 050, 15 Nov): the mint waits for no QR; the member's account joins at a later scan (G2).
@@ -361,7 +362,7 @@ function Done({ job, onField, onBack, onAdd }) {
       {st === 'minting' && <p role="status" style={{ margin: 0, fontSize: 14, color: C.muted }}>Minting the land title. The member gets a notification when it is ready.</p>}
       {st === 'minted' && <p role="status" style={{ margin: 0, fontSize: 14, color: C.accent, fontWeight: 700 }}>Land title minted.</p>}
       {(st === 'failed' || mint.error) && <p role="alert" style={{ margin: 0, fontSize: 14, color: C.coral }}>{mint.error?.message || job.mint?.error || 'The mint failed.'}</p>}
-      {!st && !job.farm && (
+      {!st && (
         // On the land title, so anyone can read it (12 Nov): the label says so, the placeholder steers away from a person's name.
         <label style={{ display: 'grid', gap: 4, fontSize: 14 }}>Name this land (publicly visible)
           <input value={farm} onChange={(e) => setFarm(e.target.value)} maxLength={64} placeholder="e.g. Lake side farm, not a person's name"
