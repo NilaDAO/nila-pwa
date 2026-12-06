@@ -103,7 +103,7 @@ export default function CropsStep({ map, name, onBack, record, catalogue = [], g
             on={crops.has(r.key)} onClick={() => toggle(r.key)} />
         ))}
         {added.map((k) => byKey[k] && (
-          <Row key={k} k={k} name={byKey[k].name} colour={C.muted} sub="Added by you" on={crops.has(k)} onClick={() => toggle(k)} />
+          <Row key={k} k={k} name={byKey[k].name} colour={byKey[k].colour || C.muted} sub="Added by you" on={crops.has(k)} onClick={() => toggle(k)} />
         ))}
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 14 }}>
