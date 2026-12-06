@@ -11,6 +11,8 @@ import { readUnion, unionByPolygon } from '../register/Registration';
 import { useTitleName } from '../plan/hooks';
 import { useMyLand } from '../loan/MyShares';
 import { C, FONT, R, SHADOW } from './tokens';
+import Segmented from './Segmented';
+import { LANGS, useCropLang } from '../plan/cropNames';
 
 export const short = (a) => (a ? `${a.slice(0, 4)}...${a.slice(-4)}` : '…');
 
@@ -234,6 +236,17 @@ export function ResetCard({ leader, warn }) {
         <ConfirmCard ok="Reset" okStyle={{ background: C.coral }} onCancel={() => setAsk(false)} onOk={resetAccount}
           warn={warn || `Remove your account from this phone? ${leader ? 'Your assets and your signer role stay with your wallet.' : 'Your assets stay in your wallet.'} To open it again you need your phone number and a new SMS code.`} />
       )}
+    </Card>
+  );
+}
+
+/** Crop names (6 Dec): the language of the second name under the English one (plan/cropNames.jsx). */
+export function CropLangCard() {
+  const [lang, setLang] = useCropLang();
+  return (
+    <Card title="Crop names">
+      <Text>A second name under the English one.</Text>
+      <Segmented label="Second language" value={lang} onChange={setLang} options={LANGS} />
     </Card>
   );
 }

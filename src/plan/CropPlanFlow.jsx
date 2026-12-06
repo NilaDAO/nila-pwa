@@ -45,6 +45,7 @@ import { unionCentre } from '../leader/unionMap';
 import { useUnionOffice } from '../union/office';
 import { useUnionMembers } from '../leader/unionMembers';
 import { useContactBook } from '../union/hooks';
+import { LocalName } from './cropNames';
 
 // The year row's tabs (5 Dec, plan 055): the catalogue's group decides a crop's tab; the other groups are on Crops.
 const ROW_TABS = [['crops', 'Crops'], ['vegetables', 'Vegetables'], ['greens', 'Greens'], ['flowers', 'Flowers'], ['manures', 'Manures']];
@@ -910,7 +911,8 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
                   flex: '0 0 84px', border: `2px solid ${same === c.key ? C.accent : C.raised}`, borderRadius: 12, background: C.raised, padding: 0,
                   overflow: 'hidden', display: 'flex', flexDirection: 'column', alignItems: 'stretch', color: C.text, fontFamily: FONT, cursor: 'pointer' }}>
                   <span aria-hidden="true" style={{ height: 40, background: c.colour || C.muted }} />
-                  <span style={{ fontSize: 12, fontWeight: 700, padding: '6px 4px', lineHeight: 1.2, minHeight: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>{c.name}</span>
+                  <span style={{ fontSize: 12, fontWeight: 700, padding: '6px 4px', lineHeight: 1.2, minHeight: 30, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>{c.name}
+                    <LocalName k={c.key} style={{ fontSize: 11, marginTop: 2 }} /></span>
                 </button>
               ))}
             </div>
@@ -1120,6 +1122,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
                       display: 'flex', flexDirection: 'column', alignItems: 'stretch', color: C.text, fontFamily: FONT, cursor: 'pointer', opacity: dim ? 0.45 : 1 }}>
                       <span aria-hidden="true" style={{ height: 32, background: c.colour || C.muted }} />
                       <span style={{ fontSize: 12, fontWeight: 700, padding: '6px 4px 2px', lineHeight: 1.2, textAlign: 'center' }}>{c.name}</span>
+                      <LocalName k={c.key} style={{ fontSize: 11, lineHeight: 1.2, padding: '0 4px 4px', textAlign: 'center' }} />
                       {(pinnable ? [] : advice.tags[c.key] || []).map((t) => (
                         <span key={t.text} style={{ fontSize: 10, lineHeight: 1.2, padding: '0 4px 4px', textAlign: 'center', color: t.good ? C.accent : C.muted }}>{t.text}</span>
                       ))}

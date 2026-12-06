@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { C, FONT } from '../shell/tokens';
 import { Primary, Sheet, muted } from './ui';
 import { areasOf } from './record';
+import { LocalName } from './cropNames';
 
 const ROW = { display: 'flex', alignItems: 'center', gap: 10, width: '100%', border: 0, borderRadius: 12, background: C.raised, color: C.text,
   padding: '10px 14px', minHeight: 56, boxSizing: 'border-box', fontFamily: FONT, fontSize: 14, lineHeight: 1.5, cursor: 'pointer', textAlign: 'left' };
@@ -21,12 +22,13 @@ function toKey(type, catalogue) {
   return catalogue.find((c) => c.key.split('_')[0] === fam)?.key || null;
 }
 
-function Row({ name, colour, sub, on, onClick }) {
+function Row({ k, name, colour, sub, on, onClick }) {
   return (
     <button type="button" role="checkbox" aria-checked={on} onClick={onClick} style={ROW}>
       <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 9999, background: colour, flexShrink: 0 }} />
       <span style={{ flexGrow: 1, display: 'flex', flexDirection: 'column', textAlign: 'left' }}>
         <span style={{ fontWeight: 700 }}>{name}</span>
+        <LocalName k={k} />
         <span style={{ fontWeight: 400, color: C.muted }}>{sub}</span>
       </span>
       <span aria-hidden="true" style={{ width: 22, height: 22, flexShrink: 0, boxSizing: 'border-box', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -97,11 +99,11 @@ export default function CropsStep({ map, name, onBack, record, catalogue = [], g
       <h1 id="cropplan-q-crops" style={{ fontSize: 16, fontWeight: 700, textAlign: 'center' }}>Which crops can you grow?</h1>
       <div role="group" aria-labelledby="cropplan-q-crops" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {fromRecord.map((r) => byKey[r.key] && (
-          <Row key={r.key} name={byKey[r.key].name} colour={byKey[r.key].colour} sub={`In your record · Area ${r.areas.join(', ')}`}
+          <Row key={r.key} k={r.key} name={byKey[r.key].name} colour={byKey[r.key].colour} sub={`In your record · Area ${r.areas.join(', ')}`}
             on={crops.has(r.key)} onClick={() => toggle(r.key)} />
         ))}
         {added.map((k) => byKey[k] && (
-          <Row key={k} name={byKey[k].name} colour={C.muted} sub="Added by you" on={crops.has(k)} onClick={() => toggle(k)} />
+          <Row key={k} k={k} name={byKey[k].name} colour={C.muted} sub="Added by you" on={crops.has(k)} onClick={() => toggle(k)} />
         ))}
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 14 }}>
@@ -126,7 +128,7 @@ export default function CropsStep({ map, name, onBack, record, catalogue = [], g
           <div role="listbox" aria-label="Crops" style={{ display: 'flex', flexDirection: 'column', background: C.raised, borderRadius: 12, padding: '4px 0' }}>
             {hits.map((c, k) => (
               <button key={c.key} type="button" role="option" aria-selected="false" onClick={() => add(c.key)} style={{ ...HIT, borderTop: k ? `1px solid ${C.ink}` : 0 }}>
-                <span style={{ flexGrow: 1, textAlign: 'left', fontWeight: 700 }}>{c.name}</span>
+                <span style={{ flexGrow: 1, textAlign: 'left', display: 'flex', flexDirection: 'column' }}><span style={{ fontWeight: 700 }}>{c.name}</span><LocalName k={c.key} /></span>
                 <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={C.accent} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M12 5v14M5 12h14" /></svg>
               </button>
             ))}
