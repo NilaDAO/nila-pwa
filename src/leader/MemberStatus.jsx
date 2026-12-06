@@ -50,7 +50,7 @@ import { clearRecoverScan, markRecover, markRecoverScan, useInviteLink, useKeypa
 import { PHONE_KEY_TEXTS } from '../wallet/phoneKeyTexts';
 import CameraView from '../shell/CameraView';
 import DeskCard from '../shell/DeskCard';
-import { formerMember } from './AddMember';
+import { formerMember, scannedNewMember } from './AddMember';
 import { JOIN_TEXTS } from './joinTexts';
 import { Bouncing } from '../register/RegFrame';
 
@@ -425,7 +425,8 @@ export default function MemberStatus({ id, go }) {
           <button type="button" style={{ ...btn(), flex: 'none', width: '100%', background: C.accent, color: C.ink, margin: '16px 0' }}
             onClick={() => go(`tasks/border/${m.job}`)}>Finish the land title job</button>
         )}
-        {!m.titleId && !m.lands?.length && !m.job && (m.keypadId || m.formerTitle != null) && (
+        {/* 6 Dec: also a joined smartphone member who never had a title (no border job yet): her account to the field points. */}
+        {!m.titleId && !m.lands?.length && !m.job && (m.keypadId || m.formerTitle != null || (/^C/.test(m.address || '') && m.address !== s?.stellarAddress)) && (
           <button type="button" style={{ ...btn(), flex: 'none', width: '100%', background: C.accent, color: C.ink }}
             onClick={() => {
               if (m.keypadId) return go(`tasks/member/${m.keypadId}/points`);
@@ -440,6 +441,11 @@ export default function MemberStatus({ id, go }) {
                 const phone = c.phone || m.phone || '';
                 formerMember({ ...m, name, phone });
                 return go(c.name && phoneOk(phone) ? 'tasks/member/qr/points' : 'tasks/member/qr');
+              }
+              // 6 Dec: a joined member without a title: as the Add a member scan of her account (name, number, points).
+              if (m.formerTitle == null && /^C/.test(m.address || '')) {
+                scannedNewMember({ account: m.address, polygon: '', join: null });
+                return go('tasks/member/qr');
               }
               return go('tasks/member');
             }}>Make a new land title</button>
