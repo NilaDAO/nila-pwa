@@ -34,6 +34,11 @@ export function useMapLegend(tab) {
  *  bar opens it as usual. */
 export const g2Return = { on: false };
 
+/** Members from the Assets, Cash or Harvests tab (3 Dec): its card opens half way too, as back from G2. */
+export function halfFrom(tab) {
+  if (['assets', 'cash', 'harvests'].includes(tab)) g2Return.on = true;
+}
+
 /** A tap on a bottom tab: that tab opens on its preset again. */
 export function resetLegend(tab) {
   g2Return.on = false;

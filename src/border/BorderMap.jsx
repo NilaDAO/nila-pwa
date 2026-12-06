@@ -4,7 +4,7 @@
 // executive decision 21 Oct); the Leaflet/Esri map only when Google Maps cannot load (offline, a refused key).
 import { useEffect, useRef } from 'react';
 import { googlePaths, hatch } from './overlap';
-import { GoogleMap } from '@react-google-maps/api';
+import SharedGoogleMap from '../shell/SharedGoogleMap';
 import { useFieldMapLoaded } from '../register/FieldMap';
 import { useLeaflet } from '../plan/AreaMap';
 import { C } from '../shell/tokens';
@@ -118,9 +118,10 @@ function GoogleBorderMap({ fields = [], plan = {}, active, shapeOverride, drawin
   useEffect(() => () => { drawn.current.forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; }); }, []);
   return (
     <div style={{ height, width: '100%' }} aria-label="Satellite map with field shapes">
-      <GoogleMap mapContainerStyle={{ height: '100%', width: '100%' }} options={G_OPTIONS}
-        onLoad={(m) => { map.current = m; m.setZoom(18); m.setCenter(fields[0]?.point ? { lat: fields[0].point.lat, lng: fields[0].point.lng } : { lat: 11.878671, lng: 78.964561 }); draw(); }}
-        onUnmount={() => { map.current = null; }} />
+      <SharedGoogleMap style={{ height: '100%', width: '100%' }} options={G_OPTIONS}
+        onLoad={(m) => { map.current = m; fitKey.current = undefined; m.setZoom(18); m.setCenter(fields[0]?.point ? { lat: fields[0].point.lat, lng: fields[0].point.lng } : { lat: 11.878671, lng: 78.964561 }); draw(); }}
+        onResume={(m) => { map.current = m; draw(); }}
+        onPark={() => { drawn.current.forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; }); drawn.current = []; map.current = null; }} />
     </div>
   );
 }

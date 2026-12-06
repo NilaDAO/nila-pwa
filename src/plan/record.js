@@ -91,6 +91,13 @@ export function useFieldRecord(landId, owner, stellarHash) {
   });
 }
 
+/** The property outline of a field record (meta.geometry.out). 6 Dec: a record built by the node's scene monitor holds
+ *  the outline itself as meta.geometry (no `out`), so a bare Polygon / MultiPolygon there counts too. */
+export function recordOutline(record) {
+  const g = record?.meta?.geometry;
+  return g?.out || (['Polygon', 'MultiPolygon'].includes(g?.type) ? g : null);
+}
+
 /** Areas in a fixed order: "Area n" is the n-th zone by zone id (z0 → Area 1). 14 Nov: a scattered "unknown" area of
  *  an older record is shared out among the areas its pieces touch (./scattered.js, as the node's plan does). */
 const areasCache = new WeakMap();

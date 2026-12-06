@@ -42,8 +42,17 @@ import { useUnionInfo } from '../shell/SettingsParts';
 import HelpQr from '../loan/HelpQr';
 import { titlePending, useMyBorderJob } from '../border/hooks';
 import { unionCentre } from '../leader/unionMap';
+import { useUnionOffice } from '../union/office';
 import { useUnionMembers } from '../leader/unionMembers';
 import { useContactBook } from '../union/hooks';
+import { LocalName } from './cropNames';
+
+// The year row's tabs (5 Dec, plan 055): the catalogue's group decides a crop's tab; the other groups are on Crops.
+const ROW_TABS = [['crops', 'Crops'], ['vegetables', 'Vegetables'], ['greens', 'Greens'], ['flowers', 'Flowers'], ['manures', 'Manures']];
+const TAB_OF_GROUP = { vegetable: 'vegetables', greens: 'greens', flower: 'flowers' };
+const tabOf = (c) => TAB_OF_GROUP[c?.group] || 'crops';
+// What is on the land now (6 Dec): the same crop tabs, and the land covers (Empty, trees, water …) on their own tab.
+const NOW_TABS = [...ROW_TABS.filter(([v]) => v !== 'manures'), ['covers', 'Land cover']];
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -366,6 +375,9 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
     // 17 Nov: the year row's edit stays open (Updating…) until the new plan is read, then closes; an error keeps it open.
     if (st === 'done') {
       keepView.current = true;
+      // 6 Dec: the edit's plan is now the latest one; without this, Back to 'Why this plan' waited for the plan the
+      // first job made ("…", See my plan off).
+      if (saveQ.data.plan_id) setMadeId(saveQ.data.plan_id);
       Promise.resolve(qc.invalidateQueries({ queryKey: qkPlan.plan(landId) })).finally(() => {
         setSaveJob(undefined); setEditSel([]); setRowKeys([]); setRowNote(undefined);
       });
@@ -422,7 +434,8 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
   const [editSel, setEditSel] = useState([]);
   const [rowKeys, setRowKeys] = useState([]);
   const [peg, setPeg] = useState(null);
-  const [rowTab, setRowTab] = useState('crops');   // 20 Nov: the year row's chips: crops or manures   // 19 Nov: a manure chip tapped, waiting for the crop on the row it goes before
+  const [nowTab, setNowTab] = useState(null);   // 6 Dec: the tab of the 'on your land now' row; null = by what is set
+  const [rowTab, setRowTab] = useState('crops');   // 20 Nov: the year row's chips: crops or manures; 5 Dec: plus vegetables, greens, flowers   // 19 Nov: a manure chip tapped, waiting for the crop on the row it goes before
   const [rowNote, setRowNote] = useState();   // the areas selected on the map (17 Nov), each a joined area's root
   const [cashGiven, setCashGiven] = useState(null);   // CP7b's answer, sent with the leave-out step   // the area asked to remove (CP10 confirm)
   const [afterMake, setAfterMake] = useState('why');
@@ -586,7 +599,9 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
   // No title yet (28 Oct): the satellite map on the union's land behind the card, never an empty screen.
   const planApi = usePlanClient();
   const unionMembers = useUnionMembers(self && !record ? planApi : null);
-  const noLandMap = <AreaMap record={null} center={unionCentre(unionMembers.data)} />;
+  // 3 Dec: as the assets map without a title (MapStage useHomeMap): the union office close up, else the union's land.
+  const office = useUnionOffice();
+  const noLandMap = office ? <AreaMap record={null} center={office} zoom={17} /> : <AreaMap record={null} center={unionCentre(unionMembers.data)} />;
   // Her field points already with the union (28 Oct): the title is minted from that border job (L2a–L4), never by
   // registering again.
   const myJob = useMyBorderJob();
@@ -834,6 +849,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
       const r = rootOf(z);
       const next = picked.includes(r) ? picked.filter((x) => x !== r) : [...picked, r];
       setPicked(next);
+      setNowTab(null);
       setCardLow([next.length === 0 && toSet.length > 0, Date.now()]);
     };
     const pickCover = (key) => {
@@ -877,8 +893,10 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
     const covered = picked.length > 0 && picked.every((r) => COVERS.some((c) => c.key === growing[r]));
     const mine = cropList.filter((c) => crops.has(c.key));
     const rest = cropList.filter((c) => !crops.has(c.key));
-    const row = covered ? [...COVERS, ...mine, ...rest] : [...mine, ...rest, ...COVERS];
     const same = picked.length > 0 && picked.every((r) => growing[r] === growing[picked[0]]) ? growing[picked[0]] : undefined;
+    // 6 Dec: one tab at a time; it opens on the tab of what is set (a land cover, or the crop's group), else Crops.
+    const tab = nowTab || (covered ? 'covers' : tabOf(cropList.find((c) => c.key === same)));
+    const row = tab === 'covers' ? COVERS : [...mine, ...rest].filter((c) => tabOf(c) === tab);
     const joined = picked.length === 1 && groupOf(picked[0]).length > 1;
     const title = picked.length === 1 ? areaName(picked[0]) : `${picked.length} areas selected`;
     return (
@@ -888,6 +906,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
         {picked.length ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <h1 style={{ fontSize: 16, fontWeight: 700, textAlign: 'center', margin: 0 }}>{title}</h1>
+            <Segmented label="Crop groups" width="scroll" value={tab} onChange={setNowTab} options={NOW_TABS} />
             {/* One row of cards, as the border shapes (17 Nov): a tap sets it for every area selected. */}
             <div role="group" aria-label="What is here now" style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4 }}>
               {row.map((c) => (
@@ -895,7 +914,8 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
                   flex: '0 0 84px', border: `2px solid ${same === c.key ? C.accent : C.raised}`, borderRadius: 12, background: C.raised, padding: 0,
                   overflow: 'hidden', display: 'flex', flexDirection: 'column', alignItems: 'stretch', color: C.text, fontFamily: FONT, cursor: 'pointer' }}>
                   <span aria-hidden="true" style={{ height: 40, background: c.colour || C.muted }} />
-                  <span style={{ fontSize: 12, fontWeight: 700, padding: '6px 4px', lineHeight: 1.2, minHeight: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>{c.name}</span>
+                  <span style={{ fontSize: 12, fontWeight: 700, padding: '6px 4px', lineHeight: 1.2, minHeight: 30, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>{c.name}
+                    <LocalName k={c.key} style={{ fontSize: 11, marginTop: 2 }} /></span>
                 </button>
               ))}
             </div>
@@ -1053,7 +1073,9 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
       // 19 Nov: the bio manures after the green manure; each goes before the next crop tapped.
       // 20 Nov: crops and manures (green and bio) on two tabs of one row.
       const cropsList = [...mine.map((k) => names[k]), ...sortedCrops(catalogue.data?.crops || []).filter((c) => !mine.includes(c.key))];
-      const list = rowTab === 'manures' ? [GREEN_MANURE, ...BIO_MANURES] : cropsList;
+      // 5 Dec (plan 055): a tab per crop group next to Manures; grains, millets, pulses, oilseeds, long crops and cattle feed
+      // stay on Crops.
+      const list = rowTab === 'manures' ? [GREEN_MANURE, ...BIO_MANURES] : cropsList.filter((c) => tabOf(c) === rowTab);
       // Advice by code (17 Nov): tags, faded and advised crops, one sentence; every crop can still be tapped.
       const advice = rowAdvice(list, rowKeys, { seasons: ss, cat: names, free0, ...before0, wells: plan.plan.inputs?.wells, hardMonths: plan.plan.intake?.hard_months || [] });
       const shownList = ordered(list, advice);
@@ -1090,7 +1112,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
                 <div style={{ display: 'flex', marginTop: 4 }}>{axis.map((m, i) => <span key={i} style={{ flex: 1, textAlign: 'center', fontSize: 11, color: C.muted }}>{m}</span>)}</div>
               </div>
               {advice.sentence && <p role="note" style={{ margin: 0, textAlign: 'center', fontSize: 14 }}>{advice.sentence}</p>}
-              <Segmented label="Crops or manures" value={rowTab} onChange={(v) => { setRowTab(v); setPeg(null); }} options={[['crops', 'Crops'], ['manures', 'Manures']]} />
+              <Segmented label="Crop groups" width="scroll" value={rowTab} onChange={(v) => { setRowTab(v); setPeg(null); }} options={ROW_TABS} />
               <p style={{ ...muted, margin: 0, textAlign: 'center', color: peg ? C.accent : undefined }}>{peg ? 'Tap the crop on the row the manure goes before.'
                 : rowTab === 'manures' ? 'Tap a manure, then the crop on the row it goes before.' : 'Tap a crop to add it to the row.'}</p>
               <div role="group" aria-label="Crops" style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4 }}>
@@ -1103,6 +1125,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
                       display: 'flex', flexDirection: 'column', alignItems: 'stretch', color: C.text, fontFamily: FONT, cursor: 'pointer', opacity: dim ? 0.45 : 1 }}>
                       <span aria-hidden="true" style={{ height: 32, background: c.colour || C.muted }} />
                       <span style={{ fontSize: 12, fontWeight: 700, padding: '6px 4px 2px', lineHeight: 1.2, textAlign: 'center' }}>{c.name}</span>
+                      <LocalName k={c.key} style={{ fontSize: 11, lineHeight: 1.2, padding: '0 4px 4px', textAlign: 'center' }} />
                       {(pinnable ? [] : advice.tags[c.key] || []).map((t) => (
                         <span key={t.text} style={{ fontSize: 10, lineHeight: 1.2, padding: '0 4px 4px', textAlign: 'center', color: t.good ? C.accent : C.muted }}>{t.text}</span>
                       ))}

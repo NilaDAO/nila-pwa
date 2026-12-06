@@ -6,7 +6,7 @@
 //    A1, A4/A4a and A5 all move the same map: labels, the picked area, where the card leaves room.
 //  - useHomeMap: A1's map, her areas labelled with what grows there in the season she is in; a tap on an area opens
 //    its crop agreement for that season.
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { LabelsCtx, StageCtx } from './stageCtx';
 import { STATUS, useStatusBar } from '../utils/metaTheme';
 import AreaMap from '../plan/AreaMap';
@@ -20,17 +20,44 @@ import { useUnionOffice } from '../union/office';
 export { useStage } from './stageCtx';
 
 const same = (a, b) => (a === b) || (!!a && !!b && a.record === b.record && a.selected === b.selected && a.onSelect === b.onSelect
-  && a.fitBottom === b.fitBottom && a.chip === b.chip && !!a.names === !!b.names && !!a.plain === !!b.plain && JSON.stringify(a.fitTo || null) === JSON.stringify(b.fitTo || null)
+  && a.fitBottom === b.fitBottom && a.chip === b.chip && !!a.onChip === !!b.onChip && !!a.names === !!b.names && !!a.plain === !!b.plain && JSON.stringify(a.fitTo || null) === JSON.stringify(b.fitTo || null)
   // 18 Nov: focus too; without it every highlight (a tapped tile or area, a crop agreement's areas) was dropped as the same map.
-  && JSON.stringify(a.focus || null) === JSON.stringify(b.focus || null) && JSON.stringify(a.center || null) === JSON.stringify(b.center || null) && JSON.stringify(a.labels || {}) === JSON.stringify(b.labels || {}));
+  && JSON.stringify(a.focus || null) === JSON.stringify(b.focus || null) && JSON.stringify(a.scale || null) === JSON.stringify(b.scale || null) && JSON.stringify(a.center || null) === JSON.stringify(b.center || null) && JSON.stringify(a.labels || {}) === JSON.stringify(b.labels || {}));
 
 const LOGO = `${process.env.PUBLIC_URL || ''}/images/reg-logo.png`;
 
 /** The leader's tab filter (23 Oct): a chip naming it and its count, on the map at any card position. */
-const Chip = ({ text }) => (
-  <div style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 16px)', left: '50%', transform: 'translateX(-50%)', zIndex: 2,
-    pointerEvents: 'none', background: 'rgba(18,18,18,0.85)', color: '#F1F5F9', borderRadius: 9999, padding: '4px 12px',
+// onClick (4 Dec): the Agreements chip switches Ready ⇄ Taken up.
+const Chip = ({ text, onClick }) => (
+  <div role={onClick ? 'button' : undefined} onClick={onClick} style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 16px)', left: '50%', transform: 'translateX(-50%)', zIndex: 2,
+    pointerEvents: onClick ? 'auto' : 'none', cursor: onClick ? 'pointer' : undefined, background: 'rgba(18,18,18,0.85)', color: '#F1F5F9', borderRadius: 9999, padding: '4px 12px',
     fontFamily: 'Inter, system-ui, sans-serif', fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap' }}>{text}</div>
+);
+
+// Short amounts (4 Dec): 1k … 99k, then 1L, 1.5L, 12L (lakh); below 1,000 as is.
+const rupees = (v) => (v >= 100000 ? `${+(v / 100000).toFixed(v < 1000000 ? 1 : 0)}L` : v >= 1000 ? `${Math.round(v / 1000)}k` : `${Math.round(v)}`);
+
+/** The agreements heat map's scale (4 Dec): top right, the highest total above, the lowest below, the fill's white from
+ *  strong to faint between them; a coral swatch when a loan is overdue. */
+const Scale = ({ lo, hi, overdue }) => (
+  <div style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 16px)', right: 12, zIndex: 2, pointerEvents: 'none',
+    background: 'rgba(18,18,18,0.85)', color: '#F1F5F9', borderRadius: 12, padding: '8px 10px', fontFamily: 'Inter, system-ui, sans-serif',
+    fontSize: 12, fontWeight: 700, display: 'flex', flexDirection: 'column', gap: 6 }}>
+    {/* 4 Dec: mirrored, the texts left and the bar right, against the map's right edge. */}
+    <div style={{ display: 'flex', gap: 8, alignItems: 'stretch', justifyContent: 'flex-end' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+        <span>{rupees(hi)}</span>
+        {hi > lo && <span>{rupees(lo)}</span>}
+      </div>
+      <div style={{ width: 10, height: hi > lo ? 72 : 14, borderRadius: 3, background: hi > lo ? 'linear-gradient(rgba(255,255,255,0.75), rgba(255,255,255,0.15))' : 'rgba(255,255,255,0.75)' }} />
+    </div>
+    {overdue && (
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'flex-end' }}>
+        <span>Late</span>
+        <div style={{ width: 10, height: 10, borderRadius: 3, background: 'rgba(230,146,131,0.75)' }} />
+      </div>
+    )}
+  </div>
 );
 
 const LABELS_KEY = 'nila.map.labels';
@@ -53,18 +80,24 @@ export default function MapStage({ children }) {
     style, toggleStyle: () => setStyle((v) => { const n = v === 'terrain' ? 'sat' : 'terrain'; try { localStorage.setItem(STYLE_KEY, n); } catch { /* private mode */ } return n; }) }), [off, names, shown, style]);
   // The status bar in the map's green while the stage shows a map (13 Nov).
   useStatusBar(STATUS.map, !!(props?.record || props?.center));
+  // 3 Dec: the Google map is made once per session (every new map is a map load, billed by Google): once shown it stays
+  // mounted with the last map it drew, and a screen with nothing to draw covers it with the logo instead.
+  const last = useRef(null);
+  if (props?.record || props?.center) last.current = props;
   const shownLabels = useMemo(() => (off && props?.labels
     ? Object.fromEntries(Object.entries(props.labels).map(([k, v]) => [k, v.withLabels ? { ...v, gone: true } : { ...v, text: undefined, sub: undefined, hide: true }])) : props?.labels), [off, props]);
   return (
     <StageCtx.Provider value={api}>
     <LabelsCtx.Provider value={labels}>
-      {props?.record || props?.center ? (
+      {last.current && (
         // Clipped: the map's tiles reach past its box and would otherwise make the page taller than the card.
-        <div style={{ position: 'fixed', inset: 0, zIndex: 0, overflow: 'hidden' }} data-testid="map-stage">
-          <AreaMap {...props} labels={shownLabels} chipsOff={off} height="100%" />
-          {props.chip && <Chip text={props.chip} />}
+        <div style={{ position: 'fixed', inset: 0, zIndex: 0, overflow: 'hidden' }} data-testid={props?.record || props?.center ? 'map-stage' : undefined}>
+          <AreaMap {...last.current} labels={props?.record || props?.center ? shownLabels : last.current.labels} chipsOff={off} height="100%" />
+          {(props?.record || props?.center) && props.chip && <Chip text={props.chip} onClick={props.onChip} />}
+          {(props?.record || props?.center) && props.scale && <Scale {...props.scale} />}
         </div>
-      ) : (
+      )}
+      {props?.record || props?.center ? null : (
         // No record (yet): a filter with nothing to show keeps its chip; a map still loading shows the bouncing logo
         // where the map will be, never a black screen (24 Oct).
         <div style={{ position: 'fixed', inset: 0, zIndex: 0, overflow: 'hidden', background: '#121212' }} data-testid="map-stage">

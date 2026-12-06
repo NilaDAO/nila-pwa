@@ -4,18 +4,16 @@
 // on her last point (before the first one: the union's location, as today). The script loader id is today's, so the
 // two never load Maps twice. Offline or without a key it is not shown and the field scene stays (FieldFrame).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { GoogleMap, useJsApiLoader } from '@react-google-maps/api';
+import { useJsApiLoader } from '@react-google-maps/api';
+import SharedGoogleMap, { SHARED_MAP_ID } from '../shell/SharedGoogleMap';
 
 const LIBRARIES = ['maps', 'marker'];
-// 3 Dec: the map ID with Google's default style (names on the route's hybrid map); the shared map (plan/AreaMap,
-// border/BorderMap) uses '81119d6581b9e7e7a739d081', which carries the plain style for Terrain. Also the route to the
-// field (leader/RouteToField).
-export const MAP_ID = '8fa18e8fd7e4c318';
+// 3 Dec: one Google map per session for every screen (shell/SharedGoogleMap), on its map ID '81119d65…'.
 const UNION_LOCATION = { lat: 11.878671, lng: 78.964561 };   // today's one union (components/Forms/memberUnion.js)
 const OPTIONS = {
   mapTypeId: 'satellite', streetViewControl: false, fullscreenControl: false, zoomControl: false, mapTypeControl: false,
   rotateControl: false, scrollwheel: false, draggable: false, zoom: 21, tilt: 0, keyboardShortcuts: false,
-  clickableIcons: false, disableDefaultUI: true, mapId: MAP_ID,
+  clickableIcons: false, disableDefaultUI: true,
 };
 // Choose on the map (R5, executive decision 20 Oct): today's off-site options — she moves the map; her point is its centre.
 const PAN_OPTIONS = { ...OPTIONS, draggable: true, gestureHandling: 'greedy', scrollwheel: true, zoomControl: false };
@@ -54,7 +52,7 @@ export function useFieldMapLoaded() {
   useEffect(() => { const f = () => setFailed(true); listeners.add(f); return () => listeners.delete(f); }, []);
   const key = process.env.REACT_APP_GOOGLE_MAPS;
   const { isLoaded, loadError } = useJsApiLoader({ id: 'script-loader', googleMapsApiKey: key || '', libraries: LIBRARIES,
-    version: 'weekly', mapIds: [MAP_ID] });
+    version: 'weekly', mapIds: [SHARED_MAP_ID] });
   return { ok: !!key && isLoaded && !loadError && !failed && navigator.onLine };
 }
 
@@ -175,14 +173,19 @@ export default function FieldMap({ points = [], me = null, pan = false, onCenter
   }, [points, center, me, pan, selected, onSelect, shapes]);
 
   useEffect(() => { draw(); }, [draw]);
-  useEffect(() => () => {
-    marks.current.forEach((x) => { x.map = null; }); line.current?.setMap(null);
-    if (meMark.current) meMark.current.map = null; meCircle.current?.setMap(null);
-  }, []);
+  // Everything this map drew, off the shared map (SharedGoogleMap: another screen takes it, or this one closes).
+  const clear = () => {
+    const m = map.current;
+    marks.current.forEach((x) => { x.map = null; }); marks.current = [];
+    line.current?.setMap(null); line.current = null;
+    if (meMark.current) meMark.current.map = null; meCircle.current?.setMap(null); meMark.current = null; meCircle.current = null;
+    [...(m?.__parts || []), ...(m?.__shapes || [])].forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; });
+    if (m) { m.__parts = []; m.__shapes = []; }
+    map.current = null;
+  };
 
   return (
-    <GoogleMap mapContainerStyle={STYLE} center={pan ? undefined : center} zoom={21} options={pan ? PAN_OPTIONS : OPTIONS}
-      onLoad={(m) => { map.current = m; m.setCenter(center); draw(); }} onUnmount={() => { map.current = null; }}
-      onIdle={report} />
+    <SharedGoogleMap style={STYLE} options={pan ? PAN_OPTIONS : OPTIONS} listeners={{ idle: report }}
+      onLoad={(m) => { map.current = m; m.setZoom(21); m.setCenter(center); draw(); }} onResume={(m) => { map.current = m; draw(); }} onPark={clear} />
   );
 }

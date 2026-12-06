@@ -48,7 +48,8 @@ const EMPTY = '#6B7280';
  *  property's outline always, with its name; the fill colours the land under it, one fill at a time. */
 // focus (3 Dec, G2): one member's key: the map zooms to her land, her title's fields outlined with their names; the
 // others as on Members. A tap on her land goes back to the list, on another member's to theirs.
-export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = true, focus = null) {
+// setLegend (4 Dec): the tab's legend setter; a tap on the Agreements chip switches Ready ⇄ Taken up.
+export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = true, focus = null, setLegend = null) {
   const fill = legend?.fill || 'none';
   const client = usePlanClient();
   const api = on ? client : null;
@@ -94,26 +95,37 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
     const label = {};
     const zones = [];
     let count = 0;
+    // Agreements (4 Dec): per property, the rupees of her agreements in the switch (Ready: the cash to collect; Taken
+    // up: the cash drawn on her open loans), shaded from the union's lowest total (faint) to its highest (strong).
+    const taken = legend?.agree !== 'ready';
+    const totals = new Map();
+    if (fill === 'agreements') {
+      for (const m of all) {
+        const mine = (shares.data?.[m.address]?.shares || []).filter((x) => (taken ? x.loan : x.ready));
+        if (mine.length) totals.set(m.key, { sum: mine.reduce((a, x) => a + Number((taken ? x.loan.principal : x.cash) || 0), 0), overdue: taken && mine.some((x) => x.loan.overdue) });
+      }
+    }
+    const sums = [...totals.values()].map((t) => t.sum);
+    const lo = Math.min(...sums);
+    const hi = Math.max(...sums);
+    // 4 Dec: the heat map's scale, top right on the map (MapStage): its lowest and highest totals, coral if any overdue.
+    const scale = sums.length ? { lo, hi, overdue: [...totals.values()].some((t) => t.overdue) } : undefined;
+    const heatOf = (t) => (t.overdue || !(hi > lo) ? 0.75 : 0.15 + (0.6 * (t.sum - lo)) / (hi - lo));
     const add = (id, geometry, lab) => { if (geometry && !label[id]) { zones.push({ zone_id: id, geometry }); label[id] = { ...lab, regular: true }; } };
     for (const m of all) {
       const areas = areasOf(m.record).filter((z) => z.geometry);   // 14 Nov: scattered unknown pieces shared out (plan/scattered.js)
-      const mine = shares.data?.[m.address]?.shares || [];
       if (!areas.length && !m.places.length) continue;
-      const byZone = Object.fromEntries(areas.map((z) => [String(z.zone_id), z]));
       const under = [];   // this member's fill: [id, geometry, colour, text?]
       if (fill === 'soil') {
         // Her fields in their soil's colour (as on the border screens); no soil set, no fill.
         (m.fields || []).filter((f) => f.geometry && SOIL_COLOUR[f.soil]).forEach((f, i) => under.push([`s${i}`, f.geometry, SOIL_COLOUR[f.soil]]));
       } else if (fill === 'agreements') {
-        // Each crop agreement on its areas (else her property), by the legend's switch: ready (accent), or taken up
-        // (white, overdue in coral).
-        const taken = legend?.agree !== 'ready';
-        mine.forEach((x, j) => {
-          const colour = taken ? (x.loan?.overdue ? C.coral : x.loan ? '#ffffff' : null) : x.ready ? C.accent : null;
-          if (!colour) return;
-          const parts = (x.zones || []).map((z) => byZone[String(z)]).filter(Boolean);
-          (parts.length ? parts.map((z) => z.geometry) : m.places.map((p) => p.geometry)).forEach((g, i) => under.push([`a${j}-${i}`, g, colour]));
-        });
+        // Her whole land in one shade (4 Dec, the heat map above): white (Ready and Taken up alike), any overdue coral.
+        const t = totals.get(m.key);
+        if (t) {
+          const colour = t.overdue ? C.coral : '#ffffff';
+          (m.places.length ? m.places.map((p) => p.geometry) : areas.map((z) => z.geometry)).forEach((g, i) => under.push([`a${i}`, g, colour, undefined, heatOf(t)]));
+        }
       } else if (fill === 'growing') {
         // What grows on each area now, in its crop's colour, named by its crop.
         const now = growing(m.record);
@@ -127,7 +139,7 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
         if (!under.length) (m.places.length ? m.places.map((p) => p.geometry) : areas.map((z) => z.geometry)).forEach((g, i) => under.push([`e${i}`, g, EMPTY]));
       }
       const dim = focus && m.key !== focus ? { dim: true } : {};   // 3 Dec: in G2 the others fade behind her land
-      under.forEach(([id, g, colour, text]) => add(`${m.key}#${id}`, g, { ...(text ? { text } : { hide: true }), colour, borderless: true, ...dim }));
+      under.forEach(([id, g, colour, text, heat]) => add(`${m.key}#${id}`, g, { ...(text ? { text } : { hide: true }), colour, borderless: true, ...(heat != null ? { heat } : {}), ...dim }));
       // The property outline, white, with her name (on the growing fill the crops carry the names). 3 Dec: with a fill
       // (soil, agreements, growing) and labels off, the outlines go too (MapStage), the fill alone.
       const named = fill !== 'growing';
@@ -136,6 +148,8 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
       const ten = rented ? { sub: 'Tenant' } : {};   // 3 Dec: a second line under the name on the Property fill
       const line = { colour: '#ffffff', outline: true, ...dim, ...(rented ? { dashed: true } : {}), ...(fill !== 'none' && under.length ? { withLabels: true } : {}) };
       const own = focus && m.key === focus && (m.fields || []).some((f) => f.geometry);
+      // 4 Dec: on Agreements only the properties with one in the switch keep their white outline (and her own in G2).
+      if (fill === 'agreements' && !under.length && !(focus && m.key === focus)) continue;
       if (own) {
         // G2 (3 Dec): her title's fields. Farm: each field by its name (as on her land title); Name: her full name from
         // the contact book on her land, as on Members.
@@ -153,7 +167,8 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
     const fm = focus ? all.find((x) => x.key === focus) : null;
     const box = fm ? unionBox([fm.fields?.length ? { places: fm.fields } : fm]) : unionBox(all);
     const map = <AreaMap record={zones.length || box ? { zones } : null} center={zones.length || box ? undefined : unionCentre(all)} labels={label} onSelect={(z) => z && pick(String(z).split('#')[0])}
-      fitSide={16} fitBottom={fitBottom} fitTo={box} closer={fm ? 0 : 0.3} chip={fm ? undefined : chip} labelZoom={15} names={fill !== 'growing'} />;
+      fitSide={16} fitBottom={fitBottom} fitTo={box} closer={fm ? 0 : 0.3} chip={fm ? undefined : chip}
+      onChip={fill === 'agreements' && !fm && setLegend ? () => setLegend((v) => ({ ...v, agree: v.agree === 'ready' ? 'taken' : 'ready' })) : undefined} labelZoom={15} names={fill !== 'growing'} scale={scale} fly />;
     return { map, count, loading: !members.data };
   }, [all, fill, legend?.agree, focus, names, book.data, shares.data, catalogue.data, pick, fitBottom, members.data]);
 }
