@@ -593,12 +593,19 @@ function PhoneStatus({ address, onScan, onCancel }) {
   const qc = useQueryClient();
   const { k, r, waiting } = useRecovery(address);
   const rec = useRecoverPhone(k?.id);
+  const { data: cfg } = useStellarConfig();
+  const signer = useQuery({
+    queryKey: ['stellar', 'signerKind', address], enabled: !!cfg && /^C/.test(address || ''), staleTime: 300_000,
+    queryFn: async () => { const v = await readContract(cfg, address, 'signer', []).catch(() => null); return Array.isArray(v) ? v[0] : null; },
+  });
+  const hasPhoneKey = signer.data === 'P256';
   // Recover on this phone (plan 054 §5): this leader's app recovers only after scanning the new phone's QR.
   const scan = r === 'needed' && wantsRecoverScan(k.id) && !!k.signer;
   if (r === 'pending') return <Row k="Phone" v={`Phone recovery · works from ${when(k.recovery.at)}`} />;
   // Plan 054: after Recover on this phone's SMS, the same two buttons as Join: the new phone's QR, or the code.
   if (k && wantsRecoverScan(k.id) && (waiting || r === 'needed')) return <RecoverChoice k={k} onScan={onScan} onCancel={onCancel} />;
-  if (waiting) return <Row k="Phone" v="SMS sent · waiting for the new phone" />;
+  // 6 Dec: not when her account already has a phone key and no recovery is under way (the link was never needed).
+  if (waiting && !(hasPhoneKey && !k?.recovery?.state)) return <Row k="Phone" v="SMS sent · waiting for the new phone" />;
   if (r !== 'needed') return null;
   return (
     <>
