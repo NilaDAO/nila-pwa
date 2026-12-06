@@ -375,6 +375,9 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
     // 17 Nov: the year row's edit stays open (Updating…) until the new plan is read, then closes; an error keeps it open.
     if (st === 'done') {
       keepView.current = true;
+      // 6 Dec: the edit's plan is now the latest one; without this, Back to 'Why this plan' waited for the plan the
+      // first job made ("…", See my plan off).
+      if (saveQ.data.plan_id) setMadeId(saveQ.data.plan_id);
       Promise.resolve(qc.invalidateQueries({ queryKey: qkPlan.plan(landId) })).finally(() => {
         setSaveJob(undefined); setEditSel([]); setRowKeys([]); setRowNote(undefined);
       });
