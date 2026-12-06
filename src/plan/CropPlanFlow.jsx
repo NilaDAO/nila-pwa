@@ -50,6 +50,8 @@ import { useContactBook } from '../union/hooks';
 const ROW_TABS = [['crops', 'Crops'], ['vegetables', 'Vegetables'], ['greens', 'Greens'], ['flowers', 'Flowers'], ['manures', 'Manures']];
 const TAB_OF_GROUP = { vegetable: 'vegetables', greens: 'greens', flower: 'flowers' };
 const tabOf = (c) => TAB_OF_GROUP[c?.group] || 'crops';
+// What is on the land now (6 Dec): the same crop tabs, and the land covers (Empty, trees, water …) on their own tab.
+const NOW_TABS = [...ROW_TABS.filter(([v]) => v !== 'manures'), ['covers', 'Land cover']];
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -428,6 +430,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
   const [editSel, setEditSel] = useState([]);
   const [rowKeys, setRowKeys] = useState([]);
   const [peg, setPeg] = useState(null);
+  const [nowTab, setNowTab] = useState(null);   // 6 Dec: the tab of the 'on your land now' row; null = by what is set
   const [rowTab, setRowTab] = useState('crops');   // 20 Nov: the year row's chips: crops or manures; 5 Dec: plus vegetables, greens, flowers   // 19 Nov: a manure chip tapped, waiting for the crop on the row it goes before
   const [rowNote, setRowNote] = useState();   // the areas selected on the map (17 Nov), each a joined area's root
   const [cashGiven, setCashGiven] = useState(null);   // CP7b's answer, sent with the leave-out step   // the area asked to remove (CP10 confirm)
@@ -842,6 +845,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
       const r = rootOf(z);
       const next = picked.includes(r) ? picked.filter((x) => x !== r) : [...picked, r];
       setPicked(next);
+      setNowTab(null);
       setCardLow([next.length === 0 && toSet.length > 0, Date.now()]);
     };
     const pickCover = (key) => {
@@ -885,8 +889,10 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
     const covered = picked.length > 0 && picked.every((r) => COVERS.some((c) => c.key === growing[r]));
     const mine = cropList.filter((c) => crops.has(c.key));
     const rest = cropList.filter((c) => !crops.has(c.key));
-    const row = covered ? [...COVERS, ...mine, ...rest] : [...mine, ...rest, ...COVERS];
     const same = picked.length > 0 && picked.every((r) => growing[r] === growing[picked[0]]) ? growing[picked[0]] : undefined;
+    // 6 Dec: one tab at a time; it opens on the tab of what is set (a land cover, or the crop's group), else Crops.
+    const tab = nowTab || (covered ? 'covers' : tabOf(cropList.find((c) => c.key === same)));
+    const row = tab === 'covers' ? COVERS : [...mine, ...rest].filter((c) => tabOf(c) === tab);
     const joined = picked.length === 1 && groupOf(picked[0]).length > 1;
     const title = picked.length === 1 ? areaName(picked[0]) : `${picked.length} areas selected`;
     return (
@@ -896,6 +902,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
         {picked.length ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <h1 style={{ fontSize: 16, fontWeight: 700, textAlign: 'center', margin: 0 }}>{title}</h1>
+            <Segmented label="Crop groups" width="scroll" value={tab} onChange={setNowTab} options={NOW_TABS} />
             {/* One row of cards, as the border shapes (17 Nov): a tap sets it for every area selected. */}
             <div role="group" aria-label="What is here now" style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4 }}>
               {row.map((c) => (
