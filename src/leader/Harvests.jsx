@@ -162,7 +162,7 @@ function Calendar({ groups, go }) {
 export function HarvestList({ go }) {
   // 3 Dec: the Harvests preset (what grows now); the chips change it until the next tab switch.
   const [legend, setLegend] = useMapLegend('harvests');
-  const { map } = useLeaderMap(legend);
+  const { map } = useLeaderMap(legend, undefined, true, null, setLegend);
   const { groups, priceOf, manures, loading, refetch, refreshing } = useHarvests();
   const [edit, setEdit] = useState();
   const [view, setView] = useState(() => { try { return localStorage.getItem(VIEW_KEY) || 'list'; } catch { return 'list'; } });

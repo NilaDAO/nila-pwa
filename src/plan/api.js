@@ -1,6 +1,8 @@
 // The node's /plan API (oracle O3/O4/O11). Every call is signed with her Stellar wallet (SEP-53):
 // "nila-plan\n<METHOD> <path>\n<ts>\n<sha256(body) hex>", headers X-Nila-Account / -Ts / -Sig
 // (nila-sensing plan/auth.py). Privy signs a 32-byte hash, so the SEP-53 hash is made here.
+import { withEnglish } from './cropNames';
+
 const API = process.env.REACT_APP_API_BASE_URL;
 const enc = new TextEncoder();
 const hex = (buf) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -104,5 +106,5 @@ export async function getCropBatches() {
 export async function getCatalogue() {
   const r = await fetch(`${API}/plan/catalogue`);
   if (!r.ok) throw new Error(`catalogue ${r.status}`);
-  return r.json();
+  return withEnglish(await r.json());   // 6 Dec: standard English names (cropNames.jsx)
 }

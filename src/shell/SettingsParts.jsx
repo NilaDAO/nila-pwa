@@ -11,6 +11,7 @@ import { readUnion, unionByPolygon } from '../register/Registration';
 import { useTitleName } from '../plan/hooks';
 import { useMyLand } from '../loan/MyShares';
 import { C, FONT, R, SHADOW } from './tokens';
+import { LANGS, useCropLang } from '../plan/cropNames';
 
 export const short = (a) => (a ? `${a.slice(0, 4)}...${a.slice(-4)}` : '…');
 
@@ -189,6 +190,7 @@ export function AccountCard() {
       <Row k="Farm name" v={farm || '—'} />
       <Row k="Currency" v="INR" />
       <Row k="Theme" v={<Chip>Dark</Chip>} />
+      <CropLangRow />
       <Row k="Phone number" v={phoneText(init.data?.phone)} />
       <Row k="Network" v={cfg ? (cfg.network === 'mainnet' ? 'Stellar' : `Stellar ${cfg.network}`) : '…'} />
       <Row k="Wallet address" v={<CopyChip label="Copy wallet address" value={s?.stellarAddress} />} />
@@ -235,5 +237,27 @@ export function ResetCard({ leader, warn }) {
           warn={warn || `Remove your account from this phone? ${leader ? 'Your assets and your signer role stay with your wallet.' : 'Your assets stay in your wallet.'} To open it again you need your phone number and a new SMS code.`} />
       )}
     </Card>
+  );
+}
+
+/** Crop names (6 Dec): the second name under the English one (plan/cropNames.jsx). A tap on the chip opens the list. */
+function CropLangRow() {
+  const [lang, setLang] = useCropLang();
+  const [open, setOpen] = useState(false);
+  const name = (LANGS.find(([v]) => v === lang) || LANGS[0])[1];
+  return (
+    <div style={{ position: 'relative' }}>
+      <Row k="Second language" v={<Chip onClick={() => setOpen((o) => !o)}>{name}<span aria-hidden="true" style={{ fontSize: 10 }}>{open ? '▲' : '▼'}</span></Chip>} />
+      {open && (
+        <div role="listbox" aria-label="Second language" style={{ position: 'absolute', right: 0, top: '100%', zIndex: 2, minWidth: 140, background: C.raised,
+          borderRadius: 12, padding: 4, boxShadow: SHADOW, display: 'flex', flexDirection: 'column' }}>
+          {LANGS.map(([v, text]) => (
+            <button key={v} type="button" role="option" aria-selected={lang === v} onClick={() => { setLang(v); setOpen(false); }} style={{ height: 40,
+              border: 0, borderRadius: 10, padding: '0 12px', textAlign: 'left', fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer',
+              background: lang === v ? C.ink : 'transparent', color: C.text }}>{text}</button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

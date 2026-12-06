@@ -299,7 +299,7 @@ export default function CashBoard({ settle, onScanLp, tasks }) {
   const members = useUnionMembers(api);
   // A map card on the union map, Cash filter (map-centred lane, 23 Oct): the properties with an active loan, by repayment.
   const [legend, setLegend] = useMapLegend('cash');   // 3 Dec: the Cash preset (agreements); the chips change it
-  const { map } = useLeaderMap(legend);
+  const { map } = useLeaderMap(legend, undefined, true, null, setLegend);
   const tools = <LegendChips legend={legend} onChange={setLegend} />;
   const toolsEnd = <StyleSwitch />;
   if (cashQ.isError) return <div style={{ ...card, margin: 16 }}>Could not read the union. Try again.</div>;

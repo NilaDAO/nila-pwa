@@ -4,8 +4,8 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { C } from '../shell/tokens';
 import { LabelsCtx } from '../shell/stageCtx';
-import { areasOf } from './record';
-import { GoogleMap } from '@react-google-maps/api';
+import { areasOf, recordOutline } from './record';
+import SharedGoogleMap from '../shell/SharedGoogleMap';
 import { useFieldMapLoaded } from '../register/FieldMap';
 
 // Pinned 1.9.4 with Subresource Integrity (Leaflet's published hashes): unpkg cannot change the code.
@@ -60,7 +60,11 @@ function hatchPattern() {
 
 export default function AreaMap(props) {
   const { ok } = useFieldMapLoaded();
-  return ok ? <GoogleAreaMap {...props} /> : <LeafletAreaMap {...props} />;
+  // 3 Dec: a Google map once shown stays while the phone is offline for a moment (a swap to Leaflet and back made a new
+  // Google map, a new map load); a refused key still switches to Leaflet.
+  const shown = useRef(false);
+  if (ok) shown.current = true;
+  return ok || (shown.current && !navigator.onLine) ? <GoogleAreaMap {...props} /> : <LeafletAreaMap {...props} />;
 }
 
 // Every map can be zoomed and panned with one finger or the wheel (22 Oct, G1); a tap on an area still picks it.
@@ -196,15 +200,41 @@ function outlineOf(rings) {
 
 /** outline: the parcel (record meta.geometry.out), drawn as a dashed white line; areas get their crop colour as fill
  *  and border (board CP10). selected / onSelect: tapping an area or its chip picks it; the others fade. */
+/** The view that fitBounds would give (centre, zoom) for bounds b with padding pad in a box of w × h px (Web Mercator). */
+function fitView(g, b, pad, w, h) {
+  const ne = b.getNorthEast(); const sw = b.getSouthWest();
+  const x = (lng) => (lng + 180) / 360;
+  const y = (lat) => { const s = Math.sin((lat * Math.PI) / 180); return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); };
+  const dx = Math.max(1e-9, x(ne.lng()) - x(sw.lng())); const dy = Math.max(1e-9, y(sw.lat()) - y(ne.lat()));
+  const aw = Math.max(40, w - pad.left - pad.right); const ah = Math.max(40, h - pad.top - pad.bottom);
+  const zoom = Math.min(21, Math.log2(Math.min(aw / (256 * dx), ah / (256 * dy))));
+  const scale = 256 * 2 ** zoom;
+  // The bounds' middle sits in the middle of the padded box: the map's centre is shifted by half the padding difference.
+  const cx = (x(sw.lng()) + x(ne.lng())) / 2 + (pad.right - pad.left) / 2 / scale;
+  const cy = (y(sw.lat()) + y(ne.lat())) / 2 + (pad.bottom - pad.top) / 2 / scale;
+  const lng = cx * 360 - 180;
+  const lat = (Math.atan(Math.sinh(Math.PI * (1 - 2 * cy))) * 180) / Math.PI;
+  return { center: new g.LatLng(lat, lng), zoom };
+}
+
+/** 3 Dec (Members ⇄ G2): one soft settle on the raster map, which animates a single zoom level: the view jumps to one
+ *  level short of the target (one level too close when zooming out) and the last level is animated in. */
+function flyTo(m, view) {
+  const from = view.zoom >= m.getZoom() ? view.zoom - 1 : view.zoom + 1;
+  m.moveCamera ? m.moveCamera({ center: view.center, zoom: from }) : (m.setCenter(view.center), m.setZoom(from));
+  requestAnimationFrame(() => m.setZoom(view.zoom));
+}
+
 /** center ({ lat, lng }): where the map looks when there is no record to draw (26 Oct: a leader's filter with nothing
  *  in it shows the union's land, never a black screen). */
 // focus (17 Nov): several areas shown at once (a tapped job tile's areas): they stand out, the others fade, the map fits them.
-function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, focus = null, onSelect, fitBottom, fitSide = 40, center, zoom = 14, chipsOff = false, fitTo = null, closer = 0, plain: plainProp, labelZoom = 0 }) {
+function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, focus = null, onSelect, fitBottom, fitSide = 40, center, zoom = 14, chipsOff = false, fitTo = null, closer = 0, plain: plainProp, labelZoom = 0, fly = false }) {
   // 3 Dec: the style is one choice for the whole stage (MapStage, kept on the phone); a map may still set plain itself.
   const stageStyle = useContext(LabelsCtx).style;
   const plain = plainProp ?? stageStyle === 'terrain';
   const map = useRef(null);
   const drawn = useRef([]);
+  const lastBox = useRef(null);
   const fitted = useRef(null);
   // labelZoom (3 Dec, the union maps): the name chips only from this zoom in; zoomed out they blur into one another.
   const chips = useRef([]);
@@ -222,8 +252,8 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
     chips.current = [];
     // plain (3 Dec, Harvests): the street map of this map ID ('81119d65…', style "Nila harvest plain": no names or icons);
     // the same map switches type, so moving between tabs never makes a new map.
-    // 3 Dec: the map ID is raster, so the terrain type draws Google's relief shading under the style's colours.
-    const type = plain ? 'terrain' : 'satellite';
+    // 4 Dec: the plain road map (the map ID's style drawn flat); the terrain type added Google's hill shading.
+    const type = plain ? 'roadmap' : 'satellite';
     if (m.getMapTypeId() !== type) m.setMapTypeId(type);
     drawn.current.forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; });
     drawn.current = [];
@@ -273,7 +303,8 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
         // Still to be set (13 Nov, lab.hatch): Google Maps fills no pattern, so an accent outline (solid since 14 Nov) and a faint fill.
         // 14 Nov: its outline solid in the accent, no longer dashed.
         const poly = new g.Polygon({ map: m, paths, clickable: !!pick, fillColor: lab.hatch ? '#F1F5F9' : colour,
-          fillOpacity: (lab.hatch ? 0.1 : lab.outline ? 0.06 : (lab.colour ? (lab.solid ? 0.75 : lab.soil ? 0.3 : 0.55) : 0.15)) * (faded ? FADE : sel ? 0.5 : 1),
+          // lab.heat (4 Dec, the agreements heat map): the fill's opacity itself.
+          fillOpacity: (lab.heat ?? (lab.hatch ? 0.1 : lab.outline ? 0.06 : (lab.colour ? (lab.solid ? 0.75 : lab.soil ? 0.3 : 0.55) : 0.15))) * (faded ? FADE : sel ? 0.5 : 1),
           // An area with nothing on it (12 Nov): its line as faint as its fill, not solid white.
           // 20 Nov: a selected area keeps its own edge; its white line is drawn inside it (below).
           // lab.edge (20 Nov): the area's line in that colour whatever its fill (an area with a cover set keeps its line).
@@ -319,7 +350,7 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
       }
     });
     showChips();
-    ringsOf(record?.meta?.geometry?.out).forEach((ring) => {
+    ringsOf(recordOutline(record)).forEach((ring) => {
       const path = ring.map(([lng, lat]) => ({ lat, lng }));
       path.forEach((q) => bounds.extend(q));
       drawn.current.push(new g.Polyline({ map: m, path: [...path, path[0]], strokeOpacity: 0, clickable: false, zIndex: 3,
@@ -349,9 +380,19 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
       fitted.current = fitKey;
       // Her areas sit in the part above the card (the card covers the lower part of the screen).
       const full = height === '100%';
-      m.fitBounds(target, full ? { top: 80, left: fitSide, right: fitSide, bottom: fitBottom ?? Math.round(window.innerHeight * 0.6) } : 16);
-      // closer (3 Dec): a little past the fit, the outer edges just off the screen rather than empty map around them.
-      if (closer) g.event.addListenerOnce(m, 'idle', () => m.setZoom(m.getZoom() + closer));
+      const pad = full ? { top: 80, left: fitSide, right: fitSide, bottom: fitBottom ?? Math.round(window.innerHeight * 0.6) } : 16;
+      // fly (3 Dec, Members ⇄ G2): another box than the last one fitted (the union's ⇄ a member's) glides there.
+      const box = fitTo ? `${fitTo.south}:${fitTo.west}:${fitTo.north}:${fitTo.east}` : null;
+      const glide = fly && full && box && lastBox.current && lastBox.current !== box;
+      lastBox.current = box;
+      if (glide) {
+        const v = fitView(g, target, pad, m.getDiv().clientWidth, m.getDiv().clientHeight);
+        flyTo(m, { center: v.center, zoom: v.zoom + closer });
+      } else {
+        m.fitBounds(target, pad);
+        // closer (3 Dec): a little past the fit, the outer edges just off the screen rather than empty map around them.
+        if (closer) g.event.addListenerOnce(m, 'idle', () => m.setZoom(m.getZoom() + closer));
+      }
     }
   };
   useEffect(draw, [record, labels, selected, focus, onSelect, height, fitBottom, center, zoom, chipsOff, fitTo, closer, plain, labelZoom]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -364,8 +405,10 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
   useEffect(() => () => { drawn.current.forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; }); }, []);
   return (
     <div style={{ height, width: '100%', background: '#25361f' }} aria-label="Map of your areas">
-      <GoogleMap mapContainerStyle={{ height: '100%', width: '100%' }} options={G_OPTIONS}
-        onLoad={(m) => { map.current = m; m.setZoom(17); m.setCenter({ lat: 11.878671, lng: 78.964561 }); m.addListener('zoom_changed', showChips); draw(); }} onUnmount={() => { map.current = null; }} />
+      <SharedGoogleMap style={{ height: '100%', width: '100%' }} options={G_OPTIONS} listeners={{ zoom_changed: showChips }}
+        onLoad={(m) => { map.current = m; m.setZoom(17); m.setCenter({ lat: 11.878671, lng: 78.964561 }); draw(); }}
+        onResume={(m) => { map.current = m; draw(); }}
+        onPark={() => { drawn.current.forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; }); drawn.current = []; map.current = null; }} />
     </div>
   );
 }
@@ -406,7 +449,7 @@ function LeafletAreaMap({ record, labels = {}, height = 220, selected = null, fo
       if (lab.hatch) hatchPattern();
       const layer = L.geoJSON(z.geometry, { style: lab.hatch
         ? { color: '#F1F5F9', weight: 2, opacity: faded ? FADE : 1, fillColor: 'url(#nila-hatch)', fillOpacity: faded ? FADE : 1 }
-        : { color: lab.edge || colour, weight: 1.5, ...(lab.dashed && !sel ? { dashArray: '6 4', weight: 2 } : {}), opacity: sel || lab.edge ? (faded ? FADE : 1) : (lab.colour ? 1 : 0.15) * (faded ? FADE : 1), fillColor: colour, fillOpacity: (lab.outline ? 0.06 : lab.colour ? (lab.solid ? 0.75 : lab.soil ? 0.3 : 0.55) : 0.15) * (faded ? FADE : sel ? 0.5 : 1) } });
+        : { color: lab.edge || colour, weight: 1.5, ...(lab.dashed && !sel ? { dashArray: '6 4', weight: 2 } : {}), opacity: sel || lab.edge ? (faded ? FADE : 1) : (lab.colour ? 1 : 0.15) * (faded ? FADE : 1), fillColor: colour, fillOpacity: (lab.heat ?? (lab.outline ? 0.06 : lab.colour ? (lab.solid ? 0.75 : lab.soil ? 0.3 : 0.55) : 0.15)) * (faded ? FADE : sel ? 0.5 : 1) } });
       // A joined group whatever its fill (a hatched one still to set too): its parts without their own line.
       if (joined && !lab.dashed) layer.setStyle({ opacity: 0 });
       layer.addTo(group);
@@ -439,7 +482,7 @@ function LeafletAreaMap({ record, labels = {}, height = 220, selected = null, fo
       if (onSelect) layer.on('click', () => onSelect(selected === tapTo ? null : tapTo));
       if (!lab.hide && !chipsOff) layer.bindTooltip(labelEl(lab.text, lab.sub), { permanent: true, direction: 'center', className: 'nila-area-label' });
     });
-    const out = record?.meta?.geometry?.out;
+    const out = recordOutline(record);
     if (out) L.geoJSON(out, { interactive: false, style: { color: '#F1F5F9', weight: 1.5, dashArray: '6 4', fill: false } }).addTo(map);
     // 17 Nov: focused areas (a tapped tile or areas tapped on the map): the map zooms to them, above the half-open card.
     if (focused.length) map.fitBounds(L.featureGroup(focused).getBounds(), { paddingTopLeft: [24, 80], paddingBottomRight: [24, fitBottom ?? Math.round(window.innerHeight * 0.55)] });

@@ -50,7 +50,7 @@ import { clearRecoverScan, markRecover, markRecoverScan, useInviteLink, useKeypa
 import { PHONE_KEY_TEXTS } from '../wallet/phoneKeyTexts';
 import CameraView from '../shell/CameraView';
 import DeskCard from '../shell/DeskCard';
-import { formerMember } from './AddMember';
+import { formerMember, scannedNewMember } from './AddMember';
 import { JOIN_TEXTS } from './joinTexts';
 import { Bouncing } from '../register/RegFrame';
 
@@ -333,10 +333,13 @@ export default function MemberStatus({ id, go }) {
               <span style={{ color: C.muted }}>Bring cash to the office</span>
               <Stepper value={bring} set={setBring} min={0} unit="₹" label="Rupees to invest" />
               {desk.data && bring > desk.data.room && <span style={{ color: C.coral }}>{overRoom(desk.data, bring)}</span>}
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button type="button" style={btn(bring >= 1)} disabled={bring < 1 || (desk.data && bring > desk.data.room)} onClick={() => setStep('count')}>Photo count</button>
-                <button type="button" style={btn(false)} disabled>Cash teller · soon</button>
-              </div>
+              {/* 4 Dec: above the room, the count buttons are hidden; the line above says why. */}
+              {!(desk.data && bring > desk.data.room) && (
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button type="button" style={btn(bring >= 1)} disabled={bring < 1} onClick={() => setStep('count')}>Photo count</button>
+                  <button type="button" style={btn(false)} disabled>Cash teller · soon</button>
+                </div>
+              )}
             </>
           )}
           {act && (
@@ -422,7 +425,8 @@ export default function MemberStatus({ id, go }) {
           <button type="button" style={{ ...btn(), flex: 'none', width: '100%', background: C.accent, color: C.ink, margin: '16px 0' }}
             onClick={() => go(`tasks/border/${m.job}`)}>Finish the land title job</button>
         )}
-        {!m.titleId && !m.lands?.length && !m.job && (m.keypadId || m.formerTitle != null) && (
+        {/* 6 Dec: also a joined smartphone member who never had a title (no border job yet): her account to the field points. */}
+        {!m.titleId && !m.lands?.length && !m.job && (m.keypadId || m.formerTitle != null || (/^C/.test(m.address || '') && m.address !== s?.stellarAddress)) && (
           <button type="button" style={{ ...btn(), flex: 'none', width: '100%', background: C.accent, color: C.ink }}
             onClick={() => {
               if (m.keypadId) return go(`tasks/member/${m.keypadId}/points`);
@@ -437,6 +441,11 @@ export default function MemberStatus({ id, go }) {
                 const phone = c.phone || m.phone || '';
                 formerMember({ ...m, name, phone });
                 return go(c.name && phoneOk(phone) ? 'tasks/member/qr/points' : 'tasks/member/qr');
+              }
+              // 6 Dec: a joined member without a title: as the Add a member scan of her account (name, number, points).
+              if (m.formerTitle == null && /^C/.test(m.address || '')) {
+                scannedNewMember({ account: m.address, polygon: '', join: null });
+                return go('tasks/member/qr');
               }
               return go('tasks/member');
             }}>Make a new land title</button>
@@ -584,12 +593,19 @@ function PhoneStatus({ address, onScan, onCancel }) {
   const qc = useQueryClient();
   const { k, r, waiting } = useRecovery(address);
   const rec = useRecoverPhone(k?.id);
+  const { data: cfg } = useStellarConfig();
+  const signer = useQuery({
+    queryKey: ['stellar', 'signerKind', address], enabled: !!cfg && /^C/.test(address || ''), staleTime: 300_000,
+    queryFn: async () => { const v = await readContract(cfg, address, 'signer', []).catch(() => null); return Array.isArray(v) ? v[0] : null; },
+  });
+  const hasPhoneKey = signer.data === 'P256';
   // Recover on this phone (plan 054 §5): this leader's app recovers only after scanning the new phone's QR.
   const scan = r === 'needed' && wantsRecoverScan(k.id) && !!k.signer;
   if (r === 'pending') return <Row k="Phone" v={`Phone recovery · works from ${when(k.recovery.at)}`} />;
   // Plan 054: after Recover on this phone's SMS, the same two buttons as Join: the new phone's QR, or the code.
   if (k && wantsRecoverScan(k.id) && (waiting || r === 'needed')) return <RecoverChoice k={k} onScan={onScan} onCancel={onCancel} />;
-  if (waiting) return <Row k="Phone" v="SMS sent · waiting for the new phone" />;
+  // 6 Dec: not when her account already has a phone key and no recovery is under way (the link was never needed).
+  if (waiting && !(hasPhoneKey && !k?.recovery?.state)) return <Row k="Phone" v="SMS sent · waiting for the new phone" />;
   if (r !== 'needed') return null;
   return (
     <>
