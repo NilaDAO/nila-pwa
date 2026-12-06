@@ -12,7 +12,7 @@ import { useState } from 'react';
 import { ContactBookCard, SignersCard, UnionKeyQr, UnionKeyScan, VoucherPrices } from '../union/UnionCards';
 import { C, FONT, R } from '../shell/tokens';
 import { ChevronIcon } from '../shell/icons';
-import { AccountCard, Card, CardButton, CropLangCard, NotificationsCard, ResetCard, SwitchRow, UnionCard } from '../shell/SettingsParts';
+import { AccountCard, Card, CardButton, NotificationsCard, ResetCard, SwitchRow, UnionCard } from '../shell/SettingsParts';
 
 /** The board's identity-check row inside the union card: K1 #leader; "Checked" once fx_pool.id_checked. */
 // title / todo (4 Nov): the same row for her land title's Land check ("Waiting" while a sheet is pending).
@@ -55,7 +55,6 @@ export default function LeaderSettings({ onBack, onIdCheck, onIdLeader, onOffers
         </Card>
       )}
 
-      <CropLangCard />
       <NotificationsCard />
       <AccountCard />
       <ResetCard leader />

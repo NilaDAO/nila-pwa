@@ -14,7 +14,7 @@ import { TxScreens, useSorobanTx } from '../stellar/TxStatus';
 import { useLpStatus } from '../anchor/hooks';
 import { HOLD_REASONS, typeName, useMyMachine, useRates } from '../machine/hooks';
 import { inr } from '../plan/ui';
-import { AccountCard, Card, CardButton, ConfirmCard, CropLangCard, NotificationsCard, ResetCard, Row, SwitchRow, Text, UnionCard, useUnionInfo } from './SettingsParts';
+import { AccountCard, Card, CardButton, ConfirmCard, NotificationsCard, ResetCard, Row, SwitchRow, Text, UnionCard, useUnionInfo } from './SettingsParts';
 import { C, FONT } from './tokens';
 import { assisted } from '../loan/MyShares';
 import { IdentityRow } from '../leader/LeaderSettings';
@@ -167,7 +167,6 @@ export default function Settings({ onBack, onIdCheck, onOffers }) {
   return (
     <MapCard style={{ padding: '0 8px', fontFamily: FONT, color: C.text, display: 'flex', flexDirection: 'column', gap: 16 }} header={{ title: 'Settings', onBack, settings: false }}>
       <UnionCard extra={<MemberIdentity onIdCheck={onIdCheck} />} />
-      <CropLangCard />
       <NotificationsCard />
       <ModeCard />
       <LpCard onIdCheck={onIdCheck} onOffers={onOffers} />
