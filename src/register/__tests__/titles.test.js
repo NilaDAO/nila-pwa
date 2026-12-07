@@ -12,9 +12,14 @@ test('no Polygon wallet: the Stellar title decides', () => {
   expect(useTitleCount(undefined, 'CABC')).toMatchObject({ count: 1, polygon: 0, stellar: 1, loading: false });
 });
 
-test('a Polygon wallet still waits for its read', () => {
-  mockLegacy = { data: undefined, isError: false }; mockSt = { data: 1, isError: false };
+test('a Polygon wallet still waits for its read when Stellar shows no title', () => {
+  mockLegacy = { data: undefined, isError: false }; mockSt = { data: 0, isError: false };
   expect(useTitleCount('0xabc', 'CABC')).toMatchObject({ count: undefined, loading: true, failed: [] });
+});
+
+test('a Stellar title opens the app while Polygon still reads (hanging RPC)', () => {
+  mockLegacy = { data: undefined, isError: false }; mockSt = { data: 1, isError: false };
+  expect(useTitleCount('0xabc', 'CABC')).toMatchObject({ count: 1, loading: false, failed: [], pendingOther: false });
 });
 
 test('a failed Polygon read with no Stellar title is unknown, not 0', () => {

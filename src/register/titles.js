@@ -17,9 +17,11 @@ export function useTitleCount(evm, stellarAddress) {
     !!stellarAddress && stellar === undefined && st.isError && 'stellar'].filter(Boolean);
   const pending = (polygon === undefined && !failed.includes('polygon')) || (stellar === undefined && !failed.includes('stellar'));
   const known = [polygon, stellar].filter((v) => v !== undefined);
-  const count = pending ? undefined : known.some((v) => v >= 1) ? Math.max(...known) : failed.length ? undefined : 0;
+  // A title on one chain is enough while the other still reads (7 Dec, T2 row 26: a hanging Polygon RPC held a Stellar
+  // title holder on the loader); only "no title" needs both answers.
+  const count = known.some((v) => v >= 1) ? Math.max(...known) : pending || failed.length ? undefined : 0;
   const retry = () => { if (failed.includes('polygon')) legacy.refetch?.(); if (failed.includes('stellar')) st.refetch?.(); };
-  return { count, polygon, stellar, loading: count === undefined, failed: count === undefined ? failed : [], pendingOther: pending, retry, legacy };
+  return { count, polygon, stellar, loading: count === undefined, failed: count === undefined ? failed : [], pendingOther: count === undefined && pending, retry, legacy };
 }
 
 /** Query keys to refresh once a title may have arrived (R14). */
