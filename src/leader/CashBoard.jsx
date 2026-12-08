@@ -32,6 +32,7 @@ import CashAhead from './CashAhead';
 import { useUnionMembers } from './unionMembers';
 import { timeLeft } from '../shell/timeLeft';
 import { useDeskRoom } from '../loan/deskRoom';
+import { InfoFooter } from '../plan/ActivePlan';
 
 const U = 10_000_000n;
 const inr = (v) => `₹${Math.round(v).toLocaleString('en-IN')}`;
@@ -165,6 +166,14 @@ function Adjust({ cash, dir, onClose }) {
   const max = usdc ? Math.min(myUsdc, usdcCap) : dir === 'deposit' ? mine : fromRainy ? Math.floor(cash.rainy) : Math.floor(cash.free);
   const a = Math.min(amount, max);
   const inrOf = (x) => (usdc ? Math.floor(x * (rate || 0)) : x);
+  // 8 Dec: an amount held at 0 says why, in the info panel above the bottom bar (the stepper alone looked unresponsive).
+  const [noteShut, setNoteShut] = useState(null);
+  const zeroNote = max > 0 ? null
+    : usdc ? (myUsdc <= 0 ? 'You hold no USDC to deposit.' : null)
+    : dir === 'deposit' ? (s?.stellarAccount?.nin?.balanceFailed ? null : 'You hold no nIN to deposit. Counted cash never goes into the treasury.')
+    : fromRainy ? 'The rainy day fund is empty.'
+    : cash.treasury <= 0 ? 'The union treasury is empty.'
+    : `Nothing to withdraw: the cash at the office (${inr(cash.atHand)}) is more than the union treasury (${inr(cash.treasury)}).`;
   if (tx.status !== 'idle') return <Over><TxScreens tx={tx} onClose={() => { tx.reset(); onClose(); }} onRetry={() => tx.retry()} /></Over>;
   const goUsdc = () => tx.run({
     label: `Deposit ${a} USDC`,
@@ -210,6 +219,7 @@ function Adjust({ cash, dir, onClose }) {
       </div>
       <button type="button" disabled={!a || !tx.ready || (usdc && !rate)} style={{ ...primary, opacity: !a || !tx.ready || (usdc && !rate) ? 0.5 : 1 }} onClick={go}>
         {usdc ? `Deposit ${a} USDC` : dir === 'deposit' ? `Deposit ${inr(a)}` : `Withdraw ${inr(a)}`}</button>
+      {zeroNote && noteShut !== zeroNote && <InfoFooter tone="warn" text={zeroNote} onClose={() => setNoteShut(zeroNote)} />}
     </>
   );
 }
