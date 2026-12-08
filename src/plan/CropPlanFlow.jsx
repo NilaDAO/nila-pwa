@@ -344,6 +344,12 @@ export function maybeGrowing(record, zone, today = new Date()) {
     return age >= 0 && age <= 28;
   });
 }
+/** The planting day the satellite found (sos of the open cycle) for these zones, the earliest; null when none. */
+export function plantedOn(record, zones) {
+  const d = (Array.isArray(record?.cycles) ? record.cycles : [])
+    .filter((c) => zones.includes(c.zone_id) && !c.eos && c.sos).map((c) => String(c.sos).slice(0, 10)).sort()[0];
+  return d ? new Date(`${d}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) : null;
+}
 const agoText = (n) => (n <= 0 ? 'today' : n === 1 ? 'yesterday' : n < 14 ? `${n} days ago` : `${Math.round(n / 7)} weeks ago`);
 
 export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
@@ -975,10 +981,13 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
         ) : picked.length && emptyAsk ? (
           <div role="alertdialog" aria-label="The satellite sees a crop growing here" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {/* 8 Dec: with several areas selected, name the ones the satellite sees growing. */}
-            <h1 style={{ fontSize: 16, fontWeight: 700, textAlign: 'center', margin: 0 }}>The satellite sees a crop growing{picked.length > 1 && emptyAsk.zones?.length
+            <h1 style={{ fontSize: 16, fontWeight: 700, textAlign: 'center', margin: 0 }}>The satellite sees a crop{picked.length > 1 && emptyAsk.zones?.length
               ? ` on ${emptyAsk.zones.map(areaName).join(', ')}` : ' here'}</h1>
-            <p style={{ margin: 0, textAlign: 'center' }}>{emptyAsk.reason}</p>
-            <p style={{ margin: 0, textAlign: 'center' }}>Set it as Empty only if the crop is being harvested now or is already gone.</p>
+            {/* 8 Dec: the planting day the satellite found, and a question rather than a warning. */}
+            {plantedOn(record, emptyAsk.zones || picked.flatMap(groupOf)) && (
+              <p style={{ margin: 0, textAlign: 'center' }}>Planted around {plantedOn(record, emptyAsk.zones || picked.flatMap(groupOf))}.</p>)}
+            <p style={{ ...muted, margin: 0, textAlign: 'center' }}>{emptyAsk.reason}</p>
+            <p style={{ margin: 0, textAlign: 'center' }}>Can you check? If it is harvested or gone, the area is empty.</p>
             <div style={{ display: 'flex', gap: 8 }}>
               <button type="button" onClick={() => setEmptyAsk(null)} style={secondaryBtn}>Cancel</button>
               <button type="button" onClick={() => pickCover('empty', true)} style={{ ...secondaryBtn, background: C.accent, color: C.ink }}>It is empty</button>
