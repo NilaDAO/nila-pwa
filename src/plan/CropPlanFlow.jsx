@@ -987,10 +987,17 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
               if (!n) return 'the land is';
               return n.length === 1 ? `${n[0]} is` : `${n.slice(0, -1).join(', ')} and ${n.at(-1)} are`;
             })()} ready to grow new crops.</h1>
-            <p style={{ margin: 0, textAlign: 'center' }}>{plantedOn(record, emptyAsk.zones || picked.flatMap(groupOf))
-              ? `The record shows a crop growing here since ${plantedOn(record, emptyAsk.zones || picked.flatMap(groupOf))}.`
-              : 'The record shows a crop growing here.'}</p>
-            <p style={{ ...muted, margin: 0, textAlign: 'center' }}>{emptyAsk.reason}</p>
+            {/* 8 Dec: one sentence: since when the record shows the crop, and its last image. */}
+            <p style={{ margin: 0, textAlign: 'center' }}>{(() => {
+              const zs = emptyAsk.zones || picked.flatMap(groupOf);
+              const since = plantedOn(record, zs);
+              const ages = zs.map((z) => seesCrop(record, z)).filter((x) => x != null);
+              const last = ages.length ? agoText(Math.min(...ages)) : null;
+              if (since && last) return `The record shows a crop growing here since ${since}, and a full crop on its last image, ${last}.`;
+              if (since) return `The record shows a crop growing here since ${since}.`;
+              if (last) return `The record shows a full crop here on its last image, ${last}.`;
+              return emptyAsk.reason;
+            })()}</p>
             <div style={{ display: 'flex', gap: 8 }}>
               <button type="button" onClick={() => setEmptyAsk(null)} style={secondaryBtn}>Change to a crop</button>
               <button type="button" onClick={() => pickCover('empty', true)} style={{ ...secondaryBtn, background: C.accent, color: C.ink }}>Leave empty</button>
