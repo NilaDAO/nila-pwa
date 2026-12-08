@@ -979,11 +979,14 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
         {picked.length && emptyAsk?.checking ? (
           <p role="status" style={{ ...muted, textAlign: 'center' }}>Checking the satellite images…</p>
         ) : picked.length && emptyAsk ? (
-          <div role="alertdialog" aria-label="Check with the farmer: is this land empty?" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div role="alertdialog" aria-label="Please check with the farmer if the land is ready to grow new crops." style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {/* 8 Dec: with several areas selected, name the ones the satellite sees growing. */}
             {/* 8 Dec: a question for the leader to ask the farmer; the record's crop and since when. */}
-            <h1 style={{ fontSize: 16, fontWeight: 700, textAlign: 'center', margin: 0 }}>Check with the farmer: is {picked.length > 1 && emptyAsk.zones?.length
-              ? emptyAsk.zones.map(areaName).join(', ') : 'this land'} empty?</h1>
+            <h1 style={{ fontSize: 16, fontWeight: 700, textAlign: 'center', margin: 0 }}>Please check with the farmer if {(() => {
+              const n = picked.length > 1 && emptyAsk.zones?.length ? emptyAsk.zones.map(areaName) : null;
+              if (!n) return 'the land is';
+              return n.length === 1 ? `${n[0]} is` : `${n.slice(0, -1).join(', ')} and ${n.at(-1)} are`;
+            })()} ready to grow new crops.</h1>
             <p style={{ margin: 0, textAlign: 'center' }}>{plantedOn(record, emptyAsk.zones || picked.flatMap(groupOf))
               ? `The record shows a crop growing here since ${plantedOn(record, emptyAsk.zones || picked.flatMap(groupOf))}.`
               : 'The record shows a crop growing here.'}</p>
