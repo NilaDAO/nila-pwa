@@ -1,3 +1,5 @@
+// The shared map reads the union office from Stellar (8 Dec); not needed for the stripes.
+jest.mock('../../union/office', () => ({ useUnionOffice: () => null }));
 import { stripes } from '../AreaMap';
 
 const sq = (x0, y0, d) => [[x0, y0], [x0 + d, y0], [x0 + d, y0 + d], [x0, y0 + d], [x0, y0]];
