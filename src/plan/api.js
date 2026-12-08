@@ -65,6 +65,8 @@ export function planClient(signer) {
   const call = signedCall(signer);
   return {
     makePlan: (landId, intake, extra = {}) => call('POST', '/plan/jobs', { land_id: landId, intake, ...extra }),
+    // 8 Dec: Empty on areas the satellite may see growing: {zones: {zone: {verdict, reason, last}}} (Haiku on the node).
+    emptyCheck: (landId, zones) => call('POST', '/plan/empty-check', { land_id: landId, zones }),
     job: (jobId) => call('GET', `/plan/jobs/${jobId}`),
     latest: (landId) => call('GET', `/plan/land/${landId}`),
     // Extend, not update (25 Oct): the land's approved plans in order, a waiting extension, the cycles to add.
