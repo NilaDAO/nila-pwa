@@ -990,7 +990,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
             <p style={{ ...muted, margin: 0, textAlign: 'center' }}>{emptyAsk.reason}</p>
             <div style={{ display: 'flex', gap: 8 }}>
               <button type="button" onClick={() => setEmptyAsk(null)} style={secondaryBtn}>Change to a crop</button>
-              <button type="button" onClick={() => pickCover('empty', true)} style={{ ...secondaryBtn, background: C.accent, color: C.ink }}>Leave empty (recently harvested)</button>
+              <button type="button" onClick={() => pickCover('empty', true)} style={{ ...secondaryBtn, background: C.accent, color: C.ink }}>Leave empty</button>
             </div>
           </div>
         ) : picked.length ? (
