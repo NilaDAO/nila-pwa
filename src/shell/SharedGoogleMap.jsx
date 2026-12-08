@@ -18,15 +18,14 @@ let map = null;
 let div = null;
 let officeMark = null;   // the union office (8 Dec, executive decision: the same marker on every map); stays on the one map
 
-// A small dark disc with a white house: the union office, the same on every screen.
-const OFFICE_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F1F5F9" stroke-width="2.2" '
+// A white house (8 Dec: the icon only): the union office, the same on every screen.
+const OFFICE_SVG = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#F1F5F9" stroke-width="2.2" '
   + 'stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg>';
 function placeOffice(g, at) {
   if (!map || !at || !g?.marker?.AdvancedMarkerElement) return;
   if (officeMark) { officeMark.position = at; return; }
   const el = document.createElement('div');
-  el.style.cssText = 'width:30px;height:30px;border-radius:50%;background:#1F2733;border:2px solid #F1F5F9;'
-    + 'display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.45)';
+  el.style.cssText = 'display:flex;filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))';   // readable on any imagery
   el.innerHTML = OFFICE_SVG;
   el.title = 'Union office';
   officeMark = new g.marker.AdvancedMarkerElement({ map, position: at, content: el, zIndex: 0 });
