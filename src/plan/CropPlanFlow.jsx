@@ -17,7 +17,7 @@ import { COWS, LAND_ROLE, mergedPlan, qkPlan, useAcceptPlan, useApprovePlan, use
 import { CheckRow, Choice, Notice, Primary, Section, Sheet, Steps, inr, muted } from './ui';
 import { Sheet as BaseSheet } from './ui';
 import { BasisDrawer, BasisList, Drawer, InfoButton } from './Drawer';
-import { useMintCropShares } from './mint';
+import { useChangeUntil, useMintCropShares } from './mint';
 import { NoticeScreen, TxScreens } from '../stellar/TxStatus';
 import MoneyChart, { repayment } from './MoneyChart';
 import { areasOf, summarize, useFieldRecord } from './record';
@@ -400,6 +400,8 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
   const submit = useSubmitIntake(landId);
   const accept = useAcceptPlan(landId);
   const mint = useMintCropShares();
+  // 8 Dec: an approved plan may be changed for 14 days from its agreements' mint on chain.
+  const changeUntil = useChangeUntil(current.data?.approval?.decision === 'approve' ? current.data?.id : undefined, true);
   const approve = useApprovePlan();
   // Assist mode: the leader accepts, approves and makes the crop agreements in one go (no separate L12); sign later
   // (plan 050, 15 Nov): with no scan, her consent is the codes her phone signs at a later scan of her QR (G2). The leader's own plan likewise (29 Oct): the leader's "I accept"
@@ -1512,13 +1514,13 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
         }).map((sh) => ({ zones: sh.zones || [sh.zone], crop: sh.crop, sow: sh.from_date }))} />}
         {/* 8 Dec: within 14 days of being made, the approved plan can still be changed (leader, or the member in self mode). */}
         {(() => {
-          const from = Number(current.data?.plan?.window_from || current.data?.created_at || 0);
-          const until = from ? new Date((from + 14 * 86400) * 1000) : null;
-          if (!(forLand || self) || !until || Date.now() > until.getTime() || chainQ.data?.pending || pastYear != null) return null;
+          const w = changeUntil.data;
+          if (!(forLand || self) || !w?.open || chainQ.data?.pending || pastYear != null) return null;
+          const until = w.until;
           return (
             <>
               <button type="button" onClick={() => { setArea(null); setEditApproved(true); }} style={{ ...secondaryBtn, width: '100%', flex: 'none', marginTop: 14, fontSize: 14, fontFamily: 'inherit' }}>Change the plan</button>
-              <p style={{ ...muted, margin: '6px 0 0', textAlign: 'center' }}>{`Until ${until.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}. Areas with a crop agreement already taken up stay as they are. A changed plan is approved again.`}</p>
+              <p style={{ ...muted, margin: '6px 0 0', textAlign: 'center' }}>{`${until ? `Until ${until.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}. ` : ''}Areas with a crop agreement already taken up stay as they are. A changed plan is approved again.`}</p>
             </>
           );
         })()}

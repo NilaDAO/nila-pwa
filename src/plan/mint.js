@@ -6,6 +6,7 @@
 // `check` (her CP12 too) reads which of her crop agreements are made: attested on Stellar first (the attester copies only
 // minted FoodTokens; one quick read each, 25 Oct), Polygon balances only for the rest.
 import { useCallback, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { ethers } from 'ethers';
 import { useProvider } from '../hooks/useWallet.ts';
 import { useNilaSigner } from '../wallet/signer';
@@ -169,4 +170,31 @@ export function useMintCropShares() {
   }, [api, provider, holderOf, cfg]);
 
   return { ...state, run, check };
+}
+
+/** 8 Dec: until when an approved plan may be changed: 14 days from its crop agreements' making, read on chain. The node
+ *  names each agreement's mint block; this checks on Polygon that the token's TokenMinted is in that block and takes
+ *  the block's time (a block the chain does not confirm counts for nothing). Nothing minted yet: open (null `until`,
+ *  `open` true). One read when the plan opens, no polling. */
+export function useChangeUntil(planId, enabled) {
+  const api = usePlanClient();
+  const provider = useProvider();
+  return useQuery({
+    queryKey: ['plan-window', planId],
+    enabled: !!(enabled && planId && provider),
+    staleTime: 10 * 60 * 1000,
+    queryFn: async () => {
+      const { agreements = [] } = await api.window(planId);
+      const ft = new ethers.Contract(FOODTOKEN, foodTokenAbi, provider);
+      const times = await Promise.all(agreements.filter((a) => a.block).map(async (a) => {
+        const logs = await ft.queryFilter(ft.filters.TokenMinted(BigInt(a.token_id)), a.block, a.block);
+        if (!logs.length) return null;
+        return (await provider.getBlock(a.block))?.timestamp ?? null;
+      }));
+      const ok = times.filter(Boolean);
+      if (!ok.length) return { open: true, until: null };
+      const until = new Date((Math.min(...ok) + 14 * 86400) * 1000);
+      return { open: Date.now() <= until.getTime(), until };
+    },
+  });
 }

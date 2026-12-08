@@ -98,6 +98,8 @@ export function planClient(signer) {
     revise: (planId, note, changes = {}, remove = []) => call('POST', `/plan/${planId}/revise`, { note, changes, remove }),
     approve: (planId, decision, reason, note) => call('POST', `/plan/${planId}/approve`, { decision, reason, note }),
     mintList: (planId) => call('GET', `/plan/${planId}/mint`),
+    // 8 Dec: the approved plan's first agreements with their Polygon mint blocks (checked on chain by the app).
+    window: (planId) => call('GET', `/plan/${planId}/window`),
     gas: (planId) => call('POST', `/plan/${planId}/gas`, {}),
     // P6 / O13: the 8 machine photos of L13 → their hash for machinery.register_machine.
     // Plan 058: machine work by code (the owner's side): the member by number, the code SMS, the code back, his signature.
