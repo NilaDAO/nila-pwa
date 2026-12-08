@@ -133,7 +133,7 @@ export default function RouteToField({ fields, office, onBack }) {
   return (
     <MapCard full={false} header={{ title: T.title, onBack }}
       map={<RouteMap fields={groups} sel={sel} route={route} walkFrom={walkFrom} walkTo={edge}
-        office={start && start === office ? office : null} me={me} near={inside} />}
+        office={office} me={me} near={inside} />}
       style={{ fontFamily: FONT, color: C.text, fontSize: 14, lineHeight: 1.5 }}>
       <div style={{ padding: '0 14px', display: 'flex', flexDirection: 'column', gap: 12 }}>
         {groups.length > 1 && (
