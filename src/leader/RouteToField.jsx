@@ -35,7 +35,7 @@ const paths = (g) => (g?.type === 'Polygon' ? [g.coordinates] : g?.type === 'Mul
   .map((poly) => poly.map((ring) => ring.map(([lng, lat]) => ({ lat, lng }))));
 
 /** The map: her fields (the chosen one highlighted), the road route, the dashed walk line and the dots. */
-function RouteMap({ fields, sel, route, walkFrom, walkTo, office, me, near }) {
+function RouteMap({ fields, sel, route, walkFrom, walkTo, me, near }) {
   const { ok } = useFieldMapLoaded();
   const map = useRef(null);
   const drawn = useRef([]);
@@ -52,7 +52,7 @@ function RouteMap({ fields, sel, route, walkFrom, walkTo, office, me, near }) {
     if (walkFrom && walkTo) drawn.current.push(new g.Polyline({ map: m, path: [walkFrom, walkTo], clickable: false, strokeOpacity: 0,
       icons: [{ icon: { path: 'M 0,-1 0,1', strokeOpacity: 1, strokeColor: near ? GREEN : '#FFFFFF', strokeWeight: 3, scale: 3 }, offset: '0', repeat: '12px' }] }));
     if (g.marker?.AdvancedMarkerElement) {
-      if (office) drawn.current.push(new g.marker.AdvancedMarkerElement({ map: m, position: office, content: dot(C.accent) }));
+      // The union office: the shared map's own marker (SharedGoogleMap), as on every map.
       if (me) drawn.current.push(new g.marker.AdvancedMarkerElement({ map: m, position: me, content: dot('#3B82F6') }));
     }
     // Fit once per route (and per field): the route, the field and her dot; then she moves the map herself.
@@ -133,7 +133,7 @@ export default function RouteToField({ fields, office, onBack }) {
   return (
     <MapCard full={false} header={{ title: T.title, onBack }}
       map={<RouteMap fields={groups} sel={sel} route={route} walkFrom={walkFrom} walkTo={edge}
-        office={office} me={me} near={inside} />}
+        me={me} near={inside} />}
       style={{ fontFamily: FONT, color: C.text, fontSize: 14, lineHeight: 1.5 }}>
       <div style={{ padding: '0 14px', display: 'flex', flexDirection: 'column', gap: 12 }}>
         {groups.length > 1 && (

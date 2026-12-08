@@ -4,6 +4,7 @@
 // top holds it; the one underneath is parked (its shapes taken off, its view kept) and gets the map back, at the same
 // view, when the screen on top closes.
 import { useEffect, useRef } from 'react';
+import { useUnionOffice } from '../union/office';
 
 /** The map ID of the one map: '81119d65…' carries the plain style for Terrain; satellite is the same under any style. */
 export const SHARED_MAP_ID = '81119d6581b9e7e7a739d081';
@@ -15,6 +16,21 @@ const BASE = { mapTypeId: 'satellite', disableDefaultUI: true, gestureHandling: 
 
 let map = null;
 let div = null;
+let officeMark = null;   // the union office (8 Dec, executive decision: the same marker on every map); stays on the one map
+
+// A small dark disc with a white house: the union office, the same on every screen.
+const OFFICE_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F1F5F9" stroke-width="2.2" '
+  + 'stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg>';
+function placeOffice(g, at) {
+  if (!map || !at || !g?.marker?.AdvancedMarkerElement) return;
+  if (officeMark) { officeMark.position = at; return; }
+  const el = document.createElement('div');
+  el.style.cssText = 'width:30px;height:30px;border-radius:50%;background:#1F2733;border:2px solid #F1F5F9;'
+    + 'display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.45)';
+  el.innerHTML = OFFICE_SVG;
+  el.title = 'Union office';
+  officeMark = new g.marker.AdvancedMarkerElement({ map, position: at, content: el, zIndex: 0 });
+}
 const holders = [];   // the screens showing the map, the one on top last
 
 const own = (o) => { const { mapId, ...rest } = o || {}; return rest; };   // the map ID is set once, when the map is made
@@ -41,6 +57,10 @@ function park(h) {
 export default function SharedGoogleMap({ options, onLoad, onResume, onPark, listeners, style }) {
   const box = useRef(null);
   const latest = useRef({});
+  const office = useUnionOffice();
+  const officeRef = useRef(office);
+  officeRef.current = office;
+  useEffect(() => { placeOffice(window.google?.maps, office); }, [office]);
   latest.current = { options, onLoad, onResume, onPark, listeners };
   useEffect(() => {
     const g = window.google?.maps;
@@ -55,6 +75,7 @@ export default function SharedGoogleMap({ options, onLoad, onResume, onPark, lis
     if (top) park(top);
     holders.push(h);
     attach(h, true);
+    placeOffice(g, officeRef.current);
     return () => {
       const i = holders.indexOf(h);
       if (i < 0) return;
