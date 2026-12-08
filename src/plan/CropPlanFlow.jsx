@@ -903,15 +903,16 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
       let v = null;
       try { v = (await planApi.emptyCheck(landId, likely))?.zones; } catch { v = null; }
       if (v) {
-        const grow = likely.map((z) => v[z]).find((x) => x?.verdict === 'growing');
-        if (grow) { setEmptyAsk({ reason: grow.reason }); return; }
+        const growing = likely.filter((z) => v[z]?.verdict === 'growing');
+        if (growing.length) { setEmptyAsk({ reason: v[growing[0]].reason, zones: growing }); return; }
         const unclear = likely.some((z) => v[z]?.verdict === 'unclear');
         pickCover('empty', true, false);
         if (unclear) setEmptyNote('unclear');
         return;
       }
-      const ages = zs.map((z) => seesCrop(record, z)).filter((x) => x != null);
-      if (ages.length) { setEmptyAsk({ reason: `Its last image, from ${agoText(Math.min(...ages))}, shows a full crop on this area.` }); return; }
+      const seen = zs.filter((z) => seesCrop(record, z) != null);
+      const ages = seen.map((z) => seesCrop(record, z));
+      if (ages.length) { setEmptyAsk({ reason: `Its last image, from ${agoText(Math.min(...ages))}, shows a full crop on this area.`, zones: seen }); return; }
       pickCover('empty', true, false);
     };
     const pickCover = (key, sure = false, confirmed = sure) => {
@@ -973,7 +974,9 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
           <p role="status" style={{ ...muted, textAlign: 'center' }}>Checking the satellite images…</p>
         ) : picked.length && emptyAsk ? (
           <div role="alertdialog" aria-label="The satellite sees a crop growing here" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <h1 style={{ fontSize: 16, fontWeight: 700, textAlign: 'center', margin: 0 }}>The satellite sees a crop growing here</h1>
+            {/* 8 Dec: with several areas selected, name the ones the satellite sees growing. */}
+            <h1 style={{ fontSize: 16, fontWeight: 700, textAlign: 'center', margin: 0 }}>The satellite sees a crop growing{picked.length > 1 && emptyAsk.zones?.length
+              ? ` on ${emptyAsk.zones.map(areaName).join(', ')}` : ' here'}</h1>
             <p style={{ margin: 0, textAlign: 'center' }}>{emptyAsk.reason}</p>
             <p style={{ margin: 0, textAlign: 'center' }}>Set it as Empty only if the crop is being harvested now or is already gone.</p>
             <div style={{ display: 'flex', gap: 8 }}>
