@@ -501,6 +501,9 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
   const [emptyOk, setEmptyOk] = useState(() => new Set());
   const [emptyAsk, setEmptyAsk] = useState(null);   // { reason } the confirm on screen, or { checking: true }
   const [emptyNote, setEmptyNote] = useState(null);  // 'unclear': a short note after Empty was set
+  // 8 Dec (executive decision): an approved plan changed within 14 days of being made; its edit is a new version that is
+  // accepted and approved again (the node keeps areas with a crop agreement taken up as they are).
+  const [editApproved, setEditApproved] = useState(false);
   // The areas card (17 Nov): [down, nonce] — a pick moves it down or up even when it was dragged since.
   const [cardLow, setCardLow] = useState([false, 0]);
   const [picked, setPicked] = useState([]);
@@ -541,7 +544,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
     setChecked(new Set(Object.keys(current.data?.accepted || {})));
     if (!keepView.current) { setArea(null); setSeason(0); }
     keepView.current = false;
-    setPastYear(null); setTicks(new Set()); setPending({});
+    setPastYear(null); setTicks(new Set()); setPending({}); setEditApproved(false);
   }, [planId]); // eslint-disable-line react-hooks/exhaustive-deps
   // Approved: the chain as one plan (its seasons and shares, 25 Oct); a waiting extension shows as itself.
   const plan = current.data?.approval?.decision === 'approve' ? mergedPlan(chainQ.data, current.data) : current.data;
@@ -768,7 +771,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
   if (!forLand && !self && assisted() && !approved && !plan && !recordReady && !field.isLoading) return <Pending map={map} error={field.error} />;
   if (!forLand && !self && assisted() && !approved) return <AssistPlan map={map} name={name} waiting={plan?.status === 'accepted'} />;
   // An approved plan never goes back to editing or its accept screen (13 Nov: "See my plan" opened the editing view).
-  const at = approvedId && (step === 'plan' || step === 'terms') ? 'waiting'
+  const at = editApproved && approvedId ? 'plan' : approvedId && (step === 'plan' || step === 'terms') ? 'waiting'
     : step ?? (plan?.status === 'draft' ? 'plan' : plan?.status === 'accepted' ? 'waiting' : 'record');
   const back = (to) => () => setStep(to);
   // The member edits the plan (executive decision 16 Nov): a crop picked for an area in a season is saved at once, as
@@ -1153,7 +1156,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
     // the list) and the card shows their year as one row; nothing to switch on first. Each crop tapped fills the next free spot for its own grow length; the
     // row is sent once with Update (one change per season, per area), then the node recomputes and writes the pros
     // and cons for each area's whole year.
-    const editable = !readOnly && pastYear == null;
+    const editable = (!readOnly || (editApproved && approved)) && pastYear == null;
     const z0 = editSel[0];
       const bases = Object.fromEntries(editSel.map((z) => [z, rowOf(plan, z)]));
       const free0 = editSel.map((z) => bases[z].free0).filter(Boolean).sort().pop() || null;
@@ -1319,7 +1322,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
     return (
       <Sheet map={editable && record ? <AreaMap record={record} labels={labels} onSelect={toggle} fitBottom={Math.round(window.innerHeight / 2) + 72}
         chip="Tap areas to change" /> : map}
-        landName={name} bar={bar} resetKey={area || ''} onBack={back('why')}
+        landName={name} bar={bar} resetKey={area || ''} onBack={editApproved ? () => setEditApproved(false) : back('why')}
         // 19 Nov: as on the approved plan, no chip is on at first (the whole plan; the map shows the first season); a
         // chip tapped filters the chart and the table and shows its season on the map, tapped again it is off.
         tools={!area && chipsOn && <SeasonChips ss={ss} i={shown} on={gridSeason} onPick={(k) => { setSeason(k); setGridSeason((g) => (g === k ? null : k)); }} />}>
@@ -1507,6 +1510,18 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
           const t = Date.now();
           return sh.from_date && new Date(sh.from_date) <= t && (!sh.harvest || new Date(sh.harvest) >= t);
         }).map((sh) => ({ zones: sh.zones || [sh.zone], crop: sh.crop, sow: sh.from_date }))} />}
+        {/* 8 Dec: within 14 days of being made, the approved plan can still be changed (leader, or the member in self mode). */}
+        {(() => {
+          const from = Number(current.data?.plan?.window_from || current.data?.created_at || 0);
+          const until = from ? new Date((from + 14 * 86400) * 1000) : null;
+          if (!(forLand || self) || !until || Date.now() > until.getTime() || chainQ.data?.pending || pastYear != null) return null;
+          return (
+            <>
+              <button type="button" onClick={() => { setArea(null); setEditApproved(true); }} style={{ ...secondaryBtn, width: '100%', flex: 'none', marginTop: 14, fontSize: 14, fontFamily: 'inherit' }}>Change the plan</button>
+              <p style={{ ...muted, margin: '6px 0 0', textAlign: 'center' }}>{`Until ${until.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}. Areas with a crop agreement already taken up stay as they are. A changed plan is approved again.`}</p>
+            </>
+          );
+        })()}
       </Sheet>
     );
   }
