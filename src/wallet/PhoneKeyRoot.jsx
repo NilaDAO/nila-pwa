@@ -4,6 +4,7 @@
 // herself: her help QR (kind 2, or kind 4 with her signed set_union while the account is not made or names no union)
 // lets a leader's app act for her; her own node calls are signed with the key (plan/api.js signedCall).
 // No Polygon wallet: screens that need one (evmAddress) or a G key (senderAddress) get undefined.
+import { readFailed } from '../stellar/failed';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { SignerContext } from './signer';
@@ -75,6 +76,7 @@ export default function PhoneKeyRoot({ children }) {
   }, []);
 
   const ready = !!key && !!account;
+  const accountFailed = readFailed(state) && !state.data;
   const value = useMemo(() => ({
     ready,
     authenticated: true,
@@ -89,10 +91,10 @@ export default function PhoneKeyRoot({ children }) {
     signEvmTx: noEvm,
     signEvmMessage: noEvm,
     stellarAccount: state.data,
-    stellarAccountFailed: (state.isError && !state.data) || !!state.data?.nin?.balanceFailed,
+    stellarAccountFailed: accountFailed || !!state.data?.nin?.balanceFailed,
     // She sends nothing herself: the leader's app makes and joins her account from her help QR.
     stellarSetup: { status: 'success', run: () => {}, runAsync: async () => {}, joinUnion: async () => false },
-  }), [ready, error, key, account, signHash, signMessage, state.data, state.isError]);
+  }), [ready, error, key, account, signHash, signMessage, state.data, accountFailed]);
 
   let screen = children;
   if (error) screen = <RegFrame><p style={{ margin: 0, textAlign: 'center', color: '#94A3B8', fontSize: 14 }}>{T.noKey}</p></RegFrame>;

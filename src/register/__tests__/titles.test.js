@@ -36,3 +36,8 @@ test('a failed Stellar read is unknown too', () => {
   mockLegacy = { data: { titles: 0 }, isError: false }; mockSt = { data: undefined, isError: true };
   expect(useTitleCount('0xabc', 'CABC')).toMatchObject({ count: undefined, failed: ['stellar'] });
 });
+
+test('a Stellar read that failed stays failed while it retries (no loader loop)', () => {
+  mockLegacy = { data: { titles: 0 }, isError: false }; mockSt = { data: undefined, isError: false, errorUpdatedAt: 1765180000000 };
+  expect(useTitleCount('0xabc', 'CABC')).toMatchObject({ count: undefined, loading: true, failed: ['stellar'], pendingOther: false });
+});
