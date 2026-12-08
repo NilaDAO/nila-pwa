@@ -26,8 +26,18 @@ function placeOffice(g, at) {
   if (officeMark) { officeMark.position = at; return; }
   const el = document.createElement('div');
   el.style.cssText = 'display:flex;filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))';   // readable on any imagery
-  el.innerHTML = OFFICE_SVG;
   el.title = 'Union office';
+  // 8 Dec (executive decision): zoomed in (14 and up) a dot only, zoomed out the house.
+  const DOT = '<div style="width:10px;height:10px;border-radius:50%;background:#F1F5F9;border:2px solid #1F2733"></div>';
+  let shown = null;
+  const look = () => {
+    const house = (map.getZoom() ?? 0) < 14;
+    if (house === shown) return;
+    shown = house;
+    el.innerHTML = house ? OFFICE_SVG : DOT;
+  };
+  look();
+  map.addListener('zoom_changed', look);
   officeMark = new g.marker.AdvancedMarkerElement({ map, position: at, content: el, zIndex: 0 });
 }
 const holders = [];   // the screens showing the map, the one on top last
