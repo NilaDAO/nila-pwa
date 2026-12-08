@@ -981,18 +981,18 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
         {picked.length && emptyAsk?.checking ? (
           <p role="status" style={{ ...muted, textAlign: 'center' }}>Checking the satellite images…</p>
         ) : picked.length && emptyAsk ? (
-          <div role="alertdialog" aria-label="The satellite sees a crop growing here" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div role="alertdialog" aria-label="Check with the farmer: is this land empty?" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {/* 8 Dec: with several areas selected, name the ones the satellite sees growing. */}
-            <h1 style={{ fontSize: 16, fontWeight: 700, textAlign: 'center', margin: 0 }}>The satellite sees a crop{picked.length > 1 && emptyAsk.zones?.length
-              ? ` on ${emptyAsk.zones.map(areaName).join(', ')}` : ' here'}</h1>
-            {/* 8 Dec: the planting day the satellite found, and a question rather than a warning. */}
-            {plantedOn(record, emptyAsk.zones || picked.flatMap(groupOf)) && (
-              <p style={{ margin: 0, textAlign: 'center' }}>Planted around {plantedOn(record, emptyAsk.zones || picked.flatMap(groupOf))}.</p>)}
+            {/* 8 Dec: a question for the leader to ask the farmer; the record's crop and since when. */}
+            <h1 style={{ fontSize: 16, fontWeight: 700, textAlign: 'center', margin: 0 }}>Check with the farmer: is {picked.length > 1 && emptyAsk.zones?.length
+              ? emptyAsk.zones.map(areaName).join(', ') : 'this land'} empty?</h1>
+            <p style={{ margin: 0, textAlign: 'center' }}>{plantedOn(record, emptyAsk.zones || picked.flatMap(groupOf))
+              ? `The record shows a crop growing here since ${plantedOn(record, emptyAsk.zones || picked.flatMap(groupOf))}.`
+              : 'The record shows a crop growing here.'}</p>
             <p style={{ ...muted, margin: 0, textAlign: 'center' }}>{emptyAsk.reason}</p>
-            <p style={{ margin: 0, textAlign: 'center' }}>Can you check? If it is harvested or gone, the area is empty.</p>
             <div style={{ display: 'flex', gap: 8 }}>
-              <button type="button" onClick={() => setEmptyAsk(null)} style={secondaryBtn}>Cancel</button>
-              <button type="button" onClick={() => pickCover('empty', true)} style={{ ...secondaryBtn, background: C.accent, color: C.ink }}>It is empty</button>
+              <button type="button" onClick={() => setEmptyAsk(null)} style={secondaryBtn}>Change to a crop</button>
+              <button type="button" onClick={() => pickCover('empty', true)} style={{ ...secondaryBtn, background: C.accent, color: C.ink }}>Leave empty (recently harvested)</button>
             </div>
           </div>
         ) : picked.length ? (
