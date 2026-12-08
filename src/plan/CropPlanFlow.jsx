@@ -348,6 +348,8 @@ export function maybeGrowing(record, zone, today = new Date()) {
 export function plantedOn(record, zones) {
   const d = (Array.isArray(record?.cycles) ? record.cycles : [])
     .filter((c) => zones.includes(c.zone_id) && !c.eos && c.sos).map((c) => String(c.sos).slice(0, 10)).sort()[0];
+  // 8 Dec: a start older than 18 months (the longest crop, sugarcane) is a cycle whose harvest was never seen: no date.
+  if (d && (Date.now() - new Date(`${d}T00:00:00`)) / DAY_MS > 548) return null;
   return d ? new Date(`${d}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : null;   // with the year: a crop may stand over a year
 }
 const agoText = (n) => (n <= 0 ? 'today' : n === 1 ? 'yesterday' : n < 14 ? `${n} days ago` : `${Math.round(n / 7)} weeks ago`);
