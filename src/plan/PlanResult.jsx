@@ -180,8 +180,10 @@ export function laneOf(plan, zone, { y0, picked = {}, cropOf = () => null, readO
       taken.add(se.slot);
       // A block sown more than 6 weeks ago (16 Nov, the node's plan.locked) is shown locked and cannot be changed.
       const locked = !!plan.plan.locked?.[zone]?.[se.slot];
-      // 9 Dec: a crop with an intercrop: both names, striped in both colours.
-      const ic = !pick && r.intercrop;
+      // 9 Dec: a crop with an intercrop: both names, striped in both colours. A whole-year crop's later seasons
+      // (continuing rows, drawn over its sowing row) carry it from that row.
+      const ic = !pick && (r.intercrop || (r.continues && ss.flatMap((x) => x.rows).find((x) => x.crop === r.crop && !x.continues
+        && x.intercrop && zonesOf(x).includes(zone))?.intercrop));
       const name = pick ? pick.name : ic ? `${r.name} + ${ic.name}` : r.name;
       out.push({ key: `${se.slot}-${r.crop}`, slot: se.slot, s0, s1, name: locked ? `${name} · ${EDIT_TEXT.locked}` : name, fill: ic ? interFill(colour, ic.colour || C.muted) : cropFill(picked[se.slot] || r.crop, colour), plate: isRatoon(picked[se.slot] || r.crop) && colour,
         ink: lightBg(colour) ? C.ink : C.text, editable: !readOnly && !locked, locked, row: { ...r, slot: se.slot }, dim: !!slots && !slots.has(se.slot) });
