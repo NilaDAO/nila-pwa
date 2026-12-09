@@ -6,6 +6,7 @@ import { ethers } from 'ethers';
 import { useProvider } from '../hooks/useWallet.ts';
 import { useNilaSigner } from '../wallet/signer';
 import { getCatalogue, planClient } from './api';
+import { planOnChain, useLandAgreements } from './chainAgreements';
 
 export const qkPlan = {
   catalogue: () => ['oracle', 'catalogue', 2],   // 2 (17 Nov): with grow days and sowing months
@@ -73,10 +74,16 @@ export function useCropPlan(landId) {
  *  its extensions), pending: an extension still waiting, can_extend: the cycles "Extend my plan" would add }. */
 export function useCropChain(landId) {
   const api = usePlanClient();
-  return useQuery({
+  const q = useQuery({
     queryKey: qkPlan.chain(landId), enabled: !!api && landId != null, staleTime: 30_000,
     queryFn: () => api.chain(landId).catch((e) => { if (e.status === 404) return { plans: [], pending: null, can_extend: [] }; throw e; }),
   });
+  // No crop agreements on chain = no plan (9 Dec): an approved plan counts only with an agreement on Polygon. While the
+  // chain is unread the node's list stands.
+  const ag = useLandAgreements(landId).data;
+  const data = useMemo(() => (q.data && ag ? { ...q.data, plans: (q.data.plans || []).filter((p) => planOnChain(p, ag)) } : q.data),
+    [q.data, ag]);
+  return { ...q, data };
 }
 
 /** The approved chain as one plan for CP13: the last plan with every season and crop agreement of the chain. */

@@ -12,6 +12,7 @@ import { STATUS, useStatusBar } from '../utils/metaTheme';
 import AreaMap from '../plan/AreaMap';
 import { useFieldRecord } from '../plan/record';
 import { useCropPlan } from '../plan/hooks';
+import { planOnChain, useLandAgreements } from '../plan/chainAgreements';
 import { currentSeason } from '../plan/ActivePlan';
 import { fmtKg, rowsInSeason, zonesOf } from '../plan/PlanResult';
 import { rowOf, useMyLand, useMyShares } from '../loan/MyShares';
@@ -138,7 +139,10 @@ export function useHomeMap(onShare, fitBottom) {
   const land = useMyLand();
   const field = useFieldRecord(land.landId, land.evm, land.stellarTitle ? land.stellarTitle.record_hash || '' : undefined);
   const record = field.data?.record;
-  const plan = useCropPlan(land.landId).data;
+  // No crop agreements on chain = no plan (9 Dec): an approved plan with none on Polygon shows no crops.
+  const nodePlan = useCropPlan(land.landId).data;
+  const onChain = planOnChain(nodePlan, useLandAgreements(land.landId).data);
+  const plan = onChain === false ? null : nodePlan;
   const shares = useMyShares().data;
   const seasons = plan?.approval?.decision === 'approve' ? plan.plan?.seasons || [] : [];
   const i = seasons.length ? currentSeason(seasons) : -1;

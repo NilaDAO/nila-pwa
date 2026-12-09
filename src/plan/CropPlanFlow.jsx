@@ -12,6 +12,7 @@ import { useNilaSigner } from '../wallet/signer';
 import { C, FONT, R } from '../shell/tokens';
 import { Steps as NumberedSteps } from '../shell/MessageSlider';   // G2's numbered steps (14 Nov)
 import { KV } from '../loan/AssetParts';
+import { useLandAgreements, planOnChain } from './chainAgreements';
 import { COWS, LAND_ROLE, mergedPlan, qkPlan, useAcceptPlan, useApprovePlan, useCropCatalogue, useCropChain, useCropPlan, useDiscardPlan, useExtendPlan, useLandTitles, usePlanClient, usePlanJob, useRevisePlan, useSubmitIntake } from './hooks';
 import { CheckRow, Choice, Notice, Primary, Section, Sheet, Steps, inr, muted } from './ui';
 import { Sheet as BaseSheet } from './ui';
@@ -372,9 +373,11 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
   const onPolygon = !forLand && (titles.data || []).length > 0;
   const stellarTitle = forLand ? { title_id: forLand.landId, record_hash: forLand.recordHash } : !onPolygon ? stellarTitles.data?.[0] : undefined;
   const landId = forLand ? forLand.landId : onPolygon ? titles.data[0] : stellarTitle?.title_id;
-  const current = useCropPlan(landId);
+  const nodeCurrent = useCropPlan(landId);
   // Extend, not update (25 Oct): the approved plan and its extensions, shown as one once active.
-  const chainQ = useCropChain(landId);
+  const nodeChain = useCropChain(landId);
+  // No crop agreements on chain = no plan (9 Dec): the land's agreements read from Polygon, not from the node.
+  const agreementsQ = useLandAgreements(landId);
   const extend = useExtendPlan(landId);
   const catalogue = useCropCatalogue();
   const field = useFieldRecord(landId, forLand ? forLand.evm : s?.evmAddress, stellarTitle ? stellarTitle.record_hash || '' : undefined);
@@ -388,6 +391,15 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
   // approves it and makes the crop agreements. A self-mode member's own plan still waits for a leader (L12).
   const [making, setMaking] = useState(false);
   const [makeError, setMakeError] = useState();
+  // The node's approved plans count only with a crop agreement on chain (9 Dec). An approved plan none of whose
+  // shares is on chain is no plan: she starts a new one. While the chain is unread (loading or failed) the node's plan
+  // stands; never during a mint this app is making.
+  const agreements = agreementsQ.data;
+  const chainQ = nodeChain;   // its approved plans already filtered to those on chain (useCropChain)
+  const liveChain = chainQ.data;
+  const offChain = !making && nodeCurrent.data?.approval?.decision === 'approve' && planOnChain(nodeCurrent.data, agreements) === false
+    && !(liveChain?.plans || []).length;
+  const current = offChain ? { ...nodeCurrent, data: null } : nodeCurrent;
   // The N sequence shows from the scan (or "I accept") on, through accept and approve to the last crop agreement (29 Oct:
   // it showed only from the mint, so the plan flashed back in between).
   const makeMine = async () => {
@@ -402,6 +414,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
       qc.invalidateQueries({ queryKey: qkPlan.plan(landId) });
       qc.invalidateQueries({ queryKey: qkPlan.pending() });
       qc.invalidateQueries({ queryKey: ['stellar', 'unionMembers'] });
+      qc.invalidateQueries({ queryKey: ['chain', 'landAgreements', landId] });
     } catch (e) { setError(e.message); }
   };
   // CP11 for everyone (12 Nov): a member's plan made with the leader also goes through the accept screen and its checks.
