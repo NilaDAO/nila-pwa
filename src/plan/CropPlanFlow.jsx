@@ -50,7 +50,7 @@ import { useContactBook } from '../union/hooks';
 import { LocalName } from './cropNames';
 
 // The year row's tabs (5 Dec, plan 055): the catalogue's group decides a crop's tab; the other groups are on Crops.
-const ROW_TABS = [['crops', 'Crops'], ['vegetables', 'Vegetables'], ['greens', 'Greens'], ['flowers', 'Flowers'], ['manures', 'Manures']];
+const ROW_TABS = [['crops', 'Crops'], ['vegetables', 'Vegetables'], ['greens', 'Greens'], ['flowers', 'Flowers'], ['manures', 'Manures'], ['intercrops', 'Intercrops']];
 const TAB_OF_GROUP = { vegetable: 'vegetables', greens: 'greens', flower: 'flowers' };
 const tabOf = (c) => TAB_OF_GROUP[c?.group] || 'crops';
 // What is on the land now (6 Dec): the same crop tabs, and the land covers (Empty, trees, water …) on their own tab.
@@ -497,8 +497,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
   const [nowTab, setNowTab] = useState(null);   // 6 Dec: the tab of the 'on your land now' row; null = by what is set
   const [rowTab, setRowTab] = useState('crops');   // 20 Nov: the year row's chips: crops or manures; 5 Dec: plus vegetables, greens, flowers   // 19 Nov: a manure chip tapped, waiting for the crop on the row it goes before
   const [rowNote, setRowNote] = useState();
-  // 9 Dec (intercrop): the row's crop tiles add after the last crop, or grow with a crop on the row (its tile, then its bar).
-  const [rowMode, setRowMode] = useState('after');
+  // 9 Dec (intercrop): the Intercrops tab, after Manures: a crop's tile, then the crop on the row it grows with.
   const [interPeg, setInterPeg] = useState(null);   // the areas selected on the map (17 Nov), each a joined area's root
   const [cashGiven, setCashGiven] = useState(null);   // CP7b's answer, sent with the leave-out step   // the area asked to remove (CP10 confirm)
   const [afterMake, setAfterMake] = useState('why');
@@ -1159,7 +1158,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
       // 9 Dec: why a crop cannot grow with the crop on bar b (null: it can).
       const interOn = (key, b) => (b.whole && !b.sow ? 'Not an intercrop' : interWhy(splitInter(b.key)[0], key, names, b.sow ? b.sow.getMonth() + 1 : null));
       const interReason = (key) => (crops.some((b) => !interOn(key, b)) ? null : crops.length ? interOn(key, crops[0]) : 'Add a crop first');
-      const growWith = rowMode === 'with' && rowTab !== 'manures';
+      const growWith = rowTab === 'intercrops';
       const add = (key) => {
         if (growWith) {
           const why = interReason(key);
@@ -1217,7 +1216,9 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
       const cropsList = [...mine.map((k) => names[k]), ...sortedCrops(catalogue.data?.crops || []).filter((c) => !mine.includes(c.key))];
       // 5 Dec (plan 055): a tab per crop group next to Manures; grains, millets, pulses, oilseeds, long crops and cattle feed
       // stay on Crops.
-      const list = rowTab === 'manures' ? [GREEN_MANURE, ...BIO_MANURES] : cropsList.filter((c) => tabOf(c) === rowTab);
+      // 9 Dec: the Intercrops tab lists only the crops that can grow with a crop on the row.
+      const list = rowTab === 'manures' ? [GREEN_MANURE, ...BIO_MANURES] : growWith ? cropsList.filter((c) => !interReason(c.key))
+        : cropsList.filter((c) => tabOf(c) === rowTab);
       // Advice by code (17 Nov): tags, faded and advised crops, one sentence; every crop can still be tapped.
       const advice = rowAdvice(list, rowKeys, { seasons: ss, cat: names, free0, ...before0, wells: plan.plan.inputs?.wells, hardMonths: plan.plan.intake?.hard_months || [] });
       const shownList = ordered(list, advice);
@@ -1259,11 +1260,10 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
               </div>
               {advice.sentence && <p role="note" style={{ margin: 0, textAlign: 'center', fontSize: 14 }}>{advice.sentence}</p>}
               <Segmented label="Crop groups" width="scroll" value={rowTab} onChange={(v) => { setRowTab(v); setPeg(null); setInterPeg(null); }} options={ROW_TABS} />
-              {rowTab !== 'manures' && <Segmented label="Add a crop" value={rowMode} onChange={(v) => { setRowMode(v); setInterPeg(null); setRowNote(undefined); }}
-                options={[['after', 'Add after'], ['with', 'Grow with']]} />}
               <p style={{ ...muted, margin: 0, textAlign: 'center', color: peg || interPeg ? C.accent : undefined }}>{peg ? 'Tap the crop on the row the manure goes before.'
                 : interPeg ? 'Tap the crop on the row it grows with.'
-                : rowTab === 'manures' ? 'Tap a manure, then the crop on the row it goes before.' : growWith ? 'Tap a crop, then the crop on the row it grows with.' : 'Tap a crop to add it to the row.'}</p>
+                : rowTab === 'manures' ? 'Tap a manure, then the crop on the row it goes before.'
+                : growWith ? (crops.length ? 'Tap a crop, then the crop on the row it grows with.' : 'Add a crop first.') : 'Tap a crop to add it to the row.'}</p>
               <div role="group" aria-label="Crops" style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4 }}>
                 {shownList.map((c) => {
                   const pinnable = (isBio(c.key) || c.key === GREEN_MANURE.key) && crops.length;
