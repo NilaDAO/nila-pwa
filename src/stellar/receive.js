@@ -85,13 +85,18 @@ export function useAddUsdcLine() {
   });
 }
 
-/** Moves USDC that arrived on her key into her account, once per app start and whenever more arrives. Mounted for an
- *  ID-checked account only; silent (a failure waits for the next check). */
+/** Part of the identity check (9 Dec, executive decision): once her check is accepted, her key's USDC trustline is
+ *  added (its own XLM), so USDC sent from outside (an exchange, CCTP) can arrive before she ever opens Your account.
+ *  Then moves USDC that arrived on her key into her account, once per app start and whenever more arrives. Mounted for
+ *  an ID-checked account only; silent (a failure waits for the next start; Your account shows it and tries again). */
 export function UsdcSweep() {
   const s = useNilaSigner();
   const { data: cfg } = useStellarConfig();
   const qc = useQueryClient();
   const onKey = useUsdcOnKey();
+  const addLine = useAddUsdcLine();
+  const needsLine = !!onKey.data && !onKey.data.line && !!s?.signHash;
+  useEffect(() => { if (needsLine && addLine.isIdle) addLine.mutate(); }, [needsLine, addLine]);
   const busy = useRef(false);
   const units = onKey.data?.units || 0n;
   useEffect(() => {

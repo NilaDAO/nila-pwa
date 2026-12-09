@@ -2,7 +2,7 @@
 // CP12 waiting for the leader (nila-design boards CropPlanIntro … CropPlanPending-590i). Copy from the
 // boards; DESIGN GAPs: no map yet (P4c), no suggested crops on CP4 (no source), CP9 shows the
 // engine's one explanation text (16 Oct), CP6/CP5 answers mapped to numbers/keys in hooks.js.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStalled } from '../shell/useStalled';
 import ErrorFull from '../shell/ErrorFull';
 import { Bouncing } from '../register/RegFrame';
@@ -12,6 +12,7 @@ import { useNilaSigner } from '../wallet/signer';
 import { C, FONT, R } from '../shell/tokens';
 import { Steps as NumberedSteps } from '../shell/MessageSlider';   // G2's numbered steps (14 Nov)
 import { KV } from '../loan/AssetParts';
+import { useLandAgreements, planOnChain } from './chainAgreements';
 import { COWS, LAND_ROLE, mergedPlan, qkPlan, useAcceptPlan, useApprovePlan, useCropCatalogue, useCropChain, useCropPlan, useDiscardPlan, useExtendPlan, useLandTitles, usePlanClient, usePlanJob, useRevisePlan, useSubmitIntake } from './hooks';
 import { CheckRow, Choice, Notice, Primary, Section, Sheet, Steps, inr, muted } from './ui';
 import { Sheet as BaseSheet } from './ui';
@@ -29,6 +30,7 @@ import CropsStep from './CropsStep';
 import { EDIT_TEXT } from './editTexts';
 import Segmented from '../shell/Segmented';
 import { BIO_MANURES, GREEN_MANURE, cropOf, fill, isBio, pegBio, rowOf, slotsOf, toChanges, whyNoRoom } from './yearRow';
+import { interFill, interWhy, splitInter, withInter } from './intercrop';
 import { ordered, rowAdvice } from './rowAdvice';
 import { presets } from './areaPresets';
 import { AreaCard, PlanChart, ProsCons, SEASON, SlideBar, sortedCrops, fmtKg, firstRecordYear, isRatoon, pastLabels, planYear, rowsInSeason, yearLabel, zonesOf } from './PlanResult';
@@ -48,7 +50,7 @@ import { useContactBook } from '../union/hooks';
 import { LocalName } from './cropNames';
 
 // The year row's tabs (5 Dec, plan 055): the catalogue's group decides a crop's tab; the other groups are on Crops.
-const ROW_TABS = [['crops', 'Crops'], ['vegetables', 'Vegetables'], ['greens', 'Greens'], ['flowers', 'Flowers'], ['manures', 'Manures']];
+const ROW_TABS = [['crops', 'Crops'], ['vegetables', 'Vegetables'], ['greens', 'Greens'], ['flowers', 'Flowers'], ['manures', 'Manures'], ['intercrops', 'Intercrops']];
 const TAB_OF_GROUP = { vegetable: 'vegetables', greens: 'greens', flower: 'flowers' };
 const tabOf = (c) => TAB_OF_GROUP[c?.group] || 'crops';
 // What is on the land now (6 Dec): the same crop tabs, and the land covers (Empty, trees, water …) on their own tab.
@@ -133,7 +135,11 @@ function PlanView({ plan, record, checked, onAccept, readOnly, crops, changing, 
           const sows = new Set(all.map((r) => r.sow).filter(Boolean));
           // "Use it by" (25 Oct): the season's last draw date, from its shares' planned sowing.
           const by = (p.shares || []).filter((sh) => sows.has(sh.from_date) && sh.final_date).map((sh) => sh.final_date).sort().pop();
-          return { s, by, cash: all.reduce((x, r) => x + cost(r.finance), 0) };
+          // 9 Dec: each crop agreement of the season (its crop, its own use-by, its amount), listed when there is
+          // more than one: an intercrop is drawn and repaid apart from the crop it grows with.
+          const parts = all.filter((r) => r.finance && cost(r.finance) > 0).map((r) => ({ name: r.name, cash: cost(r.finance),
+            by: (p.shares || []).find((sh) => sh.crop === (r.crop || r.cover) && sh.from_date === r.sow)?.final_date }));
+          return { s, by, cash: all.reduce((x, r) => x + cost(r.finance), 0), parts: parts.length > 1 ? parts : [] };
         });
         const lastBy = rowsBy.map((r) => r.by).filter(Boolean).sort().pop();
         const day = (d) => (d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '—');
@@ -142,12 +148,21 @@ function PlanView({ plan, record, checked, onAccept, readOnly, crops, changing, 
           <table style={{ width: '100%', fontSize: 14, borderCollapse: 'collapse' }}>
             <thead><tr style={{ color: C.muted, whiteSpace: 'nowrap' }}><td>Season</td><td>Use it by</td><td style={{ textAlign: 'right' }}>Total</td></tr></thead>
             <tbody>
-              {rowsBy.filter(({ s }) => wide || !slots || slots.has(s.slot)).map(({ s, by, cash }) => (
-                <tr key={s.slot} style={line}>
-                  <td style={{ padding: '8px 0' }}><b style={{ color: slots && slots.has(s.slot) ? C.accent : undefined }}>{SEASON[s.slot]}</b></td>
-                  <td>{day(by)}</td>
-                  <td style={{ textAlign: 'right' }}>{inr(cash)}</td>
-                </tr>
+              {rowsBy.filter(({ s }) => wide || !slots || slots.has(s.slot)).map(({ s, by, cash, parts }) => (
+                <Fragment key={s.slot}>
+                  <tr style={line}>
+                    <td style={{ padding: '8px 0' }}><b style={{ color: slots && slots.has(s.slot) ? C.accent : undefined }}>{SEASON[s.slot]}</b></td>
+                    <td>{day(by)}</td>
+                    <td style={{ textAlign: 'right' }}>{inr(cash)}</td>
+                  </tr>
+                  {parts.map((x, k) => (
+                    <tr key={k} style={{ color: C.muted, fontSize: 13 }}>
+                      <td style={{ padding: '0 0 6px 12px' }}>{x.name}</td>
+                      <td>{day(x.by)}</td>
+                      <td style={{ textAlign: 'right' }}>{inr(x.cash)}</td>
+                    </tr>
+                  ))}
+                </Fragment>
               ))}
               {p.trees?.discount > 0 && (
                 <tr style={line}>
@@ -312,6 +327,46 @@ function growingNow(record, crops = []) {
   return out;
 }
 
+// Empty on an area the satellite clearly sees growing (8 Dec, executive decision): its open cycle's last reading is at
+// most 3 weeks old, a full crop cover (NDVI 0.5 or more), not dropping sharply since the reading before (a harvest under
+// way), and its projected harvest more than 4 weeks off. Returns the days since that reading, else null.
+const SEES_CROP = { maxAge: 21, ndvi: 0.5, drop: 0.1, harvestAfter: 28 };
+const DAY_MS = 86_400_000;
+export function seesCrop(record, zone, today = new Date()) {
+  let best = null;
+  for (const c of Array.isArray(record?.cycles) ? record.cycles : []) {
+    if (c.zone_id !== zone || c.eos) continue;
+    const s = c.series || {};
+    const pts = (s.dates || []).map((d, i) => [d, s.ndvi?.[i]]).filter(([d, v]) => d && v != null);
+    if (!pts.length) continue;
+    const [d, v] = pts[pts.length - 1];
+    const prev = pts.length > 1 ? pts[pts.length - 2][1] : null;
+    const age = Math.floor((today - new Date(`${String(d).slice(0, 10)}T00:00:00`)) / DAY_MS);
+    const proj = c.projection?.projected_eos_date;
+    if (age < 0 || age > SEES_CROP.maxAge || v < SEES_CROP.ndvi || (prev != null && prev - v >= SEES_CROP.drop)) continue;
+    if (proj && (new Date(`${String(proj).slice(0, 10)}T00:00:00`) - today) / DAY_MS <= SEES_CROP.harvestAfter) continue;
+    best = best == null ? age : Math.min(best, age);
+  }
+  return best;
+}
+// Worth asking the node about (8 Dec): an open cycle with a reading of the last 4 weeks (plan/empty_check.RECENT_DAYS).
+export function maybeGrowing(record, zone, today = new Date()) {
+  return (Array.isArray(record?.cycles) ? record.cycles : []).some((c) => {
+    if (c.zone_id !== zone || c.eos) return false;
+    const s = c.series || {};
+    const last = (s.dates || []).filter((d, i) => d && s.ndvi?.[i] != null).pop();
+    const age = last ? (today - new Date(`${String(last).slice(0, 10)}T00:00:00`)) / DAY_MS : Infinity;
+    return age >= 0 && age <= 28;
+  });
+}
+/** The planting day the satellite found (sos of the open cycle) for these zones, the earliest; null when none. */
+export function plantedOn(record, zones) {
+  const d = (Array.isArray(record?.cycles) ? record.cycles : [])
+    .filter((c) => zones.includes(c.zone_id) && !c.eos && c.sos).map((c) => String(c.sos).slice(0, 10)).sort()[0];
+  return d ? new Date(`${d}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : null;   // with the year: a crop may stand over a year
+}
+const agoText = (n) => (n <= 0 ? 'today' : n === 1 ? 'yesterday' : n < 14 ? `${n} days ago` : `${Math.round(n / 7)} weeks ago`);
+
 export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
   // A member's plan made by the leader (26 Oct): the member's name on every card, no settings button.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -332,9 +387,11 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
   const onPolygon = !forLand && (titles.data || []).length > 0;
   const stellarTitle = forLand ? { title_id: forLand.landId, record_hash: forLand.recordHash } : !onPolygon ? stellarTitles.data?.[0] : undefined;
   const landId = forLand ? forLand.landId : onPolygon ? titles.data[0] : stellarTitle?.title_id;
-  const current = useCropPlan(landId);
+  const nodeCurrent = useCropPlan(landId);
   // Extend, not update (25 Oct): the approved plan and its extensions, shown as one once active.
-  const chainQ = useCropChain(landId);
+  const nodeChain = useCropChain(landId);
+  // No crop agreements on chain = no plan (9 Dec): the land's agreements read from Polygon, not from the node.
+  const agreementsQ = useLandAgreements(landId);
   const extend = useExtendPlan(landId);
   const catalogue = useCropCatalogue();
   const field = useFieldRecord(landId, forLand ? forLand.evm : s?.evmAddress, stellarTitle ? stellarTitle.record_hash || '' : undefined);
@@ -348,6 +405,15 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
   // approves it and makes the crop agreements. A self-mode member's own plan still waits for a leader (L12).
   const [making, setMaking] = useState(false);
   const [makeError, setMakeError] = useState();
+  // The node's approved plans count only with a crop agreement on chain (9 Dec). An approved plan none of whose
+  // shares is on chain is no plan: she starts a new one. While the chain is unread (loading or failed) the node's plan
+  // stands; never during a mint this app is making.
+  const agreements = agreementsQ.data;
+  const chainQ = nodeChain;   // its approved plans already filtered to those on chain (useCropChain)
+  const liveChain = chainQ.data;
+  const offChain = !making && nodeCurrent.data?.approval?.decision === 'approve' && planOnChain(nodeCurrent.data, agreements) === false
+    && !(liveChain?.plans || []).length;
+  const current = offChain ? { ...nodeCurrent, data: null } : nodeCurrent;
   // The N sequence shows from the scan (or "I accept") on, through accept and approve to the last crop agreement (29 Oct:
   // it showed only from the mint, so the plan flashed back in between).
   const makeMine = async () => {
@@ -357,9 +423,12 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
       await approve.mutateAsync({ planId: plan.id, decision: 'approve' });
     } catch (e) { setMakeError(e.message); return; }
     try {
-      await mint.run(plan.id);
+      // 9 Dec: the plan and the members list are read again only once every crop agreement is made.
+      if ((await mint.run(plan.id)) !== 'done') return;
       qc.invalidateQueries({ queryKey: qkPlan.plan(landId) });
+      qc.invalidateQueries({ queryKey: qkPlan.pending() });
       qc.invalidateQueries({ queryKey: ['stellar', 'unionMembers'] });
+      qc.invalidateQueries({ queryKey: ['chain', 'landAgreements', landId] });
     } catch (e) { setError(e.message); }
   };
   // CP11 for everyone (12 Nov): a member's plan made with the leader also goes through the accept screen and its checks.
@@ -427,6 +496,10 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
   // What grows now, first (12 Nov): she sets the crop on every area the satellite could not identify before the plan
   // is made (area → crop key); sent with the intake as `growing`.
   const [growing, setGrowing] = useState({});
+  // 8 Dec: Empty confirmed against the satellite's reading (seesCrop), per area; sent with the intake.
+  const [emptyOk, setEmptyOk] = useState(() => new Set());
+  const [emptyAsk, setEmptyAsk] = useState(null);   // { reason } the confirm on screen, or { checking: true }
+  const [emptyNote, setEmptyNote] = useState(null);  // 'unclear': a short note after Empty was set
   // The areas card (17 Nov): [down, nonce] — a pick moves it down or up even when it was dragged since.
   const [cardLow, setCardLow] = useState([false, 0]);
   const [picked, setPicked] = useState([]);
@@ -436,7 +509,9 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
   const [peg, setPeg] = useState(null);
   const [nowTab, setNowTab] = useState(null);   // 6 Dec: the tab of the 'on your land now' row; null = by what is set
   const [rowTab, setRowTab] = useState('crops');   // 20 Nov: the year row's chips: crops or manures; 5 Dec: plus vegetables, greens, flowers   // 19 Nov: a manure chip tapped, waiting for the crop on the row it goes before
-  const [rowNote, setRowNote] = useState();   // the areas selected on the map (17 Nov), each a joined area's root
+  const [rowNote, setRowNote] = useState();
+  // 9 Dec (intercrop): the Intercrops tab, after Manures: a crop's tile, then the crop on the row it grows with.
+  const [interPeg, setInterPeg] = useState(null);   // the areas selected on the map (17 Nov), each a joined area's root
   const [cashGiven, setCashGiven] = useState(null);   // CP7b's answer, sent with the leave-out step   // the area asked to remove (CP10 confirm)
   const [afterMake, setAfterMake] = useState('why');
   const [jobId, setJobId] = useState();
@@ -519,6 +594,11 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
       sub: r.off_catalogue ? 'not in the crop list' : fmtKg(r.continues ? (ss.flatMap((x) => x.rows).find((x) => x.crop === r.crop && !x.continues
         && zonesOf(x).some((zz) => zonesOf(r).includes(zz)))?.kg ?? r.kg) : r.kg),
       colour: r.colour, acc: checked.has(z) }]));
+    // 9 Dec: a crop with an intercrop: both names, the area striped in the intercrop's colour.
+    for (const [z, r] of Object.entries(rows)) {
+      if (!r.intercrop || !out[z] || pickedHere(z)) continue;
+      out[z] = { ...out[z], text: `${r.name} + ${r.intercrop.name}`, stripe: r.intercrop.colour };
+    }
     // An area with no crop that season but a pick for it.
     for (const z of Object.keys(pending)) if (!out[z] && pickedHere(z)) out[z] = { text: pickedHere(z).name, sub: 'changed', colour: pickedHere(z).colour };
     // 1 Dec: a sugarcane ratoon is striped on the map, as on its bar.
@@ -741,6 +821,8 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
       const grow = { ...growing };
       for (const z of zoneOrder) if (rootOf(z) !== z && growing[rootOf(z)]) grow[z] = growing[rootOf(z)];
       const intake = { crops: [...crops], cows: COWS[cows], hard_months: months, land_role: LAND_ROLE[role], growing: grow };
+      const confirmed = Object.keys(grow).filter((z) => grow[z] === 'empty' && emptyOk.has(z));
+      if (confirmed.length) intake.empty_confirmed = confirmed;
       if (cash != null) intake.farm_cash_now = cash;
       const merge = Object.fromEntries(Object.keys(mergeTo).map((z) => [z, finalOf(z)]));
       const r = await submit.mutateAsync({ intake, exclude: [], merge });
@@ -850,9 +932,36 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
       const next = picked.includes(r) ? picked.filter((x) => x !== r) : [...picked, r];
       setPicked(next);
       setNowTab(null);
+      setEmptyAsk(null);
       setCardLow([next.length === 0 && toSet.length > 0, Date.now()]);
     };
-    const pickCover = (key) => {
+    // 8 Dec: Empty where the satellite may see a crop: Haiku on the node judges the latest passes (growing → the
+    // confirm with its sentence, unclear → a note, harvesting → set at once); without the node, code's own check.
+    const askEmpty = async () => {
+      const zs = picked.flatMap(groupOf);
+      const likely = zs.filter((z) => maybeGrowing(record, z));
+      if (!likely.length) { pickCover('empty', true, false); return; }
+      setEmptyAsk({ checking: true });
+      let v = null;
+      try { v = (await planApi.emptyCheck(landId, likely))?.zones; } catch { v = null; }
+      if (v) {
+        const growing = likely.filter((z) => v[z]?.verdict === 'growing');
+        if (growing.length) { setEmptyAsk({ reason: v[growing[0]].reason, zones: growing }); return; }
+        const unclear = likely.some((z) => v[z]?.verdict === 'unclear');
+        pickCover('empty', true, false);
+        if (unclear) setEmptyNote('unclear');
+        return;
+      }
+      const seen = zs.filter((z) => seesCrop(record, z) != null);
+      const ages = seen.map((z) => seesCrop(record, z));
+      if (ages.length) { setEmptyAsk({ reason: `Its last image, from ${agoText(Math.min(...ages))}, shows a full crop on this area.`, zones: seen }); return; }
+      pickCover('empty', true, false);
+    };
+    const pickCover = (key, sure = false, confirmed = sure) => {
+      if (key === 'empty' && !sure) { setEmptyNote(null); askEmpty(); return; }
+      if (key === 'empty' && confirmed) setEmptyOk((o) => new Set([...o, ...picked.flatMap(groupOf)]));
+      if (key !== 'empty') setEmptyNote(null);
+      setEmptyAsk(null);
       const g2 = { ...growing };
       for (const r of picked) for (const z of groupOf(r)) g2[z] = key;
       setGrowing(g2);
@@ -903,7 +1012,34 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
       <Sheet map={record ? <AreaMap record={record} labels={labels} onSelect={tap}
         fitBottom={Math.round(window.innerHeight / 2) + 72} /> : map} landName={name} onBack={picked.length ? () => settle(toSet.length) : back('intro')}
         low={cardLow[0]} lowKey={cardLow[1]}>
-        {picked.length ? (
+        {picked.length && emptyAsk?.checking ? (
+          <p role="status" style={{ ...muted, textAlign: 'center' }}>Checking the satellite images…</p>
+        ) : picked.length && emptyAsk ? (
+          <div role="alertdialog" aria-label="Please check with the farmer if the land is ready to grow new crops." style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {/* 8 Dec: with several areas selected, name the ones the satellite sees growing. */}
+            {/* 8 Dec: a question for the leader to ask the farmer; the record's crop and since when. */}
+            <h1 style={{ fontSize: 16, fontWeight: 700, textAlign: 'center', margin: 0 }}>Please check with the farmer if {(() => {
+              const n = picked.length > 1 && emptyAsk.zones?.length ? emptyAsk.zones.map(areaName) : null;
+              if (!n) return 'the land is';
+              return n.length === 1 ? `${n[0]} is` : `${n.slice(0, -1).join(', ')} and ${n.at(-1)} are`;
+            })()} ready to grow new crops.</h1>
+            {/* 8 Dec: one sentence: since when the record shows the crop, and its last image. */}
+            <p style={{ margin: 0, textAlign: 'center' }}>{(() => {
+              const zs = emptyAsk.zones || picked.flatMap(groupOf);
+              const since = plantedOn(record, zs);
+              const ages = zs.map((z) => seesCrop(record, z)).filter((x) => x != null);
+              const last = ages.length ? agoText(Math.min(...ages)) : null;
+              if (since && last) return `The record shows a crop growing here since ${since}, and a full crop on its last image, ${last}.`;
+              if (since) return `The record shows a crop growing here since ${since}.`;
+              if (last) return `The record shows a full crop here on its last image, ${last}.`;
+              return emptyAsk.reason;
+            })()}</p>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button type="button" onClick={() => setEmptyAsk(null)} style={secondaryBtn}>Change to a crop</button>
+              <button type="button" onClick={() => pickCover('empty', true)} style={{ ...secondaryBtn, background: C.accent, color: C.ink }}>Leave empty</button>
+            </div>
+          </div>
+        ) : picked.length ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <h1 style={{ fontSize: 16, fontWeight: 700, textAlign: 'center', margin: 0 }}>{title}</h1>
             <Segmented label="Crop groups" width="scroll" value={tab} onChange={setNowTab} options={NOW_TABS} />
@@ -930,6 +1066,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
         ) : (
           <>
             <h1 style={{ fontSize: 16, fontWeight: 700, textAlign: 'center' }}>What is on your land now?</h1>
+            {emptyNote === 'unclear' && <p role="note" style={{ ...muted, textAlign: 'center', margin: 0 }}>The satellite images of that area are unclear. Check that nothing grows there before you plan a crop.</p>}
             <p style={{ ...muted, textAlign: 'center' }}>Tap one or more areas on the map.</p>
             {toSet.length > 0 && <p style={{ ...muted, textAlign: 'center', margin: '4px 0 0', color: C.coral }}>{toSet.length} not set yet</p>}
             {error && <p style={{ color: C.coral }}>{error}</p>}
@@ -1031,7 +1168,16 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
       };
       // 19 Nov: a manure is pinned to any crop already on the row: its chip, then that crop's bar.
       const crops = bars.filter((b) => !b.bio && b.key !== GREEN_MANURE.key);
+      // 9 Dec: why a crop cannot grow with the crop on bar b (null: it can).
+      const interOn = (key, b) => (b.whole && !b.sow ? 'Not an intercrop' : interWhy(splitInter(b.key)[0], key, names, b.sow ? b.sow.getMonth() + 1 : null));
+      const interReason = (key) => (crops.some((b) => !interOn(key, b)) ? null : crops.length ? interOn(key, crops[0]) : 'Add a crop first');
+      const growWith = rowTab === 'intercrops';
       const add = (key) => {
+        if (growWith) {
+          const why = interReason(key);
+          if (why) { setInterPeg(null); setRowNote(`${cropOf(key, names).name}: ${why.replace(/^./, (x) => x.toLowerCase())}.`); return; }
+          setInterPeg(interPeg === key ? null : key); setRowNote(undefined); return;
+        }
         // 20 Nov: a green manure too is pinned to a crop on the row (its chip, then the crop's bar).
         if ((isBio(key) || key === GREEN_MANURE.key) && crops.length) { setPeg(peg === key ? null : key); setRowNote(undefined); return; }
         setPeg(null);
@@ -1043,6 +1189,14 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
       };
       // The bars are the kept keys in order (a key with no room never enters the row), so bar i is key i.
       const dropAt = (i) => {
+        if (interPeg) {
+          const b = bars[i];
+          const why = b.bio || b.key === GREEN_MANURE.key ? 'Not an intercrop' : interOn(interPeg, b);
+          if (why) { setRowNote(`${cropOf(interPeg, names).name}: ${why.replace(/^./, (x) => x.toLowerCase())}.`); return; }
+          setRowKeys(rowKeys.map((k, n) => (n === i ? withInter(k, interPeg) : k))); setInterPeg(null); setRowNote(undefined); return;
+        }
+        // 9 Dec: a bar with an intercrop: the first tap removes the intercrop, the crop stays.
+        if (!peg && bars[i].inter) { setRowKeys(rowKeys.map((k, n) => (n === i ? withInter(k, null) : k))); setRowNote(undefined); return; }
         if (peg) {
           if (!bars[i].bio && bars[i].key !== GREEN_MANURE.key) {
             const next = pegBio(rowKeys, i, peg);
@@ -1057,7 +1211,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
         }
         setRowKeys(rowKeys.filter((_, k) => k !== i)); setRowNote(undefined);
       };
-      const stop = () => { setEditSel([]); setRowKeys([]); setRowNote(undefined); setPeg(null); };
+      const stop = () => { setEditSel([]); setRowKeys([]); setRowNote(undefined); setPeg(null); setInterPeg(null); };
       const update = async () => {
         setError(undefined);
         // 19 Nov: a bio manure goes before a crop; without one after it there is nothing to send it with.
@@ -1075,7 +1229,9 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
       const cropsList = [...mine.map((k) => names[k]), ...sortedCrops(catalogue.data?.crops || []).filter((c) => !mine.includes(c.key))];
       // 5 Dec (plan 055): a tab per crop group next to Manures; grains, millets, pulses, oilseeds, long crops and cattle feed
       // stay on Crops.
-      const list = rowTab === 'manures' ? [GREEN_MANURE, ...BIO_MANURES] : cropsList.filter((c) => tabOf(c) === rowTab);
+      // 9 Dec: the Intercrops tab lists only the crops that can grow with a crop on the row.
+      const list = rowTab === 'manures' ? [GREEN_MANURE, ...BIO_MANURES] : growWith ? cropsList.filter((c) => !interReason(c.key))
+        : cropsList.filter((c) => tabOf(c) === rowTab);
       // Advice by code (17 Nov): tags, faded and advised crops, one sentence; every crop can still be tapped.
       const advice = rowAdvice(list, rowKeys, { seasons: ss, cat: names, free0, ...before0, wells: plan.plan.inputs?.wells, hardMonths: plan.plan.intake?.hard_months || [] });
       const shownList = ordered(list, advice);
@@ -1100,25 +1256,34 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
                   {bars.map((b, i) => {
                     const c = cropOf(b.key, names) || GREEN_MANURE;
                     const s0 = pos(b.sow); const s1 = Math.max(s0 + 0.3, pos(b.end));
+                    const ic = b.inter && names[b.inter];
+                    // 9 Dec: a bar the waiting intercrop can join is outlined.
+                    const joinable = interPeg && !b.bio && b.key !== GREEN_MANURE.key && !interOn(interPeg, b);
                     // A bio manure waiting for its crop is drawn faded (19 Nov).
                     return (
-                      <button key={`${b.key}-${i}`} type="button" aria-label={`Take out ${c.name}`} onClick={() => dropAt(i)} style={{ position: 'absolute',
+                      <button key={`${b.key}-${i}`} type="button" aria-label={ic ? `Remove ${ic.name.toLowerCase()}` : `Take out ${c.name}`} onClick={() => dropAt(i)} style={{ position: 'absolute',
+                        boxShadow: joinable ? `inset 0 0 0 2px ${C.accent}` : undefined,
                         left: `${(s0 / 12) * 100}%`, width: `calc(${((s1 - s0) / 12) * 100}% - 2px)`, top: 0, bottom: 0, border: 0, borderRadius: 6, padding: '0 6px',
-                        background: c.colour || C.muted, color: C.ink, fontFamily: FONT, fontSize: 12, fontWeight: 700, overflow: 'hidden', whiteSpace: 'nowrap',
-                        textOverflow: 'ellipsis', cursor: 'pointer', textAlign: 'left', opacity: b.waiting ? 0.5 : 1 }}>{c.name}</button>
+                        background: ic ? interFill(c.colour || C.muted, ic.colour || C.muted) : c.colour || C.muted, color: C.ink, fontFamily: FONT, fontSize: 12, fontWeight: 700, overflow: 'hidden', whiteSpace: 'nowrap',
+                        textOverflow: 'ellipsis', cursor: 'pointer', textAlign: 'left', opacity: b.waiting ? 0.5 : 1 }}>{ic ? `${c.name} + ${ic.name}` : c.name}</button>
                     );
                   })}
                 </div>
                 <div style={{ display: 'flex', marginTop: 4 }}>{axis.map((m, i) => <span key={i} style={{ flex: 1, textAlign: 'center', fontSize: 11, color: C.muted }}>{m}</span>)}</div>
               </div>
               {advice.sentence && <p role="note" style={{ margin: 0, textAlign: 'center', fontSize: 14 }}>{advice.sentence}</p>}
-              <Segmented label="Crop groups" width="scroll" value={rowTab} onChange={(v) => { setRowTab(v); setPeg(null); }} options={ROW_TABS} />
-              <p style={{ ...muted, margin: 0, textAlign: 'center', color: peg ? C.accent : undefined }}>{peg ? 'Tap the crop on the row the manure goes before.'
-                : rowTab === 'manures' ? 'Tap a manure, then the crop on the row it goes before.' : 'Tap a crop to add it to the row.'}</p>
+              <Segmented label="Crop groups" width="scroll" value={rowTab} onChange={(v) => { setRowTab(v); setPeg(null); setInterPeg(null); }} options={ROW_TABS} />
+              <p style={{ ...muted, margin: 0, textAlign: 'center', color: peg || interPeg ? C.accent : undefined }}>{peg ? 'Tap the crop on the row the manure goes before.'
+                : interPeg ? 'Tap the crop on the row it grows with.'
+                : rowTab === 'manures' ? 'Tap a manure, then the crop on the row it goes before.'
+                : growWith ? (crops.length ? 'Tap a crop, then the crop on the row it grows with.' : 'Add a crop first.') : 'Tap a crop to add it to the row.'}</p>
               <div role="group" aria-label="Crops" style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4 }}>
                 {shownList.map((c) => {
                   const pinnable = (isBio(c.key) || c.key === GREEN_MANURE.key) && crops.length;
-                  const dim = advice.faded.has(c.key) && !pinnable; const good = (advice.front.has(c.key) && !dim) || peg === c.key;
+                  // 9 Dec: in Grow with, a crop that can grow with no crop on the row is greyed with its reason.
+                  const notWith = growWith ? interReason(c.key) : null;
+                  const dim = growWith ? !!notWith : advice.faded.has(c.key) && !pinnable;
+                  const good = growWith ? interPeg === c.key : (advice.front.has(c.key) && !dim) || peg === c.key;
                   return (
                     <button key={c.key} type="button" disabled={saving} onClick={() => add(c.key)} style={{
                       flex: '0 0 92px', border: `2px solid ${good ? C.accent : C.raised}`, borderRadius: 12, background: C.raised, padding: 0, overflow: 'hidden',
@@ -1126,7 +1291,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
                       <span aria-hidden="true" style={{ height: 32, background: c.colour || C.muted }} />
                       <span style={{ fontSize: 12, fontWeight: 700, padding: '6px 4px 2px', lineHeight: 1.2, textAlign: 'center' }}>{c.name}</span>
                       <LocalName k={c.key} style={{ fontSize: 11, lineHeight: 1.2, padding: '0 4px 4px', textAlign: 'center' }} />
-                      {(pinnable ? [] : advice.tags[c.key] || []).map((t) => (
+                      {(growWith ? (notWith ? [{ text: notWith }] : []) : pinnable ? [] : advice.tags[c.key] || []).map((t) => (
                         <span key={t.text} style={{ fontSize: 10, lineHeight: 1.2, padding: '0 4px 4px', textAlign: 'center', color: t.good ? C.accent : C.muted }}>{t.text}</span>
                       ))}
                     </button>

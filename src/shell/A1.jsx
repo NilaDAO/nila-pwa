@@ -5,6 +5,7 @@
 // vouchers, A8) and Your machine (owner, A13). P9 adds USDC for an LP (lp-open/2: her USDC row). P10 (A1L): for a
 // leader, the cash and LP slides and the Union rows (treasury, cash). P11: a member with no land title registers
 // first (src/register/Registration.jsx, from the Shell), so A1 always shows her title row.
+import { readFailed } from '../stellar/failed';
 import { useEffect, useMemo } from 'react';
 import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNilaSigner } from '../wallet/signer';
@@ -138,20 +139,22 @@ export default function A1({ leader, onTasks, onSettings, onHistory, onWalletQr,
   const counted = leader || lp?.idChecked;
   const usdcHeld = (lp?.usdc || 0) + withUnion;
   const missing = [
-    !!s?.stellarAddress && inv.isError && !inv.data && 'your investment',
+    !!s?.stellarAddress && readFailed(inv) && !inv.data && 'your investment',
     (leader || lp?.idChecked) && s?.stellarAccountFailed && 'nIN',
     // nIN and USDC exist only after the identity check (assist-mode members never have them, 19 Nov): when that read
     // failed they are named only for a leader or a member this phone knows is checked (Shell's self-mode switch flag).
-    !!s?.stellarAddress && lpQ.isError && !lp && (leader || knownChecked(s.stellarAddress)) && 'nIN and USDC',
+    !!s?.stellarAddress && readFailed(lpQ) && !lp && (leader || knownChecked(s.stellarAddress)) && 'nIN and USDC',
     counted && (lp?.usdcFailed || lp?.positionFailed) && 'USDC',
-    counted && usdcHeld > 0 && !rate && (rateQ.isError || rateQ.data === null) && 'the dollar rate',
+    counted && usdcHeld > 0 && !rate && (readFailed(rateQ) || rateQ.data === null) && 'the dollar rate',
   ].filter(Boolean);
   // Rows 25–26 (24 Nov): while a counted part is still loading the total is not shown either (a slow chain read gave a
   // partial number or ₹0): "…", as the land title row.
-  const loadingPart = (!!s?.stellarAddress && inv.isLoading)
+  // 8 Dec: no Stellar account yet (the wallet still connecting) is "…" too, never ₹0; a failed part is named, not "…".
+  const loadingPart = !s?.stellarAddress
+    || (inv.isLoading && !readFailed(inv))
     || (counted && !s?.stellarAccount && !s?.stellarAccountFailed)
-    || (!!s?.stellarAddress && lpQ.isLoading)
-    || (counted && usdcHeld > 0 && rateQ.isLoading);
+    || (lpQ.isLoading && !readFailed(lpQ))
+    || (counted && usdcHeld > 0 && rateQ.isLoading && !readFailed(rateQ));
   const sharesQ = useMyShares();
   const shares = sharesQ.data || [];
   const refresh = () => { qc.invalidateQueries({ queryKey: ['stellar'] }); qc.invalidateQueries({ queryKey: ['polygon'] }); qc.invalidateQueries({ queryKey: ['oracle', 'myShares'] }); };

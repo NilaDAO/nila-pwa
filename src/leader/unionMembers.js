@@ -13,13 +13,15 @@ import { useStellarConfig } from '../stellar/hooks';
 import { readContract, readFoodTokens, sv } from '../stellar/soroban';
 import { borderClient } from '../border/api';
 import { keypadClient } from '../keypad/api';
-import { fromNodeCached, recordOutline } from '../plan/record';
+import { fromNodeCached, readRecordHashes, recordOutline } from '../plan/record';
 import { recordFields, shapeToFields } from '../plan/titleFields';
 import { useNilaSigner } from '../wallet/signer';
 import { opensOf } from '../loan/MyShares';
 import { keptGet, keptPut } from '../shell/kept';
 import { accountOfQr } from '../stellar/session';
 import { scannedAccount } from '../stellar/receive';
+import { useProvider } from '../hooks/useWallet.ts';
+import { readLandsAgreements } from '../plan/chainAgreements';
 
 const U = 10_000_000;
 const n = (v) => Number(BigInt(v ?? 0)) / U;
@@ -141,6 +143,7 @@ export function addLocalMember(qc, k) {
  *  G2 (useMemberShares), so G1 waits on no mint list and no per-token read. */
 export function useUnionMembers(api) {
   const s = useNilaSigner();
+  const { provider } = useProvider();
   const { data: cfg } = useStellarConfig();
   const acct = s?.stellarAddress || '';
   return useQuery({
@@ -153,6 +156,12 @@ export function useUnionMembers(api) {
       // the property outlines from the records kept on this phone. Until the node has it (404), the list is built
       // from the lists below. Kept on the phone with its change counter: only changed rows are fetched (25 Oct).
       const rows = await nodeRows(api, acct, cfg.union);
+      // 9 Dec (executive decision: Polygon is the place of the record hash): every member's record hash read on Polygon
+      // as this leader, in one call (the leader is on the title contract's viewer list); not readable → the hash the
+      // node lists (the Stellar copy).
+      const ids = rows ? Object.values(rows).flatMap((r) => (r.titles || []).map((t) => t.title_id)) : [];
+      const poly = rows ? await readRecordHashes(provider, ids, s?.evmAddress) : null;
+      const hashOf = (t) => (poly && t.title_id in poly ? poly[t.title_id] : t.record_hash);
       if (rows) {
         const list = finish(await Promise.all(Object.values(rows).map(async (r) => {
           const m = { key: r.key || r.address, address: r.address || '', name: r.name || '', phone: r.phone || '', lands: new Set(), places: [], fields: [],
@@ -165,8 +174,9 @@ export function useUnionMembers(api) {
             loans: (r.loans || []).map((l) => ({ token: String(l.token_id).toLowerCase().replace(/^0x/, '').padStart(64, '0'), left: Number(l.left ?? l.cash ?? 0), overdue: !!l.overdue, due: Number(l.due || 0) })) };
           await Promise.all((r.titles || []).map(async (t) => {
             m.lands.add(t.title_id);
-            const record = t.record_hash ? await fromNodeCached(t.record_hash).catch(() => null) : null;
-            if (record) { m.places.push({ id: `land-${t.title_id}`, geometry: outline(record) }); if (!m.record) Object.assign(m, { record, recordHash: t.record_hash, titleId: t.title_id }); }
+            const h = hashOf(t);
+            const record = h ? await fromNodeCached(h).catch(() => null) : null;
+            if (record) { m.places.push({ id: `land-${t.title_id}`, geometry: outline(record) }); if (!m.record) Object.assign(m, { record, recordHash: h, titleId: t.title_id }); }
             addFields(m, shapeToFields(t.shape) || recordFields(record), t.farm || `Land ${t.title_id}`, record);
             if (!record) addTitlePlace(m, t, shapeToFields(t.shape));
           }));
@@ -191,12 +201,15 @@ export function useUnionMembers(api) {
       ]);
       const keyOf = Object.fromEntries(keypad.filter((k) => k.device && k.account).map((k) => [`keypad:${k.id}`, k.account]));
       const hexes = loanList.map((l) => String(l.token_id).toLowerCase().replace(/^0x/, '').padStart(64, '0'));
+      const poly2 = await readRecordHashes(provider, titles.map((t) => t.title_id), s?.evmAddress);
+      const hashOf2 = (t) => (poly2 && t.title_id in poly2 ? poly2[t.title_id] : t.record_hash);
       const [, , fts] = await Promise.all([
         // Titles: the membership, and each property on the map from its field record.
         Promise.all(titles.map(async (t) => {
           const m = get(t.holder); m.lands.add(t.title_id); m.name = m.name || t.farm || '';
-          const record = t.record_hash ? await fromNodeCached(t.record_hash).catch(() => null) : null;
-          if (record) { m.places.push({ id: `land-${t.title_id}`, geometry: outline(record) }); if (!m.record) Object.assign(m, { record, recordHash: t.record_hash, titleId: t.title_id }); }
+          const h = hashOf2(t);
+          const record = h ? await fromNodeCached(h).catch(() => null) : null;
+          if (record) { m.places.push({ id: `land-${t.title_id}`, geometry: outline(record) }); if (!m.record) Object.assign(m, { record, recordHash: h, titleId: t.title_id }); }
           addFields(m, shapeToFields(t.shape) || recordFields(record), t.farm || `Land ${t.title_id}`, record);
           if (!record) addTitlePlace(m, t, shapeToFields(t.shape));
         })),
@@ -239,18 +252,36 @@ export function useUnionMembers(api) {
 // 20 Nov: crop agreements taken up on this phone: read again at the next refresh (their kept read said "not drawn"),
 // so the Cash map's "Taken up" counts them at once instead of after the node changes the member's row.
 const drawnHere = new Set();
+const normHex = (t) => String(t).toLowerCase().replace(/^0x/, '').padStart(64, '0');
 export const markDrawn = (token) => { if (token) drawnHere.add(String(token).toLowerCase().replace(/^0x/, '').padStart(64, '0')); };
 
 export function useUnionShares(api, { fresh } = {}) {
   const { data: cfg } = useStellarConfig();
+  const { provider } = useProvider();
   const members = useUnionMembers(api);
-  const list = members.data;
+  const nodeList = members.data;
   return useQuery({
     queryKey: ['stellar', 'unionShares', cfg?.union, members.dataUpdatedAt, fresh || ''],
-    enabled: !!api && !!cfg?.contracts?.fund_core && Array.isArray(list),
+    enabled: !!api && !!cfg?.contracts?.fund_core && Array.isArray(nodeList),
     staleTime: 2 * 60_000, placeholderData: (prev) => prev,
     queryFn: async () => {
       const now = Date.now() / 1000;
+      // Which crop agreements a member has comes from the chain (9 Dec: no agreements on chain = no plan): her lands'
+      // FoodTokens on Polygon, two Multicall reads for the union. The node's rows only name them (crop, area, season);
+      // an entry the chain does not hold is dropped, one the node does not know is shown from its token. A Stellar
+      // lapse keeps its share (the oracle then burns it on Polygon). Polygon unread: the node's list as before.
+      const lands = nodeList.flatMap((m) => [...(m.lands || [])]);
+      const onChain = provider && lands.length ? await readLandsAgreements(provider, lands).catch(() => null) : null;
+      const list = onChain ? nodeList.map((m) => {
+        const mine = [...(m.lands || [])].flatMap((l) => onChain[l] || []);
+        const live = new Set(mine.map((t) => t.hex));
+        const known = new Set((m.shareList || []).map((x) => normHex(x.token)));
+        const kept = (m.shareList || []).filter((x) => live.has(normHex(x.token)) || x.state === 'lapsed');
+        const added = mine.filter((t) => !known.has(t.hex)).map((t) => ({ token: t.hex, crop: t.crop.toLowerCase(),
+          name: t.crop ? t.crop.replace(/_/g, ' ') : 'Crop agreement', sow: new Date(t.sos * 1000).toISOString().slice(0, 10),
+          harvest: t.harvestTs ? new Date(t.harvestTs * 1000).toISOString().slice(0, 10) : undefined, zones: [], state: 'chain' }));
+        return { ...m, shareList: [...kept, ...added] };
+      }) : nodeList;
       const key = `chain.${cfg.union}`;
       const kept = (await keptGet(key)) || { seqs: {}, fts: {} };
       const need = [];
@@ -283,7 +314,8 @@ export function useUnionShares(api, { fresh } = {}) {
             zones: x.zones || [], harvest: x.harvest, kg: x.kg, slot: x.slot, from, final, drawn, loan, lapsed,
             // 18 Nov: held for the land check (not attested yet): listed, never ready to take up.
             held: x.state === 'land_check' ? 'land_check' : undefined,
-            ready: !drawn && !lapsed && now >= from && x.state !== 'land_check',
+            // 9 Dec: minted on Polygon but not attested on Stellar yet (no fact read): listed, not ready to take up.
+            ready: !drawn && !lapsed && now >= from && x.state !== 'land_check' && !(x.state === 'chain' && !ft),
             // The harvest the oracle reported for a financed share (fund_core maturity, 25 Oct: H2's harvested dots).
             harvested: Number(ft?.loan?.maturity_ts || 0), crop_key: x.crop, state: x.state,
             cash: ft ? n(ft.amount) : (x.cash ?? null) };   // the attested cash to collect (17 Nov, G2's row)

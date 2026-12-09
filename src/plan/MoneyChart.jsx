@@ -9,6 +9,7 @@
 // 12 Nov: not the crop already in the field, named on a line under the chart); crop agreement = its cash and voucher value in its
 // sowing month; inputs = seed, cash inputs and hand or hired work at sowing, machine work in the month it is used;
 // repayment = its repay in its harvest month (she repays from that sale; the due date is 21 days after).
+import { withInterRows } from './intercrop';
 import { useMemo } from 'react';
 import { C, FONT } from '../shell/tokens';
 
@@ -28,7 +29,7 @@ function niceStep(range) {
 }
 
 /** All the plan's rows that carry a crop agreement: the seasons' rows and the green manures. */
-const financedRows = (p) => [...(p.seasons || []).flatMap((s) => s.rows), ...(p.soil_cover || []).filter((c) => c.finance)];
+const financedRows = (p) => [...(p.seasons || []).flatMap((s) => withInterRows(s.rows)), ...(p.soil_cover || []).filter((c) => c.finance)];
 
 /** What she gets (cash and machine vouchers), the interest on it, and when she repays (the headline). */
 export function repayment(plan) {

@@ -3,6 +3,7 @@
 // the same title, so the count is the larger of the two, never the sum. undefined while either is still loading.
 import { useLegacyBalances } from '../move/hooks';
 import { useStellarTitleCount } from '../stellar/hooks';
+import { readFailed } from '../stellar/failed';
 
 export function useTitleCount(evm, stellarAddress) {
   const legacy = useLegacyBalances(evm);
@@ -13,13 +14,16 @@ export function useTitleCount(evm, stellarAddress) {
   const stellar = !stellarAddress ? 0 : st.data != null ? st.data : undefined;
   // A failed read is never "none" (SCF T2 row 25, 19 Nov; was: counted as 0, which could send a title holder to
   // registration). A title on the other chain is enough; otherwise the count stays unknown and `failed` names the chain.
-  const failed = [!!evm && polygon === undefined && legacy.isError && 'polygon',
-    !!stellarAddress && stellar === undefined && st.isError && 'stellar'].filter(Boolean);
+  // A failed read stays failed while it retries (stellar/failed.js): Assets mounting sent the app back to the loader.
+  const failed = [!!evm && polygon === undefined && readFailed(legacy) && 'polygon',
+    !!stellarAddress && stellar === undefined && readFailed(st) && 'stellar'].filter(Boolean);
   const pending = (polygon === undefined && !failed.includes('polygon')) || (stellar === undefined && !failed.includes('stellar'));
   const known = [polygon, stellar].filter((v) => v !== undefined);
-  const count = pending ? undefined : known.some((v) => v >= 1) ? Math.max(...known) : failed.length ? undefined : 0;
+  // A title on one chain is enough while the other still reads (7 Dec, T2 row 26: a hanging Polygon RPC held a Stellar
+  // title holder on the loader); only "no title" needs both answers.
+  const count = known.some((v) => v >= 1) ? Math.max(...known) : pending || failed.length ? undefined : 0;
   const retry = () => { if (failed.includes('polygon')) legacy.refetch?.(); if (failed.includes('stellar')) st.refetch?.(); };
-  return { count, polygon, stellar, loading: count === undefined, failed: count === undefined ? failed : [], pendingOther: pending, retry, legacy };
+  return { count, polygon, stellar, loading: count === undefined, failed: count === undefined ? failed : [], pendingOther: count === undefined && pending, retry, legacy };
 }
 
 /** Query keys to refresh once a title may have arrived (R14). */

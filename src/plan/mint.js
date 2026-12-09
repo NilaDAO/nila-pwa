@@ -135,11 +135,13 @@ export function useMintCropShares() {
         setState({ status: 'busy', done, total: ready.length });
       }
       const notMade = [...refused.map((r) => ({ ...r, error: reasonOf(r.error) })), ...failed];
-      setState({ status: notMade.length ? (done ? 'partial' : 'failed') : 'done', done, total: mints.length,
-        refused: notMade, error: !done && notMade[0]?.error, gas: g });
+      const status = notMade.length ? (done ? 'partial' : 'failed') : 'done';
+      setState({ status, done, total: mints.length, refused: notMade, error: !done && notMade[0]?.error, gas: g });
+      return status;   // 9 Dec: callers refresh the plan and task lists only once every crop agreement is made
     } catch (e) {
       console.error('[mint]', e);
       setState({ status: 'failed', error: reasonOf(e) });
+      return 'failed';
     }
   }, [api, provider, send, holderOf, s]);
 
@@ -160,7 +162,9 @@ export function useMintCropShares() {
       const seen = n && n === ready.length
         ? { status: mints.length > n ? 'partial' : 'done', done: n, total: mints.length, refused: mints.filter((m) => m.error).map((r) => ({ ...r, error: reasonOf(r.error) })) }
         : { status: 'waiting', done: n, total: mints.length };
-      setState((prev) => (prev.status === 'busy' ? prev : seen));   // never over a mint in progress
+      // Never over a mint in progress, nor a failed mint while its agreements are still not made (9 Dec: the 15 s check
+      // turned "Not made · Try again" back into "being made", with no way to try again).
+      setState((prev) => (prev.status === 'busy' || (prev.status === 'failed' && seen.status === 'waiting') ? prev : seen));
     } catch { setState((prev) => (prev.status === 'busy' ? prev : { status: 'waiting' })); }
   }, [api, provider, holderOf, cfg]);
 
