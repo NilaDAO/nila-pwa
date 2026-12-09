@@ -29,3 +29,8 @@ export function interWhy(base, inter, cat, sowMonth) {
 
 /** Diagonal stripes in both crops' colours (bars and cards). */
 export const interFill = (a, b) => `repeating-linear-gradient(45deg, ${a} 0 8px, ${b} 8px 16px)`;
+
+/** 9 Dec (revised): an intercrop is its own crop agreement. The money rows of `rows` with each intercrop as a row of
+ *  its own (its finance, sale and dates; `intercropOf` the crop it grows with). */
+export const withInterRows = (rows = []) => rows.flatMap((r) => (r.intercrop?.finance
+  ? [r, { ...r.intercrop, zone: r.zone, zones: r.zones, acres: r.acres, intercropOf: r.crop }] : [r]));

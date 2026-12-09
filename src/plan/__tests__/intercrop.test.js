@@ -25,3 +25,11 @@ test('the key carries the intercrop and the row places the base crop', () => {
   expect(bars[0]).toMatchObject({ key: 'groundnut&black_gram', inter: 'black_gram', slot: 'S1' });
   expect(toChanges(bars, seasons).S1).toBe('groundnut&black_gram');
 });
+
+test('an intercrop is a money row of its own (9 Dec, two agreements)', () => {
+  const { withInterRows } = require('../intercrop');
+  const rows = withInterRows([{ crop: 'sugarcane_plant', zone: 'z1', finance: { cash: 100 },
+    intercrop: { crop: 'groundnut', name: 'Groundnut', finance: { cash: 20, due: '2027-05-01' } } }, { crop: 'maize', finance: { cash: 5 } }]);
+  expect(rows.map((r) => r.crop)).toEqual(['sugarcane_plant', 'groundnut', 'maize']);
+  expect(rows[1]).toMatchObject({ intercropOf: 'sugarcane_plant', zone: 'z1', finance: { cash: 20 } });
+});

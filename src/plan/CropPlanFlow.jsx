@@ -2,7 +2,7 @@
 // CP12 waiting for the leader (nila-design boards CropPlanIntro … CropPlanPending-590i). Copy from the
 // boards; DESIGN GAPs: no map yet (P4c), no suggested crops on CP4 (no source), CP9 shows the
 // engine's one explanation text (16 Oct), CP6/CP5 answers mapped to numbers/keys in hooks.js.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStalled } from '../shell/useStalled';
 import ErrorFull from '../shell/ErrorFull';
 import { Bouncing } from '../register/RegFrame';
@@ -135,7 +135,11 @@ function PlanView({ plan, record, checked, onAccept, readOnly, crops, changing, 
           const sows = new Set(all.map((r) => r.sow).filter(Boolean));
           // "Use it by" (25 Oct): the season's last draw date, from its shares' planned sowing.
           const by = (p.shares || []).filter((sh) => sows.has(sh.from_date) && sh.final_date).map((sh) => sh.final_date).sort().pop();
-          return { s, by, cash: all.reduce((x, r) => x + cost(r.finance), 0) };
+          // 9 Dec: each crop agreement of the season (its crop, its own use-by, its amount), listed when there is
+          // more than one: an intercrop is drawn and repaid apart from the crop it grows with.
+          const parts = all.filter((r) => r.finance && cost(r.finance) > 0).map((r) => ({ name: r.name, cash: cost(r.finance),
+            by: (p.shares || []).find((sh) => sh.crop === (r.crop || r.cover) && sh.from_date === r.sow)?.final_date }));
+          return { s, by, cash: all.reduce((x, r) => x + cost(r.finance), 0), parts: parts.length > 1 ? parts : [] };
         });
         const lastBy = rowsBy.map((r) => r.by).filter(Boolean).sort().pop();
         const day = (d) => (d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '—');
@@ -144,12 +148,21 @@ function PlanView({ plan, record, checked, onAccept, readOnly, crops, changing, 
           <table style={{ width: '100%', fontSize: 14, borderCollapse: 'collapse' }}>
             <thead><tr style={{ color: C.muted, whiteSpace: 'nowrap' }}><td>Season</td><td>Use it by</td><td style={{ textAlign: 'right' }}>Total</td></tr></thead>
             <tbody>
-              {rowsBy.filter(({ s }) => wide || !slots || slots.has(s.slot)).map(({ s, by, cash }) => (
-                <tr key={s.slot} style={line}>
-                  <td style={{ padding: '8px 0' }}><b style={{ color: slots && slots.has(s.slot) ? C.accent : undefined }}>{SEASON[s.slot]}</b></td>
-                  <td>{day(by)}</td>
-                  <td style={{ textAlign: 'right' }}>{inr(cash)}</td>
-                </tr>
+              {rowsBy.filter(({ s }) => wide || !slots || slots.has(s.slot)).map(({ s, by, cash, parts }) => (
+                <Fragment key={s.slot}>
+                  <tr style={line}>
+                    <td style={{ padding: '8px 0' }}><b style={{ color: slots && slots.has(s.slot) ? C.accent : undefined }}>{SEASON[s.slot]}</b></td>
+                    <td>{day(by)}</td>
+                    <td style={{ textAlign: 'right' }}>{inr(cash)}</td>
+                  </tr>
+                  {parts.map((x, k) => (
+                    <tr key={k} style={{ color: C.muted, fontSize: 13 }}>
+                      <td style={{ padding: '0 0 6px 12px' }}>{x.name}</td>
+                      <td>{day(x.by)}</td>
+                      <td style={{ textAlign: 'right' }}>{inr(x.cash)}</td>
+                    </tr>
+                  ))}
+                </Fragment>
               ))}
               {p.trees?.discount > 0 && (
                 <tr style={line}>

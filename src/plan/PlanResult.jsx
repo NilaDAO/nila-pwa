@@ -328,9 +328,8 @@ export function CostList({ r, k = 1 }) {
     lines.push([mn.name, `${what} · cash`, n(mn.cash + (mn.hand_work_cash || 0))]);
     if (mn.voucher_value) lines.push([`${mn.name}, haulage`, 'trailer · voucher', n(mn.voucher_value)]);
   }
-  // 9 Dec: an intercrop is part of the agreement: its seed and inputs at 30 % of a crop grown alone, in cash.
+  // 9 Dec (revised): an intercrop is its own crop agreement, shown after this crop's (not in its cost).
   const ic = r.intercrop;
-  if (ic && ic.seed + ic.cash_inputs) lines.push([`${ic.name}, intercrop`, 'seed, fertiliser and sprays · cash', n(ic.seed + ic.cash_inputs)]);
   // 17 Nov: harvest labour lent in cash with the crop (older plans: hers, with transport).
   if (f.harvest_cost) lines.push(f.harvest_financed ? ['Harvest labour', `${ac.toFixed(2)} acres${per(f.harvest_cost)} · cash`, n(f.harvest_cost)]
     : ['Harvest work and transport', `${ac.toFixed(2)} acres${per(f.harvest_cost)} · paid by you`, n(f.harvest_cost)]);
@@ -352,6 +351,7 @@ export function CostList({ r, k = 1 }) {
       {/* 17 Nov: bags, loading, commission and market fee come off the sale. */}
       {r.kg > 0 && r.market_cost > 0 && row('Bags, loading and market fees', `${Math.round((r.market_cost / Math.max(1, r.value)) * 100)}% of the sale`, `− ${inr(n(r.market_cost))}`)}
       {r.kg > 0 && r.market_cost > 0 && row('You receive', null, inr(n(r.net_value)), true)}
+      {ic?.finance?.cash > 0 && row(`${ic.name}, intercrop`, `its own crop agreement · seed, fertiliser and sprays · cash${ic.finance.due ? ` · repay by ${new Date(ic.finance.due).getDate()} ${MON[new Date(ic.finance.due).getMonth()]}` : ''}`, inr(n(ic.finance.cash)), true)}
       {ic?.kg > 0 && row(`${ic.name} sale (estimate)`, `${fmtKg(ic.kg * k)}${ic.harvest ? ` · harvest ${MON[new Date(ic.harvest).getMonth()]}` : ''}`, inr(n(ic.net_value)), true)}
     </div>
   );

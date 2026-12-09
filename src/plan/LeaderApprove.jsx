@@ -10,6 +10,7 @@ import { ScreenHeader } from '../shell/ListRow';
 import { qkPlan, useApprovePlan, usePendingApprovals, usePlanClient, useTitleName } from './hooks';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMintCropShares } from './mint';
+import { withInterRows } from './intercrop';
 import { TxScreens } from '../stellar/TxStatus';
 import { inr, muted } from './ui';
 import { Loading } from '../register/Boot';
@@ -90,7 +91,8 @@ function L12({ plan, onDone, approvedAlready = false }) {
   const sum = (rows, f) => rows.reduce((a, r) => a + (f(r.finance) || 0), 0);
   // A green manure is its own crop agreement (4 Nov), listed in the season it grows in and counted in the totals (5 Nov).
   const gm = (p.soil_cover || []).filter((c) => c.finance).map((c) => ({ ...c, name: gmName(c.name) }));
-  const rowsOf = (s) => [...s.rows, ...gm.filter((c) => (c.slots || [])[0] === s.slot)];
+  // 9 Dec: an intercrop is its own crop agreement, a row of its own.
+  const rowsOf = (s) => [...withInterRows(s.rows), ...gm.filter((c) => (c.slots || [])[0] === s.slot)];
   const all = seasons.flatMap(rowsOf);
   const mint = useMintCropShares();
   const qc = useQueryClient();
