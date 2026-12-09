@@ -13,7 +13,7 @@ import { useStellarConfig } from '../stellar/hooks';
 import { readContract, readFoodTokens, sv } from '../stellar/soroban';
 import { borderClient } from '../border/api';
 import { keypadClient } from '../keypad/api';
-import { fromNodeCached, recordOutline } from '../plan/record';
+import { fromNodeCached, readRecordHashes, recordOutline } from '../plan/record';
 import { recordFields, shapeToFields } from '../plan/titleFields';
 import { useNilaSigner } from '../wallet/signer';
 import { opensOf } from '../loan/MyShares';
@@ -143,6 +143,7 @@ export function addLocalMember(qc, k) {
  *  G2 (useMemberShares), so G1 waits on no mint list and no per-token read. */
 export function useUnionMembers(api) {
   const s = useNilaSigner();
+  const { provider } = useProvider();
   const { data: cfg } = useStellarConfig();
   const acct = s?.stellarAddress || '';
   return useQuery({
@@ -155,6 +156,12 @@ export function useUnionMembers(api) {
       // the property outlines from the records kept on this phone. Until the node has it (404), the list is built
       // from the lists below. Kept on the phone with its change counter: only changed rows are fetched (25 Oct).
       const rows = await nodeRows(api, acct, cfg.union);
+      // 9 Dec (executive decision: Polygon is the place of the record hash): every member's record hash read on Polygon
+      // as this leader, in one call (the leader is on the title contract's viewer list); not readable → the hash the
+      // node lists (the Stellar copy).
+      const ids = rows ? Object.values(rows).flatMap((r) => (r.titles || []).map((t) => t.title_id)) : [];
+      const poly = rows ? await readRecordHashes(provider, ids, s?.evmAddress) : null;
+      const hashOf = (t) => (poly && t.title_id in poly ? poly[t.title_id] : t.record_hash);
       if (rows) {
         const list = finish(await Promise.all(Object.values(rows).map(async (r) => {
           const m = { key: r.key || r.address, address: r.address || '', name: r.name || '', phone: r.phone || '', lands: new Set(), places: [], fields: [],
@@ -167,8 +174,9 @@ export function useUnionMembers(api) {
             loans: (r.loans || []).map((l) => ({ token: String(l.token_id).toLowerCase().replace(/^0x/, '').padStart(64, '0'), left: Number(l.left ?? l.cash ?? 0), overdue: !!l.overdue, due: Number(l.due || 0) })) };
           await Promise.all((r.titles || []).map(async (t) => {
             m.lands.add(t.title_id);
-            const record = t.record_hash ? await fromNodeCached(t.record_hash).catch(() => null) : null;
-            if (record) { m.places.push({ id: `land-${t.title_id}`, geometry: outline(record) }); if (!m.record) Object.assign(m, { record, recordHash: t.record_hash, titleId: t.title_id }); }
+            const h = hashOf(t);
+            const record = h ? await fromNodeCached(h).catch(() => null) : null;
+            if (record) { m.places.push({ id: `land-${t.title_id}`, geometry: outline(record) }); if (!m.record) Object.assign(m, { record, recordHash: h, titleId: t.title_id }); }
             addFields(m, shapeToFields(t.shape) || recordFields(record), t.farm || `Land ${t.title_id}`, record);
             if (!record) addTitlePlace(m, t, shapeToFields(t.shape));
           }));
@@ -193,12 +201,15 @@ export function useUnionMembers(api) {
       ]);
       const keyOf = Object.fromEntries(keypad.filter((k) => k.device && k.account).map((k) => [`keypad:${k.id}`, k.account]));
       const hexes = loanList.map((l) => String(l.token_id).toLowerCase().replace(/^0x/, '').padStart(64, '0'));
+      const poly2 = await readRecordHashes(provider, titles.map((t) => t.title_id), s?.evmAddress);
+      const hashOf2 = (t) => (poly2 && t.title_id in poly2 ? poly2[t.title_id] : t.record_hash);
       const [, , fts] = await Promise.all([
         // Titles: the membership, and each property on the map from its field record.
         Promise.all(titles.map(async (t) => {
           const m = get(t.holder); m.lands.add(t.title_id); m.name = m.name || t.farm || '';
-          const record = t.record_hash ? await fromNodeCached(t.record_hash).catch(() => null) : null;
-          if (record) { m.places.push({ id: `land-${t.title_id}`, geometry: outline(record) }); if (!m.record) Object.assign(m, { record, recordHash: t.record_hash, titleId: t.title_id }); }
+          const h = hashOf2(t);
+          const record = h ? await fromNodeCached(h).catch(() => null) : null;
+          if (record) { m.places.push({ id: `land-${t.title_id}`, geometry: outline(record) }); if (!m.record) Object.assign(m, { record, recordHash: h, titleId: t.title_id }); }
           addFields(m, shapeToFields(t.shape) || recordFields(record), t.farm || `Land ${t.title_id}`, record);
           if (!record) addTitlePlace(m, t, shapeToFields(t.shape));
         })),

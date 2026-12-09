@@ -12,7 +12,25 @@ import { absorbScattered } from './scattered';
 
 const API = process.env.REACT_APP_API_BASE_URL;
 const TITLE_ABI = ['function getCommitment(uint256) view returns (bytes32)',
-  'function getRecordHash(uint256) returns (bytes32)'];
+  'function getRecordHash(uint256) returns (bytes32)', 'function getRecordHashBatch(uint256[]) returns (bytes32[])'];
+// Titles from this id on exist on Stellar only (the demo's 900043 …): no Polygon title to read.
+export const STELLAR_ONLY = 900000;
+
+/** 9 Dec (executive decision: Polygon is the place of a title's record hash): the record hashes of `ids` read on
+ *  Polygon as `from` (a leader on the title contract's viewer list reads free: setViewerDiscount, discount fee 0), in
+ *  one call. {id: hash} (null for no record yet), or null when the read is refused (not on the list) or fails. */
+export async function readRecordHashes(provider, ids, from) {
+  const list = [...new Set(ids.map(Number).filter((id) => id > 0 && id < STELLAR_ONLY))];
+  if (!provider || !from || !list.length) return list.length ? null : {};
+  try {
+    const c = new ethers.Contract(process.env.REACT_APP_LAND_TITLE_MAIN, TITLE_ABI, provider);
+    const hs = await c.getRecordHashBatch.staticCall(list, { from });
+    return Object.fromEntries(list.map((id, i) => [id, String(hs[i]).toLowerCase() === ZERO ? null : String(hs[i]).toLowerCase()]));
+  } catch (e) {
+    console.warn('[record] Polygon record hashes not readable as', from, '—', e.shortMessage || e.message);
+    return null;
+  }
+}
 const ZERO = `0x${'0'.repeat(64)}`;
 
 // A moved member's title (8 Nov) carries her Polygon record hash, which the mainnet node no longer keeps (404):
@@ -65,7 +83,9 @@ export async function fromNodeCached(hash) {
  *  (node GET /stellar/titles) instead of Polygon; '' / null while it is being made. */
 export function useFieldRecord(landId, owner, stellarHash) {
   const { provider } = useProvider();
-  const onStellar = stellarHash !== undefined;
+  // 9 Dec (executive decision): Polygon holds a title's record hash; the Stellar copy is read only for a title that
+  // exists on Stellar alone (the demo's 900… titles) or while her Polygon key is not known.
+  const onStellar = stellarHash !== undefined && !(Number(landId) < STELLAR_ONLY && owner);
   return useQuery({
     queryKey: ['ipfs', 'record', landId, owner, onStellar ? stellarHash || '' : null],
     enabled: landId != null && (onStellar || (!!provider && !!owner)),
@@ -79,8 +99,16 @@ export function useFieldRecord(landId, owner, stellarHash) {
         return { hash: stellarHash.toLowerCase(), record: await fromNode(stellarHash.toLowerCase()) };
       }
       const c = new ethers.Contract(process.env.REACT_APP_LAND_TITLE_MAIN, TITLE_ABI, provider);
-      if ((await c.getCommitment(landId)) === ZERO) return { hash: null };
-      const hash = (await c.getRecordHash.staticCall(landId, { from: owner })).toLowerCase();
+      let hash;
+      try {
+        if ((await c.getCommitment(landId)) === ZERO) return { hash: null };
+        hash = (await c.getRecordHash.staticCall(landId, { from: owner })).toLowerCase();
+      } catch (e) {
+        // 9 Dec: her key is not the title's owner on Polygon (the read asks a fee): the Stellar copy, when there is one.
+        if (!stellarHash) throw e;
+        console.warn('[record] Polygon read refused —', e.shortMessage || e.message, '— using the Stellar copy');
+        hash = stellarHash.toLowerCase();
+      }
       if (hash === ZERO) return { hash: null };
       const record = await fromNode(hash).catch((e) => {
         console.warn('[record] node:', e.message, '— trying IPFS');
