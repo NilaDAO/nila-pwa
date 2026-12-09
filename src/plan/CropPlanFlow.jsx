@@ -30,6 +30,7 @@ import CropsStep from './CropsStep';
 import { EDIT_TEXT } from './editTexts';
 import Segmented from '../shell/Segmented';
 import { BIO_MANURES, GREEN_MANURE, cropOf, fill, isBio, pegBio, rowOf, slotsOf, toChanges, whyNoRoom } from './yearRow';
+import { interFill, interWhy, splitInter, withInter } from './intercrop';
 import { ordered, rowAdvice } from './rowAdvice';
 import { presets } from './areaPresets';
 import { AreaCard, PlanChart, ProsCons, SEASON, SlideBar, sortedCrops, fmtKg, firstRecordYear, isRatoon, pastLabels, planYear, rowsInSeason, yearLabel, zonesOf } from './PlanResult';
@@ -495,7 +496,10 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
   const [peg, setPeg] = useState(null);
   const [nowTab, setNowTab] = useState(null);   // 6 Dec: the tab of the 'on your land now' row; null = by what is set
   const [rowTab, setRowTab] = useState('crops');   // 20 Nov: the year row's chips: crops or manures; 5 Dec: plus vegetables, greens, flowers   // 19 Nov: a manure chip tapped, waiting for the crop on the row it goes before
-  const [rowNote, setRowNote] = useState();   // the areas selected on the map (17 Nov), each a joined area's root
+  const [rowNote, setRowNote] = useState();
+  // 9 Dec (intercrop): the row's crop tiles add after the last crop, or grow with a crop on the row (its tile, then its bar).
+  const [rowMode, setRowMode] = useState('after');
+  const [interPeg, setInterPeg] = useState(null);   // the areas selected on the map (17 Nov), each a joined area's root
   const [cashGiven, setCashGiven] = useState(null);   // CP7b's answer, sent with the leave-out step   // the area asked to remove (CP10 confirm)
   const [afterMake, setAfterMake] = useState('why');
   const [jobId, setJobId] = useState();
@@ -578,6 +582,11 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
       sub: r.off_catalogue ? 'not in the crop list' : fmtKg(r.continues ? (ss.flatMap((x) => x.rows).find((x) => x.crop === r.crop && !x.continues
         && zonesOf(x).some((zz) => zonesOf(r).includes(zz)))?.kg ?? r.kg) : r.kg),
       colour: r.colour, acc: checked.has(z) }]));
+    // 9 Dec: a crop with an intercrop: both names, the area striped in the intercrop's colour.
+    for (const [z, r] of Object.entries(rows)) {
+      if (!r.intercrop || !out[z] || pickedHere(z)) continue;
+      out[z] = { ...out[z], text: `${r.name} + ${r.intercrop.name}`, stripe: r.intercrop.colour };
+    }
     // An area with no crop that season but a pick for it.
     for (const z of Object.keys(pending)) if (!out[z] && pickedHere(z)) out[z] = { text: pickedHere(z).name, sub: 'changed', colour: pickedHere(z).colour };
     // 1 Dec: a sugarcane ratoon is striped on the map, as on its bar.
@@ -1147,7 +1156,16 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
       };
       // 19 Nov: a manure is pinned to any crop already on the row: its chip, then that crop's bar.
       const crops = bars.filter((b) => !b.bio && b.key !== GREEN_MANURE.key);
+      // 9 Dec: why a crop cannot grow with the crop on bar b (null: it can).
+      const interOn = (key, b) => (b.whole && !b.sow ? 'Not an intercrop' : interWhy(splitInter(b.key)[0], key, names, b.sow ? b.sow.getMonth() + 1 : null));
+      const interReason = (key) => (crops.some((b) => !interOn(key, b)) ? null : crops.length ? interOn(key, crops[0]) : 'Add a crop first');
+      const growWith = rowMode === 'with' && rowTab !== 'manures';
       const add = (key) => {
+        if (growWith) {
+          const why = interReason(key);
+          if (why) { setInterPeg(null); setRowNote(`${cropOf(key, names).name}: ${why.replace(/^./, (x) => x.toLowerCase())}.`); return; }
+          setInterPeg(interPeg === key ? null : key); setRowNote(undefined); return;
+        }
         // 20 Nov: a green manure too is pinned to a crop on the row (its chip, then the crop's bar).
         if ((isBio(key) || key === GREEN_MANURE.key) && crops.length) { setPeg(peg === key ? null : key); setRowNote(undefined); return; }
         setPeg(null);
@@ -1159,6 +1177,14 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
       };
       // The bars are the kept keys in order (a key with no room never enters the row), so bar i is key i.
       const dropAt = (i) => {
+        if (interPeg) {
+          const b = bars[i];
+          const why = b.bio || b.key === GREEN_MANURE.key ? 'Not an intercrop' : interOn(interPeg, b);
+          if (why) { setRowNote(`${cropOf(interPeg, names).name}: ${why.replace(/^./, (x) => x.toLowerCase())}.`); return; }
+          setRowKeys(rowKeys.map((k, n) => (n === i ? withInter(k, interPeg) : k))); setInterPeg(null); setRowNote(undefined); return;
+        }
+        // 9 Dec: a bar with an intercrop: the first tap removes the intercrop, the crop stays.
+        if (!peg && bars[i].inter) { setRowKeys(rowKeys.map((k, n) => (n === i ? withInter(k, null) : k))); setRowNote(undefined); return; }
         if (peg) {
           if (!bars[i].bio && bars[i].key !== GREEN_MANURE.key) {
             const next = pegBio(rowKeys, i, peg);
@@ -1173,7 +1199,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
         }
         setRowKeys(rowKeys.filter((_, k) => k !== i)); setRowNote(undefined);
       };
-      const stop = () => { setEditSel([]); setRowKeys([]); setRowNote(undefined); setPeg(null); };
+      const stop = () => { setEditSel([]); setRowKeys([]); setRowNote(undefined); setPeg(null); setInterPeg(null); };
       const update = async () => {
         setError(undefined);
         // 19 Nov: a bio manure goes before a crop; without one after it there is nothing to send it with.
@@ -1216,25 +1242,35 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
                   {bars.map((b, i) => {
                     const c = cropOf(b.key, names) || GREEN_MANURE;
                     const s0 = pos(b.sow); const s1 = Math.max(s0 + 0.3, pos(b.end));
+                    const ic = b.inter && names[b.inter];
+                    // 9 Dec: a bar the waiting intercrop can join is outlined.
+                    const joinable = interPeg && !b.bio && b.key !== GREEN_MANURE.key && !interOn(interPeg, b);
                     // A bio manure waiting for its crop is drawn faded (19 Nov).
                     return (
-                      <button key={`${b.key}-${i}`} type="button" aria-label={`Take out ${c.name}`} onClick={() => dropAt(i)} style={{ position: 'absolute',
+                      <button key={`${b.key}-${i}`} type="button" aria-label={ic ? `Remove ${ic.name.toLowerCase()}` : `Take out ${c.name}`} onClick={() => dropAt(i)} style={{ position: 'absolute',
+                        boxShadow: joinable ? `inset 0 0 0 2px ${C.accent}` : undefined,
                         left: `${(s0 / 12) * 100}%`, width: `calc(${((s1 - s0) / 12) * 100}% - 2px)`, top: 0, bottom: 0, border: 0, borderRadius: 6, padding: '0 6px',
-                        background: c.colour || C.muted, color: C.ink, fontFamily: FONT, fontSize: 12, fontWeight: 700, overflow: 'hidden', whiteSpace: 'nowrap',
-                        textOverflow: 'ellipsis', cursor: 'pointer', textAlign: 'left', opacity: b.waiting ? 0.5 : 1 }}>{c.name}</button>
+                        background: ic ? interFill(c.colour || C.muted, ic.colour || C.muted) : c.colour || C.muted, color: C.ink, fontFamily: FONT, fontSize: 12, fontWeight: 700, overflow: 'hidden', whiteSpace: 'nowrap',
+                        textOverflow: 'ellipsis', cursor: 'pointer', textAlign: 'left', opacity: b.waiting ? 0.5 : 1 }}>{ic ? `${c.name} + ${ic.name}` : c.name}</button>
                     );
                   })}
                 </div>
                 <div style={{ display: 'flex', marginTop: 4 }}>{axis.map((m, i) => <span key={i} style={{ flex: 1, textAlign: 'center', fontSize: 11, color: C.muted }}>{m}</span>)}</div>
               </div>
               {advice.sentence && <p role="note" style={{ margin: 0, textAlign: 'center', fontSize: 14 }}>{advice.sentence}</p>}
-              <Segmented label="Crop groups" width="scroll" value={rowTab} onChange={(v) => { setRowTab(v); setPeg(null); }} options={ROW_TABS} />
-              <p style={{ ...muted, margin: 0, textAlign: 'center', color: peg ? C.accent : undefined }}>{peg ? 'Tap the crop on the row the manure goes before.'
-                : rowTab === 'manures' ? 'Tap a manure, then the crop on the row it goes before.' : 'Tap a crop to add it to the row.'}</p>
+              <Segmented label="Crop groups" width="scroll" value={rowTab} onChange={(v) => { setRowTab(v); setPeg(null); setInterPeg(null); }} options={ROW_TABS} />
+              {rowTab !== 'manures' && <Segmented label="Add a crop" value={rowMode} onChange={(v) => { setRowMode(v); setInterPeg(null); setRowNote(undefined); }}
+                options={[['after', 'Add after'], ['with', 'Grow with']]} />}
+              <p style={{ ...muted, margin: 0, textAlign: 'center', color: peg || interPeg ? C.accent : undefined }}>{peg ? 'Tap the crop on the row the manure goes before.'
+                : interPeg ? 'Tap the crop on the row it grows with.'
+                : rowTab === 'manures' ? 'Tap a manure, then the crop on the row it goes before.' : growWith ? 'Tap a crop, then the crop on the row it grows with.' : 'Tap a crop to add it to the row.'}</p>
               <div role="group" aria-label="Crops" style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4 }}>
                 {shownList.map((c) => {
                   const pinnable = (isBio(c.key) || c.key === GREEN_MANURE.key) && crops.length;
-                  const dim = advice.faded.has(c.key) && !pinnable; const good = (advice.front.has(c.key) && !dim) || peg === c.key;
+                  // 9 Dec: in Grow with, a crop that can grow with no crop on the row is greyed with its reason.
+                  const notWith = growWith ? interReason(c.key) : null;
+                  const dim = growWith ? !!notWith : advice.faded.has(c.key) && !pinnable;
+                  const good = growWith ? interPeg === c.key : (advice.front.has(c.key) && !dim) || peg === c.key;
                   return (
                     <button key={c.key} type="button" disabled={saving} onClick={() => add(c.key)} style={{
                       flex: '0 0 92px', border: `2px solid ${good ? C.accent : C.raised}`, borderRadius: 12, background: C.raised, padding: 0, overflow: 'hidden',
@@ -1242,7 +1278,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
                       <span aria-hidden="true" style={{ height: 32, background: c.colour || C.muted }} />
                       <span style={{ fontSize: 12, fontWeight: 700, padding: '6px 4px 2px', lineHeight: 1.2, textAlign: 'center' }}>{c.name}</span>
                       <LocalName k={c.key} style={{ fontSize: 11, lineHeight: 1.2, padding: '0 4px 4px', textAlign: 'center' }} />
-                      {(pinnable ? [] : advice.tags[c.key] || []).map((t) => (
+                      {(growWith ? (notWith ? [{ text: notWith }] : []) : pinnable ? [] : advice.tags[c.key] || []).map((t) => (
                         <span key={t.text} style={{ fontSize: 10, lineHeight: 1.2, padding: '0 4px 4px', textAlign: 'center', color: t.good ? C.accent : C.muted }}>{t.text}</span>
                       ))}
                     </button>

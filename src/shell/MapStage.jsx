@@ -149,8 +149,9 @@ export function useHomeMap(onShare, fitBottom) {
   const labels = useMemo(() => {
     if (i < 0) return {};
     const rows = rowsInSeason(seasons, i);
-    return Object.fromEntries(Object.entries(rows).map(([z, r]) => [z, { text: r.name,
-      sub: z !== zonesOf(r)[0] ? 'same crop' : r.kg ? fmtKg(r.kg) : undefined, colour: r.colour }]));
+    // 9 Dec: a crop with an intercrop: both names, the area striped in the intercrop's colour.
+    return Object.fromEntries(Object.entries(rows).map(([z, r]) => [z, { text: r.intercrop ? `${r.name} + ${r.intercrop.name}` : r.name,
+      sub: z !== zonesOf(r)[0] ? 'same crop' : r.kg ? fmtKg(r.kg) : undefined, colour: r.colour, ...(r.intercrop ? { stripe: r.intercrop.colour } : {}) }]));
   }, [plan, i]); // eslint-disable-line react-hooks/exhaustive-deps
   const onSelect = useCallback((z) => {
     const x = z && i >= 0 ? shareOn(shares, seasons, i, z) : undefined;
