@@ -20,6 +20,8 @@ import { opensOf } from '../loan/MyShares';
 import { keptGet, keptPut } from '../shell/kept';
 import { accountOfQr } from '../stellar/session';
 import { scannedAccount } from '../stellar/receive';
+import { useProvider } from '../hooks/useWallet.ts';
+import { readLandsAgreements } from '../plan/chainAgreements';
 
 const U = 10_000_000;
 const n = (v) => Number(BigInt(v ?? 0)) / U;
@@ -239,18 +241,36 @@ export function useUnionMembers(api) {
 // 20 Nov: crop agreements taken up on this phone: read again at the next refresh (their kept read said "not drawn"),
 // so the Cash map's "Taken up" counts them at once instead of after the node changes the member's row.
 const drawnHere = new Set();
+const normHex = (t) => String(t).toLowerCase().replace(/^0x/, '').padStart(64, '0');
 export const markDrawn = (token) => { if (token) drawnHere.add(String(token).toLowerCase().replace(/^0x/, '').padStart(64, '0')); };
 
 export function useUnionShares(api, { fresh } = {}) {
   const { data: cfg } = useStellarConfig();
+  const { provider } = useProvider();
   const members = useUnionMembers(api);
-  const list = members.data;
+  const nodeList = members.data;
   return useQuery({
     queryKey: ['stellar', 'unionShares', cfg?.union, members.dataUpdatedAt, fresh || ''],
-    enabled: !!api && !!cfg?.contracts?.fund_core && Array.isArray(list),
+    enabled: !!api && !!cfg?.contracts?.fund_core && Array.isArray(nodeList),
     staleTime: 2 * 60_000, placeholderData: (prev) => prev,
     queryFn: async () => {
       const now = Date.now() / 1000;
+      // Which crop agreements a member has comes from the chain (9 Dec: no agreements on chain = no plan): her lands'
+      // FoodTokens on Polygon, two Multicall reads for the union. The node's rows only name them (crop, area, season);
+      // an entry the chain does not hold is dropped, one the node does not know is shown from its token. A Stellar
+      // lapse keeps its share (the oracle then burns it on Polygon). Polygon unread: the node's list as before.
+      const lands = nodeList.flatMap((m) => [...(m.lands || [])]);
+      const onChain = provider && lands.length ? await readLandsAgreements(provider, lands).catch(() => null) : null;
+      const list = onChain ? nodeList.map((m) => {
+        const mine = [...(m.lands || [])].flatMap((l) => onChain[l] || []);
+        const live = new Set(mine.map((t) => t.hex));
+        const known = new Set((m.shareList || []).map((x) => normHex(x.token)));
+        const kept = (m.shareList || []).filter((x) => live.has(normHex(x.token)) || x.state === 'lapsed');
+        const added = mine.filter((t) => !known.has(t.hex)).map((t) => ({ token: t.hex, crop: t.crop.toLowerCase(),
+          name: t.crop ? t.crop.replace(/_/g, ' ') : 'Crop agreement', sow: new Date(t.sos * 1000).toISOString().slice(0, 10),
+          harvest: t.harvestTs ? new Date(t.harvestTs * 1000).toISOString().slice(0, 10) : undefined, zones: [], state: 'chain' }));
+        return { ...m, shareList: [...kept, ...added] };
+      }) : nodeList;
       const key = `chain.${cfg.union}`;
       const kept = (await keptGet(key)) || { seqs: {}, fts: {} };
       const need = [];
@@ -283,7 +303,8 @@ export function useUnionShares(api, { fresh } = {}) {
             zones: x.zones || [], harvest: x.harvest, kg: x.kg, slot: x.slot, from, final, drawn, loan, lapsed,
             // 18 Nov: held for the land check (not attested yet): listed, never ready to take up.
             held: x.state === 'land_check' ? 'land_check' : undefined,
-            ready: !drawn && !lapsed && now >= from && x.state !== 'land_check',
+            // 9 Dec: minted on Polygon but not attested on Stellar yet (no fact read): listed, not ready to take up.
+            ready: !drawn && !lapsed && now >= from && x.state !== 'land_check' && !(x.state === 'chain' && !ft),
             // The harvest the oracle reported for a financed share (fund_core maturity, 25 Oct: H2's harvested dots).
             harvested: Number(ft?.loan?.maturity_ts || 0), crop_key: x.crop, state: x.state,
             cash: ft ? n(ft.amount) : (x.cash ?? null) };   // the attested cash to collect (17 Nov, G2's row)
