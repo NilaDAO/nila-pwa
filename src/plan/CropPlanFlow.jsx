@@ -312,6 +312,46 @@ function growingNow(record, crops = []) {
   return out;
 }
 
+// Empty on an area the satellite clearly sees growing (8 Dec, executive decision): its open cycle's last reading is at
+// most 3 weeks old, a full crop cover (NDVI 0.5 or more), not dropping sharply since the reading before (a harvest under
+// way), and its projected harvest more than 4 weeks off. Returns the days since that reading, else null.
+const SEES_CROP = { maxAge: 21, ndvi: 0.5, drop: 0.1, harvestAfter: 28 };
+const DAY_MS = 86_400_000;
+export function seesCrop(record, zone, today = new Date()) {
+  let best = null;
+  for (const c of Array.isArray(record?.cycles) ? record.cycles : []) {
+    if (c.zone_id !== zone || c.eos) continue;
+    const s = c.series || {};
+    const pts = (s.dates || []).map((d, i) => [d, s.ndvi?.[i]]).filter(([d, v]) => d && v != null);
+    if (!pts.length) continue;
+    const [d, v] = pts[pts.length - 1];
+    const prev = pts.length > 1 ? pts[pts.length - 2][1] : null;
+    const age = Math.floor((today - new Date(`${String(d).slice(0, 10)}T00:00:00`)) / DAY_MS);
+    const proj = c.projection?.projected_eos_date;
+    if (age < 0 || age > SEES_CROP.maxAge || v < SEES_CROP.ndvi || (prev != null && prev - v >= SEES_CROP.drop)) continue;
+    if (proj && (new Date(`${String(proj).slice(0, 10)}T00:00:00`) - today) / DAY_MS <= SEES_CROP.harvestAfter) continue;
+    best = best == null ? age : Math.min(best, age);
+  }
+  return best;
+}
+// Worth asking the node about (8 Dec): an open cycle with a reading of the last 4 weeks (plan/empty_check.RECENT_DAYS).
+export function maybeGrowing(record, zone, today = new Date()) {
+  return (Array.isArray(record?.cycles) ? record.cycles : []).some((c) => {
+    if (c.zone_id !== zone || c.eos) return false;
+    const s = c.series || {};
+    const last = (s.dates || []).filter((d, i) => d && s.ndvi?.[i] != null).pop();
+    const age = last ? (today - new Date(`${String(last).slice(0, 10)}T00:00:00`)) / DAY_MS : Infinity;
+    return age >= 0 && age <= 28;
+  });
+}
+/** The planting day the satellite found (sos of the open cycle) for these zones, the earliest; null when none. */
+export function plantedOn(record, zones) {
+  const d = (Array.isArray(record?.cycles) ? record.cycles : [])
+    .filter((c) => zones.includes(c.zone_id) && !c.eos && c.sos).map((c) => String(c.sos).slice(0, 10)).sort()[0];
+  return d ? new Date(`${d}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : null;   // with the year: a crop may stand over a year
+}
+const agoText = (n) => (n <= 0 ? 'today' : n === 1 ? 'yesterday' : n < 14 ? `${n} days ago` : `${Math.round(n / 7)} weeks ago`);
+
 export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
   // A member's plan made by the leader (26 Oct): the member's name on every card, no settings button.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -427,6 +467,10 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
   // What grows now, first (12 Nov): she sets the crop on every area the satellite could not identify before the plan
   // is made (area → crop key); sent with the intake as `growing`.
   const [growing, setGrowing] = useState({});
+  // 8 Dec: Empty confirmed against the satellite's reading (seesCrop), per area; sent with the intake.
+  const [emptyOk, setEmptyOk] = useState(() => new Set());
+  const [emptyAsk, setEmptyAsk] = useState(null);   // { reason } the confirm on screen, or { checking: true }
+  const [emptyNote, setEmptyNote] = useState(null);  // 'unclear': a short note after Empty was set
   // The areas card (17 Nov): [down, nonce] — a pick moves it down or up even when it was dragged since.
   const [cardLow, setCardLow] = useState([false, 0]);
   const [picked, setPicked] = useState([]);
@@ -741,6 +785,8 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
       const grow = { ...growing };
       for (const z of zoneOrder) if (rootOf(z) !== z && growing[rootOf(z)]) grow[z] = growing[rootOf(z)];
       const intake = { crops: [...crops], cows: COWS[cows], hard_months: months, land_role: LAND_ROLE[role], growing: grow };
+      const confirmed = Object.keys(grow).filter((z) => grow[z] === 'empty' && emptyOk.has(z));
+      if (confirmed.length) intake.empty_confirmed = confirmed;
       if (cash != null) intake.farm_cash_now = cash;
       const merge = Object.fromEntries(Object.keys(mergeTo).map((z) => [z, finalOf(z)]));
       const r = await submit.mutateAsync({ intake, exclude: [], merge });
@@ -850,9 +896,36 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
       const next = picked.includes(r) ? picked.filter((x) => x !== r) : [...picked, r];
       setPicked(next);
       setNowTab(null);
+      setEmptyAsk(null);
       setCardLow([next.length === 0 && toSet.length > 0, Date.now()]);
     };
-    const pickCover = (key) => {
+    // 8 Dec: Empty where the satellite may see a crop: Haiku on the node judges the latest passes (growing → the
+    // confirm with its sentence, unclear → a note, harvesting → set at once); without the node, code's own check.
+    const askEmpty = async () => {
+      const zs = picked.flatMap(groupOf);
+      const likely = zs.filter((z) => maybeGrowing(record, z));
+      if (!likely.length) { pickCover('empty', true, false); return; }
+      setEmptyAsk({ checking: true });
+      let v = null;
+      try { v = (await planApi.emptyCheck(landId, likely))?.zones; } catch { v = null; }
+      if (v) {
+        const growing = likely.filter((z) => v[z]?.verdict === 'growing');
+        if (growing.length) { setEmptyAsk({ reason: v[growing[0]].reason, zones: growing }); return; }
+        const unclear = likely.some((z) => v[z]?.verdict === 'unclear');
+        pickCover('empty', true, false);
+        if (unclear) setEmptyNote('unclear');
+        return;
+      }
+      const seen = zs.filter((z) => seesCrop(record, z) != null);
+      const ages = seen.map((z) => seesCrop(record, z));
+      if (ages.length) { setEmptyAsk({ reason: `Its last image, from ${agoText(Math.min(...ages))}, shows a full crop on this area.`, zones: seen }); return; }
+      pickCover('empty', true, false);
+    };
+    const pickCover = (key, sure = false, confirmed = sure) => {
+      if (key === 'empty' && !sure) { setEmptyNote(null); askEmpty(); return; }
+      if (key === 'empty' && confirmed) setEmptyOk((o) => new Set([...o, ...picked.flatMap(groupOf)]));
+      if (key !== 'empty') setEmptyNote(null);
+      setEmptyAsk(null);
       const g2 = { ...growing };
       for (const r of picked) for (const z of groupOf(r)) g2[z] = key;
       setGrowing(g2);
@@ -903,7 +976,34 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
       <Sheet map={record ? <AreaMap record={record} labels={labels} onSelect={tap}
         fitBottom={Math.round(window.innerHeight / 2) + 72} /> : map} landName={name} onBack={picked.length ? () => settle(toSet.length) : back('intro')}
         low={cardLow[0]} lowKey={cardLow[1]}>
-        {picked.length ? (
+        {picked.length && emptyAsk?.checking ? (
+          <p role="status" style={{ ...muted, textAlign: 'center' }}>Checking the satellite images…</p>
+        ) : picked.length && emptyAsk ? (
+          <div role="alertdialog" aria-label="Please check with the farmer if the land is ready to grow new crops." style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {/* 8 Dec: with several areas selected, name the ones the satellite sees growing. */}
+            {/* 8 Dec: a question for the leader to ask the farmer; the record's crop and since when. */}
+            <h1 style={{ fontSize: 16, fontWeight: 700, textAlign: 'center', margin: 0 }}>Please check with the farmer if {(() => {
+              const n = picked.length > 1 && emptyAsk.zones?.length ? emptyAsk.zones.map(areaName) : null;
+              if (!n) return 'the land is';
+              return n.length === 1 ? `${n[0]} is` : `${n.slice(0, -1).join(', ')} and ${n.at(-1)} are`;
+            })()} ready to grow new crops.</h1>
+            {/* 8 Dec: one sentence: since when the record shows the crop, and its last image. */}
+            <p style={{ margin: 0, textAlign: 'center' }}>{(() => {
+              const zs = emptyAsk.zones || picked.flatMap(groupOf);
+              const since = plantedOn(record, zs);
+              const ages = zs.map((z) => seesCrop(record, z)).filter((x) => x != null);
+              const last = ages.length ? agoText(Math.min(...ages)) : null;
+              if (since && last) return `The record shows a crop growing here since ${since}, and a full crop on its last image, ${last}.`;
+              if (since) return `The record shows a crop growing here since ${since}.`;
+              if (last) return `The record shows a full crop here on its last image, ${last}.`;
+              return emptyAsk.reason;
+            })()}</p>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button type="button" onClick={() => setEmptyAsk(null)} style={secondaryBtn}>Change to a crop</button>
+              <button type="button" onClick={() => pickCover('empty', true)} style={{ ...secondaryBtn, background: C.accent, color: C.ink }}>Leave empty</button>
+            </div>
+          </div>
+        ) : picked.length ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <h1 style={{ fontSize: 16, fontWeight: 700, textAlign: 'center', margin: 0 }}>{title}</h1>
             <Segmented label="Crop groups" width="scroll" value={tab} onChange={setNowTab} options={NOW_TABS} />
@@ -930,6 +1030,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
         ) : (
           <>
             <h1 style={{ fontSize: 16, fontWeight: 700, textAlign: 'center' }}>What is on your land now?</h1>
+            {emptyNote === 'unclear' && <p role="note" style={{ ...muted, textAlign: 'center', margin: 0 }}>The satellite images of that area are unclear. Check that nothing grows there before you plan a crop.</p>}
             <p style={{ ...muted, textAlign: 'center' }}>Tap one or more areas on the map.</p>
             {toSet.length > 0 && <p style={{ ...muted, textAlign: 'center', margin: '4px 0 0', color: C.coral }}>{toSet.length} not set yet</p>}
             {error && <p style={{ color: C.coral }}>{error}</p>}

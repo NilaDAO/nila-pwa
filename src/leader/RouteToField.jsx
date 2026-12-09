@@ -8,7 +8,9 @@ import MapCard from '../shell/MapCard';
 import { C, FONT, R } from '../shell/tokens';
 import { useFieldMapLoaded } from '../register/FieldMap';
 import { NoRoute, routeTo } from './route';
-import { areas, direction, fmtDistance, fmtDuration, inField, insidePoint, nearestEdge } from './walk';
+import { areas, direction, fmtDistance, fmtDuration, inField, insidePoint, metres, nearestEdge } from './walk';
+
+const FAR_M = 30_000;   // farther from the union office than this, the route starts at the office
 
 const STYLE = { width: '100%', height: '100%' };
 const OPTIONS = { clickableIcons: false, disableDefaultUI: true, mapTypeId: 'hybrid', gestureHandling: 'greedy' };
@@ -33,7 +35,7 @@ const paths = (g) => (g?.type === 'Polygon' ? [g.coordinates] : g?.type === 'Mul
   .map((poly) => poly.map((ring) => ring.map(([lng, lat]) => ({ lat, lng }))));
 
 /** The map: her fields (the chosen one highlighted), the road route, the dashed walk line and the dots. */
-function RouteMap({ fields, sel, route, walkFrom, walkTo, office, me, near }) {
+function RouteMap({ fields, sel, route, walkFrom, walkTo, me, near }) {
   const { ok } = useFieldMapLoaded();
   const map = useRef(null);
   const drawn = useRef([]);
@@ -50,7 +52,7 @@ function RouteMap({ fields, sel, route, walkFrom, walkTo, office, me, near }) {
     if (walkFrom && walkTo) drawn.current.push(new g.Polyline({ map: m, path: [walkFrom, walkTo], clickable: false, strokeOpacity: 0,
       icons: [{ icon: { path: 'M 0,-1 0,1', strokeOpacity: 1, strokeColor: near ? GREEN : '#FFFFFF', strokeWeight: 3, scale: 3 }, offset: '0', repeat: '12px' }] }));
     if (g.marker?.AdvancedMarkerElement) {
-      if (office) drawn.current.push(new g.marker.AdvancedMarkerElement({ map: m, position: office, content: dot(C.accent) }));
+      // The union office: the shared map's own marker (SharedGoogleMap), as on every map.
       if (me) drawn.current.push(new g.marker.AdvancedMarkerElement({ map: m, position: me, content: dot('#3B82F6') }));
     }
     // Fit once per route (and per field): the route, the field and her dot; then she moves the map herself.
@@ -89,6 +91,7 @@ export default function RouteToField({ fields, office, onBack }) {
 
   // The GPS from the moment the screen opens until she leaves it (high accuracy, as the field points screen). Her
   // first fix is where the route starts; no fix within 15 s (or no permission): the union office.
+  // 6 Dec: a first fix more than 30 km from the union office (a leader away from the union) starts at the office.
   useEffect(() => {
     let first = true;
     const fallback = setTimeout(() => { if (first) { first = false; setStart(office || null); if (!office) { setBusy(false); setError(T.gpsOff); } } }, 15_000);
@@ -97,7 +100,7 @@ export default function RouteToField({ fields, office, onBack }) {
       (p) => {
         const at = { lat: p.coords.latitude, lng: p.coords.longitude };
         setMe(at);
-        if (first) { first = false; clearTimeout(fallback); setStart(at); }
+        if (first) { first = false; clearTimeout(fallback); setStart(office && metres(at, office) > FAR_M ? office : at); }
       },
       (e) => {
         if (e.code === 1 && first) { first = false; clearTimeout(fallback); setStart(office || null); setError(office ? null : T.gpsOff); if (!office) setBusy(false); }
@@ -130,7 +133,7 @@ export default function RouteToField({ fields, office, onBack }) {
   return (
     <MapCard full={false} header={{ title: T.title, onBack }}
       map={<RouteMap fields={groups} sel={sel} route={route} walkFrom={walkFrom} walkTo={edge}
-        office={start && start === office ? office : null} me={me} near={inside} />}
+        me={me} near={inside} />}
       style={{ fontFamily: FONT, color: C.text, fontSize: 14, lineHeight: 1.5 }}>
       <div style={{ padding: '0 14px', display: 'flex', flexDirection: 'column', gap: 12 }}>
         {groups.length > 1 && (

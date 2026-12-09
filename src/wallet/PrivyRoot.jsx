@@ -13,6 +13,7 @@
 //   Privy Polygon wallet, reported to the node, which records it as the member's address (K2).
 // Polygon signs with the Privy wallet once there is one; with the member's own key only until the migration.
 // Her address, land titles and FoodTokens do not move. No Privy login UI, no email, no Privy SMS.
+import { readFailed } from '../stellar/failed';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   PrivyProvider, useImportWallet, useLinkWithPasskey, useLoginWithPasskey, useLoginWithSiwe, usePrivy, useSignMessage,
@@ -342,6 +343,7 @@ function SignerBridge({ children }) {
       .catch((e) => console.error('[privy] move not finished', e));
   }, [signersReady, account.data, stellar, smart, cfg, refetchAccount]);
 
+  const accountFailed = readFailed(account) && !account.data;
   const value = useMemo(() => ({
     ready: signersReady,
     authenticated,
@@ -360,7 +362,7 @@ function SignerBridge({ children }) {
     // { exists, nin: { balance, authorized }, usdc, sponsor } once read; undefined before.
     stellarAccount: account.data,
     // The account read failed (SCF T2 row 25): her nIN is unknown, not 0.
-    stellarAccountFailed: (account.isError && !account.data) || !!account.data?.nin?.balanceFailed,
+    stellarAccountFailed: accountFailed || !!account.data?.nin?.balanceFailed,
     // run: the move (M1 step 1) and the retry button call it; no second run while one is pending.
     stellarSetup: {
       status: setupStatus, error: setupError?.message,
@@ -375,7 +377,7 @@ function SignerBridge({ children }) {
       return evm.signMessage(msg);
     },
   }), [signersReady, authenticated, error, user, privyNew, evm, storedAddress, stellar, smart,
-    signHash, signEvmTx, account.data, account.isError, setupStatus, setupError, runSetup, runSetupAsync, joinUnion]);
+    signHash, signEvmTx, account.data, accountFailed, setupStatus, setupError, runSetup, runSetupAsync, joinUnion]);
 
   let screen = children;
   if (passkeyMode) {
