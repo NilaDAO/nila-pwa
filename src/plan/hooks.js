@@ -154,7 +154,9 @@ export function useApprovePlan() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ planId, decision, reason, note }) => api.approve(planId, decision, reason, note),
-    onSuccess: () => qc.invalidateQueries({ queryKey: qkPlan.pending() }),
+    // 9 Dec: an approval leaves the waiting list only once its crop agreements are made (the caller refreshes it after
+    // the mint); a failed mint kept showing the plan as done.
+    onSuccess: (_, v) => { if (v.decision !== 'approve') qc.invalidateQueries({ queryKey: qkPlan.pending() }); },
   });
 }
 

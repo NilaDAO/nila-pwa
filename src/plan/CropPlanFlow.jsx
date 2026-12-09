@@ -397,8 +397,10 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
       await approve.mutateAsync({ planId: plan.id, decision: 'approve' });
     } catch (e) { setMakeError(e.message); return; }
     try {
-      await mint.run(plan.id);
+      // 9 Dec: the plan and the members list are read again only once every crop agreement is made.
+      if ((await mint.run(plan.id)) !== 'done') return;
       qc.invalidateQueries({ queryKey: qkPlan.plan(landId) });
+      qc.invalidateQueries({ queryKey: qkPlan.pending() });
       qc.invalidateQueries({ queryKey: ['stellar', 'unionMembers'] });
     } catch (e) { setError(e.message); }
   };

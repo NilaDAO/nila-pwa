@@ -7,8 +7,8 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { C, FONT } from '../shell/tokens';
 import { ScreenHeader } from '../shell/ListRow';
-import { useApprovePlan, usePendingApprovals, usePlanClient, useTitleName } from './hooks';
-import { useQuery } from '@tanstack/react-query';
+import { qkPlan, useApprovePlan, usePendingApprovals, usePlanClient, useTitleName } from './hooks';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMintCropShares } from './mint';
 import { TxScreens } from '../stellar/TxStatus';
 import { inr, muted } from './ui';
@@ -93,6 +93,7 @@ function L12({ plan, onDone, approvedAlready = false }) {
   const rowsOf = (s) => [...s.rows, ...gm.filter((c) => (c.slots || [])[0] === s.slot)];
   const all = seasons.flatMap(rowsOf);
   const mint = useMintCropShares();
+  const qc = useQueryClient();
   const [approved, setApproved] = useState(approvedAlready);
   // An approved plan reopened (from its task): which of her crop agreements are made already.
   const checkMade = mint.check;
@@ -112,7 +113,7 @@ function L12({ plan, onDone, approvedAlready = false }) {
       if (decision !== 'approve') { onDone(); return; }
       // The union mints her crop agreements now (executive decision 21 Oct): this leader's key, her wallet.
       setApproved(true);
-      await mint.run(plan.id);
+      if ((await mint.run(plan.id)) === 'done') qc.invalidateQueries({ queryKey: qkPlan.pending() });
     } catch (e) { setError(e.message); setBusy(false); }
   };
   // After Approve the crop agreements are made as an N1 → N2/N3 sequence, then back to Assets (executive decision 23 Oct;
