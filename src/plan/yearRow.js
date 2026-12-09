@@ -5,6 +5,8 @@
 // season, as the node plans), so a field never holds two crops at once (sugarcane from October: no green gram in
 // March). The sowing rule mirrors nila-sensing plan/engine._sow_date.
 
+import { splitInter } from './intercrop';
+
 export const GREEN_MANURE = { key: 'green_manure', name: 'Green manure', colour: '#7FB069', days: 60,
   sow_months: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], whole_year: false };
 export const SLOT_MONTHS = { S1: [10, 11, 12, 1, 2], S2: [3, 4, 5], S3: [6, 7, 8] };
@@ -56,7 +58,8 @@ export function sowDate(crop, slot, notBefore) {
   return null;
 }
 
-export const cropOf = (key, cat) => (key === GREEN_MANURE.key ? GREEN_MANURE : isBio(key) ? BIO_MANURES.find((b) => b.key === key) : cat[key]);
+// 9 Dec: a key with an intercrop ("groundnut&black_gram") is placed as its base crop.
+export const cropOf = (key, cat) => (key === GREEN_MANURE.key ? GREEN_MANURE : isBio(key) ? BIO_MANURES.find((b) => b.key === key) : cat[splitInter(key)[0]]);
 
 // Sugarcane ratoon (29 Nov, executive decision; mirrors nila-sensing plan/engine.ratoon_why): a crop with `after` grows
 // from the stubble, so it follows one of those crops on the same area, from its harvest within a month, in any month,
@@ -91,7 +94,8 @@ export function fill(keys, { seasons, cat, free0 = null, prev0 = null, ratoons0 
       continue;
     }
     if (!c || !(c.days > 0) || next >= slots.length) { dropped.push(key); continue; }
-    if (ratoonWhy(key, prev, chain, cat)) { dropped.push(key); continue; }
+    const base = splitInter(key)[0];
+    if (ratoonWhy(base, prev, chain, cat)) { dropped.push(key); continue; }
     const gm = key === GREEN_MANURE.key;
     let placed = false;
     for (let i = next; i < slots.length; i += 1) {
@@ -105,7 +109,7 @@ export function fill(keys, { seasons, cat, free0 = null, prev0 = null, ratoons0 
       // A whole-year crop (17 Nov) holds every season after it is sown and runs on into the next year (sugarcane
       // after maize); nothing comes after it on the row.
       const freeBefore = free;
-      bars.push({ key, slot: slots[i].slot, whole: !!c.whole_year, sow, end });
+      bars.push({ key, slot: slots[i].slot, whole: !!c.whole_year, sow, end, inter: splitInter(key)[1] });
       if (bio != null && !gm) {
         // The waiting bio manure goes before this crop: from 14 days before its sowing, not before the field is free.
         const b = bars[bio]; const from = addDays(sow, -BIO_DAYS);
@@ -120,8 +124,8 @@ export function fill(keys, { seasons, cat, free0 = null, prev0 = null, ratoons0 
       break;
     }
     if (!placed) { dropped.push(key); continue; }
-    chain = c.after ? (prev === key ? chain + 1 : 1) : 0;
-    prev = key;
+    chain = c.after ? (prev === base ? chain + 1 : 1) : 0;
+    prev = base;
   }
   return { bars, dropped, prev, chain };
 }
@@ -135,7 +139,8 @@ export function toChanges(bars, seasons, locked = {}) {
     if (locked[s.slot]) return;
     const here = bars.filter((b) => b.slot === s.slot);
     const cropBar = here.find((b) => b.key !== GREEN_MANURE.key && !b.bio);
-    const crop = whole && i >= from ? whole.key : (cropBar?.key ?? null);
+    // 9 Dec: a whole-year crop's intercrop goes with its sowing season only.
+    const crop = whole && i >= from ? (i === from ? whole.key : splitInter(whole.key)[0]) : (cropBar?.key ?? null);
     const gmFirst = crop && here.some((b) => b.key === GREEN_MANURE.key) && (!whole || i === from || crop !== whole.key);
     // 18 Nov: a green manure before a crop in the same season goes to the node as "green_manure+<crop>".
     const base = gmFirst ? `${GREEN_MANURE.key}+${crop}` : crop ?? (here.some((b) => b.key === GREEN_MANURE.key) ? GREEN_MANURE.key : null);
@@ -159,7 +164,7 @@ export function rowOf(plan, zone) {
     for (const r of se.rows.filter(inZone)) {
       if (r.continues) continue;
       if (locked[se.slot]) { later(r.harvest, r.crop); continue; }
-      items.push([r.sow || String(se.start).slice(0, 10), r.crop]);
+      items.push([r.sow || String(se.start).slice(0, 10), r.intercrop ? `${r.crop}&${r.intercrop.crop}` : r.crop]);
     }
   }
   for (const c of (p.soil_cover || []).filter((x) => x.zone === zone && x.kind === 'green_manure')) items.push([c.sow || c.from, GREEN_MANURE.key]);

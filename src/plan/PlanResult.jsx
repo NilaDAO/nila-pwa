@@ -6,6 +6,7 @@ import { useRef, useState } from 'react';
 import { C, FONT, R } from '../shell/tokens';
 import { Notice, inr, muted } from './ui';
 import { EDIT_TEXT } from './editTexts';
+import { interFill } from './intercrop';
 
 export const SEASON = { S1: 'Oct–Feb', S2: 'Mar–May', S3: 'Jun–Aug' };
 const SPAN = { S1: 4, S2: 2, S3: 2 };   // months after the season's first month
@@ -179,8 +180,12 @@ export function laneOf(plan, zone, { y0, picked = {}, cropOf = () => null, readO
       taken.add(se.slot);
       // A block sown more than 6 weeks ago (16 Nov, the node's plan.locked) is shown locked and cannot be changed.
       const locked = !!plan.plan.locked?.[zone]?.[se.slot];
-      const name = pick ? pick.name : r.name;
-      out.push({ key: `${se.slot}-${r.crop}`, slot: se.slot, s0, s1, name: locked ? `${name} · ${EDIT_TEXT.locked}` : name, fill: cropFill(picked[se.slot] || r.crop, colour), plate: isRatoon(picked[se.slot] || r.crop) && colour,
+      // 9 Dec: a crop with an intercrop: both names, striped in both colours. A whole-year crop's later seasons
+      // (continuing rows, drawn over its sowing row) carry it from that row.
+      const ic = !pick && (r.intercrop || (r.continues && ss.flatMap((x) => x.rows).find((x) => x.crop === r.crop && !x.continues
+        && x.intercrop && zonesOf(x).includes(zone))?.intercrop));
+      const name = pick ? pick.name : ic ? `${r.name} + ${ic.name}` : r.name;
+      out.push({ key: `${se.slot}-${r.crop}`, slot: se.slot, s0, s1, name: locked ? `${name} · ${EDIT_TEXT.locked}` : name, fill: ic ? interFill(colour, ic.colour || C.muted) : cropFill(picked[se.slot] || r.crop, colour), plate: isRatoon(picked[se.slot] || r.crop) && colour,
         ink: lightBg(colour) ? C.ink : C.text, editable: !readOnly && !locked, locked, row: { ...r, slot: se.slot }, dim: !!slots && !slots.has(se.slot) });
     }
   }
@@ -323,6 +328,8 @@ export function CostList({ r, k = 1 }) {
     lines.push([mn.name, `${what} · cash`, n(mn.cash + (mn.hand_work_cash || 0))]);
     if (mn.voucher_value) lines.push([`${mn.name}, haulage`, 'trailer · voucher', n(mn.voucher_value)]);
   }
+  // 9 Dec (revised): an intercrop is its own crop agreement, shown after this crop's (not in its cost).
+  const ic = r.intercrop;
   // 17 Nov: harvest labour lent in cash with the crop (older plans: hers, with transport).
   if (f.harvest_cost) lines.push(f.harvest_financed ? ['Harvest labour', `${ac.toFixed(2)} acres${per(f.harvest_cost)} · cash`, n(f.harvest_cost)]
     : ['Harvest work and transport', `${ac.toFixed(2)} acres${per(f.harvest_cost)} · paid by you`, n(f.harvest_cost)]);
@@ -344,6 +351,8 @@ export function CostList({ r, k = 1 }) {
       {/* 17 Nov: bags, loading, commission and market fee come off the sale. */}
       {r.kg > 0 && r.market_cost > 0 && row('Bags, loading and market fees', `${Math.round((r.market_cost / Math.max(1, r.value)) * 100)}% of the sale`, `− ${inr(n(r.market_cost))}`)}
       {r.kg > 0 && r.market_cost > 0 && row('You receive', null, inr(n(r.net_value)), true)}
+      {ic?.finance?.cash > 0 && row(`${ic.name}, intercrop`, `its own crop agreement · seed, fertiliser and sprays · cash${ic.finance.due ? ` · repay by ${new Date(ic.finance.due).getDate()} ${MON[new Date(ic.finance.due).getMonth()]}` : ''}`, inr(n(ic.finance.cash)), true)}
+      {ic?.kg > 0 && row(`${ic.name} sale (estimate)`, `${fmtKg(ic.kg * k)}${ic.harvest ? ` · harvest ${MON[new Date(ic.harvest).getMonth()]}` : ''}`, inr(n(ic.net_value)), true)}
     </div>
   );
 }

@@ -12,6 +12,7 @@ import { STATUS, useStatusBar } from '../utils/metaTheme';
 import AreaMap from '../plan/AreaMap';
 import { useFieldRecord } from '../plan/record';
 import { useCropPlan } from '../plan/hooks';
+import { planOnChain, useLandAgreements } from '../plan/chainAgreements';
 import { currentSeason } from '../plan/ActivePlan';
 import { fmtKg, rowsInSeason, zonesOf } from '../plan/PlanResult';
 import { rowOf, useMyLand, useMyShares } from '../loan/MyShares';
@@ -138,15 +139,19 @@ export function useHomeMap(onShare, fitBottom) {
   const land = useMyLand();
   const field = useFieldRecord(land.landId, land.evm, land.stellarTitle ? land.stellarTitle.record_hash || '' : undefined);
   const record = field.data?.record;
-  const plan = useCropPlan(land.landId).data;
+  // No crop agreements on chain = no plan (9 Dec): an approved plan with none on Polygon shows no crops.
+  const nodePlan = useCropPlan(land.landId).data;
+  const onChain = planOnChain(nodePlan, useLandAgreements(land.landId).data);
+  const plan = onChain === false ? null : nodePlan;
   const shares = useMyShares().data;
   const seasons = plan?.approval?.decision === 'approve' ? plan.plan?.seasons || [] : [];
   const i = seasons.length ? currentSeason(seasons) : -1;
   const labels = useMemo(() => {
     if (i < 0) return {};
     const rows = rowsInSeason(seasons, i);
-    return Object.fromEntries(Object.entries(rows).map(([z, r]) => [z, { text: r.name,
-      sub: z !== zonesOf(r)[0] ? 'same crop' : r.kg ? fmtKg(r.kg) : undefined, colour: r.colour }]));
+    // 9 Dec: a crop with an intercrop: both names, the area striped in the intercrop's colour.
+    return Object.fromEntries(Object.entries(rows).map(([z, r]) => [z, { text: r.intercrop ? `${r.name} + ${r.intercrop.name}` : r.name,
+      sub: z !== zonesOf(r)[0] ? 'same crop' : r.kg ? fmtKg(r.kg) : undefined, colour: r.colour, ...(r.intercrop ? { stripe: r.intercrop.colour } : {}) }]));
   }, [plan, i]); // eslint-disable-line react-hooks/exhaustive-deps
   const onSelect = useCallback((z) => {
     const x = z && i >= 0 ? shareOn(shares, seasons, i, z) : undefined;
