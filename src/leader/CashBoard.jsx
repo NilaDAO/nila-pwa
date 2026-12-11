@@ -278,7 +278,7 @@ function CashNeeded({ cash, members, bring }) {
       )}
       {ask && (
         <ConfirmCard title={`Ask LPs to bring ${inr(a)}?`} ok="Ask LPs" onCancel={() => setAsk(false)} onOk={() => { setAsk(false); post(BRING, a); }}>
-          <span style={{ color: C.muted }}>An LP brings the cash to the office and gets USDC. You can remove the request on Assets until an LP accepts it.</span>
+          <span style={{ color: C.muted }}>An LP brings the cash to the office and gets USDC.</span>
         </ConfirmCard>
       )}
     </div>
@@ -308,7 +308,7 @@ function ReadyList({ members }) {
 
 /** 11 Dec (executive decision): under Cash at the office, each cash count the office holds: its amount, its settle day
  *  (in hours on its last day) and Collect, which asks an LP to collect it after a confirm, then shows the request on
- *  Assets (its slide, with Remove while no LP has accepted it). */
+ *  Assets (its slide). */
 function CashCounts({ cash }) {
   const { tx, post } = usePost();
   const [ask, setAsk] = useState(null);   // the count to collect, while its confirm shows
@@ -339,7 +339,7 @@ function CashCounts({ cash }) {
       {ask && (
         <ConfirmCard title={`Ask an LP to collect ${inr(ask.remaining)}?`} ok="Ask an LP" onCancel={() => setAsk(null)}
           onOk={() => { const a = ask.remaining; setAsk(null); post(COLLECT, Math.floor(a)); }}>
-          <span style={{ color: C.muted }}>An LP collects the cash at the office and pays the union in USDC. You can remove the request on Assets until an LP accepts it.</span>
+          <span style={{ color: C.muted }}>An LP collects the cash at the office and pays the union in USDC.</span>
         </ConfirmCard>
       )}
     </>
