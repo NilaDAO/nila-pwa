@@ -12,7 +12,7 @@ import { useStellarConfig } from '../stellar/hooks';
 import { readFoodTokens, sv, tokenHex } from '../stellar/soroban';
 import { SkeletonRows } from '../shell/Skeleton';
 import { TxScreens, useSorobanTx } from '../stellar/TxStatus';
-import { usePlanClient } from '../plan/hooks';
+import { useCropCatalogue, usePlanClient } from '../plan/hooks';
 import { Primary, inr, muted } from '../plan/ui';
 import { C, FONT, R } from '../shell/tokens';
 import MapCard from '../shell/MapCard';
@@ -179,6 +179,7 @@ export function LeaderLoan({ initial }) {
   const helpUntil = useSessionUntil(shares.data?.find((x) => x.token_id === pick)?.ft?.member);
   // Invest in the flow (18 Nov): when the member is below the union's gate, the leader counts the cash here.
   const desk = useDeskRoom();
+  const catalogue = useCropCatalogue().data?.crops;
   const investTx = useSorobanTx();
   const [invest, setInvest] = useState(null);   // rupees to invest, null: not started
   const [counting, setCounting] = useState(false);
@@ -208,7 +209,9 @@ export function LeaderLoan({ initial }) {
   const member = sel?.ft?.member;
   const zones = sel ? (sel.share.zones || [sel.share.zone]).filter(Boolean) : [];
   // Its areas filled in the crop's colour (green manure: its own), the others faded.
-  const colour = row?.colour || (sel?.share.green_manure === true ? (plan.plan.soil_cover || []).find((c) => zones.includes(c.zone) && c.colour)?.colour : null) || C.accent;
+  const colour = row?.colour || (sel?.share.green_manure === true ? (plan.plan.soil_cover || []).find((c) => zones.includes(c.zone) && c.colour)?.colour : null)
+    // 11 Dec: no matching row in her current plan (re-planned since): the crop's own colour from the catalogue, not yellow.
+    || catalogue?.find((c) => c.key === (sel?.share.crop || sel?.crop))?.colour || C.accent;
   // No chips on these areas: the card's title names the crop (a chip per area repeated it four times).
   // 20 Nov: the accent line around each of its areas (a dark crop colour such as black gram blended them into one) and
   // a fuller fill (lab.solid), so its areas stand out.
