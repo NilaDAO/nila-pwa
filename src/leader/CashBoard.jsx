@@ -364,10 +364,15 @@ function ReadyList({ members, api }) {
       <span style={divider} />
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 32, marginTop: -2 }}>
         <span style={{ flex: 1, color: C.muted, fontSize: 14, fontWeight: 700 }}>Ready to pick up</span>
-        {picking && <button type="button" disabled={!count || sending} onClick={() => setConfirm(true)} style={{ ...chip(true), opacity: !count || sending ? 0.5 : 1 }}>{sending ? 'Sending…' : 'Confirm'}</button>}
-      </div>
-      <div style={{ display: 'flex', gap: 8 }}>
-        <button type="button" aria-pressed={picking} onClick={() => (picking ? setPicking(false) : openPick())} style={chip(picking)}>Message members</button>
+        {picking ? (
+          <>
+            <button type="button" disabled={!count || sending} onClick={() => setConfirm(true)} style={{ ...chip(true), opacity: !count || sending ? 0.5 : 1 }}>{sending ? 'Sending…' : 'Confirm'}</button>
+            <button type="button" aria-label="Close" onClick={() => { setPicking(false); setPicked({}); setNote(''); }}
+              style={{ ...chip(false), width: 32, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+            </button>
+          </>
+        ) : <button type="button" onClick={openPick} style={chip(false)}>Message members</button>}
       </div>
       {picking && !note && <InfoFooter text="Tick who to message: an SMS where the node has the member's number, else a notification on the phone. A grey circle: neither." />}
       {confirm && (() => {
