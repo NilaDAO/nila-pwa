@@ -8,6 +8,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { C, FONT, R } from '../shell/tokens';
 import ErrorFull from '../shell/ErrorFull';
 import { acres, shapeFor } from './api';
+import Segmented from '../shell/Segmented';
 import BorderMap, { RED, SOIL_COLOUR, ShapeThumb, soilInk } from './BorderMap';
 import { useBorderClient, useBorderDecision, useBorderJob, useMintLandTitle } from './hooks';
 import { PointsStep, clearPoints, readPoints } from './SendLocation';
@@ -228,10 +229,11 @@ function Check({ job, n, onDone, onBack }) {
   const [sel, setSel] = useState(start);
   const [soil, setSoil] = useState(0);   // 13 Nov: picked with the shape; a field accepted before keeps its own
   const plan = job.plan;
-  const { accept, noneFit, retry, remove } = useBorderDecision(job.id);
+  const { accept, noneFit, retry, remove, split } = useBorderDecision(job.id);
   const [ask, setAsk] = useState(false);   // the delete confirm (1 Nov)
-  const busy = accept.isPending || noneFit.isPending || retry.isPending || remove.isPending;
-  const err = accept.error || noneFit.error || remove.error;
+  const [how, setHow] = useState('v');     // 11 Dec: Split, an up-down ('v') or across ('h') cut
+  const busy = accept.isPending || noneFit.isPending || retry.isPending || remove.isPending || split.isPending;
+  const err = accept.error || noneFit.error || remove.error || split.error;
   // A tap only selects the shape (executive decision 4 Nov): no preview call to the node; Accept returns the new plan.
   const pick = (id) => setSel(id);
   const nb = useNeighbourLand(job);
@@ -289,6 +291,17 @@ function Check({ job, n, onDone, onBack }) {
       )}
       {moved.length > 0 && <p role="note" style={{ margin: 0, fontSize: 14, color: C.muted }}>{moved.map((k) => `Field ${k}`).join(', ')} {moved.length > 1 ? 'change' : 'changes'} too</p>}
       {err && <p role="alert" style={{ margin: 0, fontSize: 14, color: C.coral }}>{err.message}</p>}
+      {/* 11 Dec (executive decision): an accepted field split in two of equal size; the other half a new field. */}
+      {f.state === 'accepted' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <span style={{ fontWeight: 700 }}>Split in two</span>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <div style={{ flex: 1 }}><Segmented label="Split direction" value={how} onChange={setHow} options={[['v', 'Up–down'], ['h', 'Across']]} /></div>
+            <button type="button" disabled={busy} onClick={() => split.mutate({ field: n, how }, { onSuccess: onDone })}
+              style={{ ...btn(false), flex: 'none', padding: '0 18px', opacity: busy ? 0.4 : 1 }}>{split.isPending ? 'Splitting…' : 'Split'}</button>
+          </div>
+        </div>
+      )}
       <div style={{ display: 'flex', gap: 8 }}>
         {/* Delete the field and its point (executive decision 1 Nov), after a confirm. */}
         <button type="button" aria-label={`Delete field ${n}`} disabled={busy} onClick={() => setAsk(true)}

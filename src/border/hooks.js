@@ -103,7 +103,8 @@ export function useBorderDecision(id) {
   const acceptPlan = useJobWrite(id, (a, { soil } = {}) => a.acceptPlan(id, soil));
   const addPlot = useJobWrite(id, (a, { field, plot }) => a.addPlot(id, field, plot));
   const newField = useJobWrite(id, (a, { plot }) => a.newField(id, plot));
-  return { accept, noneFit, retry, remove, acceptPlan, addPlot, newField };
+  const split = useJobWrite(id, (a, { field, how }) => a.split(id, field, how));   // 11 Dec
+  return { accept, noneFit, retry, remove, acceptPlan, addPlot, newField, split };
 }
 
 /** L4: the leader asks the node to mint her land title (signed by the node's title key). */
