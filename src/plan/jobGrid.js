@@ -23,12 +23,16 @@ export function gridsOf(plan, si, { areaNo = (z) => z, areaName, shares = [] } =
   if (!se) return [];
   const byKey = Object.fromEntries((shares || []).map((x) => [x.share?.key || x.share, x]));
   const out = [];
-  for (const r of se.rows) {
+  // 11 Dec: an intercrop (row.intercrop, 9 Dec) is its own crop agreement: its own grid after the crop it grows with.
+  const rows = se.rows.flatMap((r) => (r.continues || !r.intercrop ? [r] : [r, { ...r.intercrop, zone: r.zone, zones: r.zones,
+    sow: r.intercrop.sow || r.sow, inter: r }]));
+  for (const r of rows) {
     if (r.continues) continue;
     const f = r.finance || {};
     const tiles = [];
     // Collect: her crop agreement for this crop (its planned sowing), ready at the union office or already collected.
-    const sh = (p.shares || []).find((x) => x.zone === r.zone && x.from_date === r.sow && (x.loan_amount || x.acres_work || x.hours));
+    // The crop's own agreement (11 Dec: by crop too, as a crop and its intercrop share the area and the sowing day).
+    const sh = (p.shares || []).find((x) => x.zone === r.zone && x.from_date === r.sow && (!x.crop || x.crop === r.crop) && (x.loan_amount || x.acres_work || x.hours));
     if (sh) {
       const st = byKey[sh.key] || {};
       tiles.push({ key: 'collect', label: 'Collect', kind: 'cash', icon: 'cash', value: sh.loan_amount || 0, date: sh.from_date,
@@ -55,8 +59,9 @@ export function gridsOf(plan, si, { areaNo = (z) => z, areaName, shares = [] } =
     const area = typeof areaNo(r.zone) === 'number' && areaName ? areaLabel(r, areaNo, areaName) : '';
     // 18 Nov: every season the crop grows in (a whole-year crop runs on), for the season chips.
     const zs = r.zones || [r.zone];
-    const seasons = (p.seasons || []).map((s2, k) => (s2.rows.some((x) => x.crop === r.crop && (x.zones || [x.zone]).some((z) => zs.includes(z))
-      && (x.sow === r.sow || x.continues)) ? k : -1)).filter((k) => k >= 0);
+    const base = r.inter || r;
+    const seasons = (p.seasons || []).map((s2, k) => (s2.rows.some((x) => x.crop === base.crop && (x.zones || [x.zone]).some((z) => zs.includes(z))
+      && (x.sow === base.sow || x.continues)) ? k : -1)).filter((k) => k >= 0);
     out.push({ key: `${r.zone}:${r.crop}`, crop: r.name, colour: r.colour, area, zones: zs, seasons, sow: r.sow, until: sh?.final_date || null, tiles });
   }
   return out;

@@ -23,6 +23,12 @@ export const JOIN_TEXTS = {
   codeNote: 'With the code the member has no app. To use the app later: Recover on this phone (4 hours wait).',
   code: 'Code from the SMS',
   check: 'Check the code',
+  // Plan 057, back to self mode: a new phone's Join QR may be a member's new phone (assist or SMS member).
+  newOrMember: "New member, or a member's new phone?",
+  newMember: 'New member',
+  memberNewPhone: "A member's new phone",
+  whichMember: 'Which member?',
+  noOtherMembers: 'No member without the app in your union.',
   // G2, a member whose title sits on a placeholder: the number the SMS goes to.
   number: "Member's phone number",
 };

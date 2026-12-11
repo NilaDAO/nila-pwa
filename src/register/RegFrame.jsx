@@ -28,7 +28,7 @@ export const anim = {
 };
 
 const InfoIcon = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F1F5F9" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" />
   </svg>
 );
@@ -80,7 +80,7 @@ export default function RegFrame({ onBack, backLabel = 'Back', info, logo = true
         <div className="nila-motion" style={{ animation: anim.swap, position: 'relative', margin: '16px 8px 0 8px', background: '#121212', padding: '14px 16px', display: 'flex',
           gap: 12, alignItems: 'flex-start', borderTopLeftRadius: 24, borderTopRightRadius: 24 }}>
           <div style={{ width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><InfoIcon /></div>
-          <div style={{ fontSize: 14, color: '#94A3B8', lineHeight: 1.5, paddingBottom: 16 }}>{info}</div>
+          <div style={{ fontSize: 14, color: '#F1F5F9', lineHeight: 1.5, paddingBottom: 16 }}>{info}</div>
         </div>
       ) : <div style={{ height: 16 }} />}
     </div>
@@ -207,11 +207,11 @@ export function MapStage({ header = 'Mint your land title', children }) {
         <div style={{ height: 28 }} />
         {view.info && (
           <div style={{ transform: lowered ? `translateY(calc(110% + ${inShell ? TAB_BAR_HEIGHT : 0}px))` : 'translateY(0)', /* in the shell: also past the tab bar (13 Nov) */
-            transition: `transform 450ms ${EASE}` }}>
+            transition: `transform 450ms ${EASE}`, marginBottom: inShell ? -32 : 0 /* 11 Dec: reaches under the tab bar's rounded top */ }}>
           <div className="nila-motion" style={{ animation: anim.swap, position: 'relative', margin: '16px 8px 0 8px', background: '#121212',
             padding: '14px 16px 30px', display: 'flex', gap: 12, alignItems: 'flex-start', borderTopLeftRadius: 24, borderTopRightRadius: 24 }}>
             <div style={{ width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><InfoIcon /></div>
-            <div style={{ fontSize: 14, color: '#94A3B8', lineHeight: 1.5, alignSelf: 'center' }}>{view.info}</div>
+            <div style={{ fontSize: 14, color: '#F1F5F9', lineHeight: 1.5, alignSelf: 'center' }}>{view.info}</div>
           </div>
           </div>
         )}

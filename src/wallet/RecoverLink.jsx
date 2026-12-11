@@ -7,7 +7,9 @@
 // The node: nila-sensing 4d31025 (app/routers/keypad.py). DESIGN GAP: no board; the key screens' frame.
 import { useCallback, useEffect, useState } from 'react';
 import { Card } from './KeyScreens';
-import { signBytes } from './phoneKey';
+import { signBytes, signPayload } from './phoneKey';
+import { useStellarConfig } from '../stellar/hooks';
+import { signedUpdate } from '../stellar/soroban';
 
 const API = process.env.REACT_APP_API_BASE_URL;
 const LINK = 'nila.recoverLink';                       // written by public/lite/lite.js
@@ -35,6 +37,18 @@ async function node(method, path, body) {
   return out;
 }
 
+/** Plan 057, back to self mode: the leader scanned this phone's Join QR as "A member's new phone" and recovered that
+ *  member's smart account to this Privy key. True once the node knows it: the account and the wait are kept here, so the
+ *  app opens on the recovery's wait (as after the link). */
+export async function adoptRecovered(g) {
+  if (!g || recoveredAccount(g)) return false;
+  const r = await node('GET', `/keypad/recovered/${g}`).catch(() => null);
+  if (!r?.account) return false;
+  put(acctKey(g), r.account);
+  if (r.recovery?.state !== 'ok') put(waitKey(g), '1');
+  return true;
+}
+
 const when = (ts) => new Date(ts * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /** Plan 054 §5 "Recover on this phone": a phone-key member's new phone. `phoneKey` is its key pair and `stellar` its
@@ -46,6 +60,11 @@ export const spkiId = async (pair) => btoa(String.fromCharCode(...new Uint8Array
 export default function RecoverLink({ stellar, signHash, phoneKey, onDone }) {
   const code = linkCode();
   const waits = recoveryWaits(stellar);
+  const { data: cfg } = useStellarConfig();
+  // Plan 057: the new key signs the update of the member's smart account to the new code at once (no extra tap); the node
+  // sends it after the recovery. The move works without it (the help QR needs no new code), so a failure only logs.
+  const update = (sign, kind) => signedUpdate(cfg, invite?.account, sign, kind)
+    .catch((e) => { console.warn('[recover] no signed update', e); return ''; });
   const [invite, setInvite] = useState();
   const [rec, setRec] = useState();
   const [busy, setBusy] = useState(false);
@@ -82,7 +101,8 @@ export default function RecoverLink({ stellar, signHash, phoneKey, onDone }) {
       if (phoneKey) {
         const spki = stellar.replace(/-/g, '+').replace(/_/g, '/');
         const sig = await signBytes(phoneKey, new TextEncoder().encode(`nila-keypad-register\n${code}\n${spki}`));
-        const out = await node('POST', `/keypad/l/${code}/finish`, { device_key: spki, sig: btoa(String.fromCharCode(...sig)) });
+        const upgrade = await update((p) => signPayload(phoneKey, p), 'P256');
+        const out = await node('POST', `/keypad/l/${code}/finish`, { device_key: spki, sig: btoa(String.fromCharCode(...sig)), ...(upgrade ? { upgrade } : {}) });
         put(acctKey(stellar), out.account);
         put(LINK, '');
         onDone();
@@ -90,7 +110,8 @@ export default function RecoverLink({ stellar, signHash, phoneKey, onDone }) {
       }
       const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`nila-keypad-register\n${code}\n${stellar}`)));
       const sig = await signHash(h);
-      const out = await node('POST', `/keypad/l/${code}/finish`, { stellar_key: stellar, sig: btoa(String.fromCharCode(...sig)) });
+      const upgrade = await update(async (p) => Uint8Array.from(await signHash(p)), 'Ed25519');
+      const out = await node('POST', `/keypad/l/${code}/finish`, { stellar_key: stellar, sig: btoa(String.fromCharCode(...sig)), ...(upgrade ? { upgrade } : {}) });
       put(acctKey(stellar), out.account);
       put(waitKey(stellar), '1');
       put(LINK, '');

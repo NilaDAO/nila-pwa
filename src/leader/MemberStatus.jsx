@@ -14,7 +14,7 @@ import { Keypair } from '@stellar/stellar-sdk';
 import { CardButton, ConfirmCard, Text, useUnionInfo } from '../shell/SettingsParts';
 import PhoneField, { phoneOk, phoneValue } from '../register/PhoneField';
 import { useStellarConfig, useInvestment } from '../stellar/hooks';
-import { readContract, sv } from '../stellar/soroban';
+import { readContract, signedUpdate, sv } from '../stellar/soroban';
 import { PendingScreen, TxScreens, useSorobanTx } from '../stellar/TxStatus';
 import { usePendingApprovals, usePlanClient } from '../plan/hooks';
 import { C, FONT, R } from '../shell/tokens';
@@ -53,6 +53,7 @@ import DeskCard from '../shell/DeskCard';
 import { formerMember, scannedNewMember } from './AddMember';
 import { JOIN_TEXTS } from './joinTexts';
 import { Bouncing } from '../register/RegFrame';
+import CodeBoxes from '../shell/CodeBoxes';
 
 const U = 10_000_000;
 const n = (v) => Number(BigInt(v ?? 0)) / U;
@@ -77,11 +78,14 @@ function stateOf(x, loans) {
   return { label: fromLabel(x.from), bg: C.ink, fg: C.muted };
 }
 
-/** Land (3 Dec): Rented (the contact book's tenant tick) or Own, once a leader saved her contact book entry. */
-function TenureRow({ address }) {
+/** Land (3 Dec; 11 Dec: the farm name first): "<farm> (owned)" or "(tenant)" from the contact book's tenant tick, once a
+ *  leader saved her entry; the farm name alone before that. */
+function TenureRow({ address, farm }) {
   const book = useContactBook();
   const e = book.data?.state === 'ok' ? book.data.names.get(address) : null;
-  return e ? <Row k="Land" v={e.tenant ? 'Rented' : 'Own'} /> : null;
+  const tenure = e ? (e.tenant ? 'tenant' : 'owned') : null;
+  if (!farm && !tenure) return null;
+  return <Row k="Land" v={farm ? (tenure ? `${farm} (${tenure})` : farm) : tenure === 'tenant' ? 'Tenant' : 'Owned'} />;
 }
 
 // 3 Dec: one height for every row (32, as the Route row's button), its text centred.
@@ -115,6 +119,13 @@ export default function MemberStatus({ id, go }) {
   const desk = useDeskRoom();
   const { data: cfg } = useStellarConfig();
   const found = (members.data || []).find((x) => x.route === id);
+  // 11 Dec: while her recovery waits, G2 shows only her name rows and the wait (no other sections or buttons).
+  const recovering = useRecovery(found?.address);
+  // Plan 057: the same while her smart account's update waits the union's wait after the recovery (the same ring).
+  const upd = recovering.k?.recovery?.update;
+  const updating = upd?.state === 'moving' && !!upd.at;
+  const locked = (recovering.r === 'pending' && !!recovering.k?.recovery?.at) || updating;
+  const lockedUntil = recovering.r === 'pending' ? recovering.k?.recovery?.at : upd?.at;
   // No land title yet, a border job open (14 Nov): the job's fields (as on the field-borders screen) on G2's map.
   const pendingJob = found && !found.titleId && !found.lands?.length ? found.job : null;
   const border = useBorderJob(pendingJob);
@@ -332,7 +343,7 @@ export default function MemberStatus({ id, go }) {
               {/* Invest (7 Nov): the amount first, as on her A7 Invest; the count then needs at least this much. */}
               <span style={{ color: C.muted }}>Bring cash to the office</span>
               <Stepper value={bring} set={setBring} min={0} unit="₹" label="Rupees to invest" />
-              {desk.data && bring > desk.data.room && <span style={{ color: C.coral }}>{overRoom(desk.data, bring)}</span>}
+              {desk.data && bring > desk.data.room && <NoteBar>{overRoom(desk.data, bring)}</NoteBar>}
               {/* 4 Dec: above the room, the count buttons are hidden; the line above says why. */}
               {!(desk.data && bring > desk.data.room) && (
                 <div style={{ display: 'flex', gap: 8 }}>
@@ -383,9 +394,11 @@ export default function MemberStatus({ id, go }) {
         )}
         {m.address && <AccountKind address={m.address} />}
         {/* 3 Dec: rented or own land, from the contact book (leaders only); no entry for her yet, no row. */}
-        {m.address && <TenureRow address={m.address} />}
+        {m.address && <TenureRow address={m.address} farm={m.label} />}
         {/* The leaders' contact book (1 Nov): the member's full name, beside the public farm name in the header. */}
         {m.address && <PersonalName address={m.address} phone={m.phone} />}
+        {locked && <RecoveryWait at={lockedUntil} />}
+        {!locked && (<>
         {/* Moved by the operator (7 Nov): her account holds her title and investment but does not name the union yet; one
             scan of her help QR sends her signed set_union (StartHelp), which also turns on her recovery. */}
         {m.joined === false && !holder && investedSection}
@@ -450,7 +463,9 @@ export default function MemberStatus({ id, go }) {
               return go('tasks/member');
             }}>Make a new land title</button>
         )}
+        </>)}
       </div>
+      {!locked && (<>
       {waiting && (
         // Her plan waits for a leader's approval (L12): here as in the task list, also for a self-mode member (5 Nov).
         <Section title="Crop plan" right="Waiting for approval">
@@ -461,7 +476,7 @@ export default function MemberStatus({ id, go }) {
         // The member's crop plan (26 Oct): made with the member without a session; the member's QR accepts it at the end.
         <Section title="Crop plan" right={helpUntil ? `QR scanned · until ${new Date(helpUntil * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : ''}>
           {planBtn}
-          {helpError && <span style={{ color: C.coral }}>{helpError}</span>}
+          {helpError && <NoteBar>{helpError}</NoteBar>}
         </Section>
       )}
       {m.loans.length > 0 && (
@@ -514,10 +529,11 @@ export default function MemberStatus({ id, go }) {
           </ul>
           {/* With crop agreements the plan is reached below them (26 Oct). */}
           {m.recordHash && planBtn}
-          {helpError && <span style={{ color: C.coral }}>{helpError}</span>}
+          {helpError && <NoteBar>{helpError}</NoteBar>}
         </Section>
       )}
       <Account m={m} inv={inv} go={go} onSync={() => setSyncing(true)} onScan={setRecoverScan} />
+      </>)}
       </div>
     </MapCard>
   );
@@ -539,7 +555,7 @@ function JoinBySms({ m, go, onScan }) {
       <PhoneField id="g2-join-phone" value={num} onChange={setNum} />
       <button type="button" style={{ ...btn(phoneOk(num) && !send.isPending), flex: 'none', width: '100%' }} disabled={!phoneOk(num) || send.isPending} onClick={sms}>
         {send.isPending ? 'Sending…' : JOIN_TEXTS.send}</button>
-      {send.error && <span style={{ color: C.coral }}>{send.error.message}</span>}
+      {send.error && <NoteBar>{send.error.message}</NoteBar>}
       <button type="button" style={stepBtn} onClick={onScan}>Scan the QR</button>
     </Section>
   );
@@ -575,7 +591,6 @@ function AccountKind({ address }) {
   return v ? <Row k="Account" v={v} /> : null;
 }
 
-const when = (ts) => new Date(ts * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /** Her keypad row and recovery state (2 Nov): `applies` when the node knows her or her account is a smart account. */
 function useRecovery(address) {
@@ -585,6 +600,51 @@ function useRecovery(address) {
   const l = k?.link || {};
   return { k, r, keypad: k?.phone_type === 'keypad', applies: !!list.data && (!!k || /^C/.test(address || '')),
     waiting: r !== 'needed' && r !== 'pending' && l.live && !l.used };
+}
+
+/** 11 Dec: the recovery's wait as a timer (h:mm:ss, on the phone's clock, nothing fetched); at 0 the node finishes it. */
+function RecoveryTimer({ at }) {
+  const [now, setNow] = useState(() => Date.now() / 1000);
+  useEffect(() => { const t = setInterval(() => setNow(Date.now() / 1000), 1000); return () => clearInterval(t); }, []);
+  const left = Math.max(0, Math.round(at - now));
+  if (!left) return <span style={{ fontWeight: 700 }}>Finishing…</span>;
+  const h = Math.floor(left / 3600); const m = Math.floor((left % 3600) / 60); const sec = left % 60;
+  const pad = (x) => String(x).padStart(2, '0');
+  return <span style={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{`Ready in ${h ? `${h}:${pad(m)}` : m}:${pad(sec)}`}</span>;
+}
+
+/** 11 Dec: G2 while her recovery waits: a ring in the primary colour that fills over the wait (open, rounded ends, as
+ *  the bridge timer on nila.land /invest), the time left inside, and one sentence (hours and minutes). The ring's span
+ *  is the union's wait (roles, read once); the end time comes from the node's recovery state. */
+function RecoveryWait({ at }) {
+  const { data: cfg } = useStellarConfig();
+  const settings = useQuery({ queryKey: ['stellar', 'unionSettings', cfg?.union], enabled: !!cfg?.union, staleTime: 300_000,
+    queryFn: async () => readContract(cfg, 'roles', 'union_settings', [sv.address(cfg.union)]) });
+  const [now, setNow] = useState(() => Date.now() / 1000);
+  useEffect(() => { const t = setInterval(() => setNow(Date.now() / 1000), 1000); return () => clearInterval(t); }, []);
+  const left = Math.max(0, Math.round(at - now));
+  const span = Math.max(Number(settings.data?.wait || 0), left, 1);
+  // The path stops short of closing so its rounded ends stay apart.
+  const f = Math.min(0.97, Math.max(0.03, 1 - left / span));
+  const D = 220, W = 10, r = (D - W) / 2, c = 2 * Math.PI * r;
+  const h = Math.floor(left / 3600); const m = Math.floor((left % 3600) / 60); const sec = left % 60;
+  const pad = (x) => String(x).padStart(2, '0');
+  const inWords = h ? `${h} h ${m} min` : `${Math.max(1, m)} min`;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, padding: '24px 0 8px' }}>
+      <div style={{ position: 'relative', width: D, height: D }}>
+        <svg width={D} height={D} viewBox={`0 0 ${D} ${D}`} style={{ position: 'absolute', inset: 0 }} aria-hidden="true">
+          <circle cx={D / 2} cy={D / 2} r={r} fill="none" stroke={C.raised} strokeWidth={W} />
+          <circle cx={D / 2} cy={D / 2} r={r} fill="none" stroke={C.accent} strokeWidth={W} strokeLinecap="round"
+            strokeDasharray={c} strokeDashoffset={c * (1 - f)} transform={`rotate(-90 ${D / 2} ${D / 2})`} style={{ transition: 'stroke-dashoffset 1s linear' }} />
+        </svg>
+        <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <span style={{ fontSize: 32, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{`${h}:${pad(m)}:${pad(sec)}`}</span>
+        </div>
+      </div>
+      <span style={{ fontSize: 14, color: C.muted, textAlign: 'center' }}>{left ? `You can use this account again in ${inWords}.` : 'Finishing the recovery…'}</span>
+    </div>
+  );
 }
 
 /** What needs attention on G2 itself (executive decision 4 Nov), under her name: a recovery waiting out the union's
@@ -601,9 +661,9 @@ function PhoneStatus({ address, onScan, onCancel }) {
   const hasPhoneKey = signer.data === 'P256';
   // Recover on this phone (plan 054 §5): this leader's app recovers only after scanning the new phone's QR.
   const scan = r === 'needed' && wantsRecoverScan(k.id) && !!k.signer;
-  if (r === 'pending') return <Row k="Phone" v={`Phone recovery · works from ${when(k.recovery.at)}`} />;
+  if (r === 'pending') return <Row k="Recovery" v={<RecoveryTimer at={k.recovery.at} />} />;
   // Plan 054: after Recover on this phone's SMS, the same two buttons as Join: the new phone's QR, or the code.
-  if (k && wantsRecoverScan(k.id) && (waiting || r === 'needed')) return <RecoverChoice k={k} onScan={onScan} onCancel={onCancel} />;
+  if (k && wantsRecoverScan(k.id) && (waiting || r === 'needed')) return <RecoverChoice k={k} account={address} onScan={onScan} onCancel={onCancel} />;
   // 6 Dec: not when her account already has a phone key and no recovery is under way (the link was never needed).
   if (waiting && !(hasPhoneKey && !k?.recovery?.state)) return <Row k="Phone" v="SMS sent · waiting for the new phone" />;
   if (r !== 'needed') return null;
@@ -615,7 +675,7 @@ function PhoneStatus({ address, onScan, onCancel }) {
         <span style={{ flexGrow: 1, fontWeight: 700 }}>{rec.isPending ? 'Recovering…' : 'Recover the member\'s account'}</span>
         <ChevronIcon color={C.text} />
       </button>
-      {rec.error && <Text style={{ color: C.coral }}>{rec.error.message}</Text>}
+      {rec.error && <NoteBar>{rec.error.message}</NoteBar>}
     </>
   );
 }
@@ -624,9 +684,10 @@ function PhoneStatus({ address, onScan, onCancel }) {
  *  internet": the member reads out the SMS's code; this app makes a one-time key, the node registers its public key as
  *  the recovery's key (only for the right code), the existing recovery runs, and the private key is forgotten (it lives
  *  only in this call). The member is SMS only from then on. */
-function RecoverChoice({ k, onScan, onCancel }) {
+function RecoverChoice({ k, account, onScan, onCancel }) {
   const qc = useQueryClient();
   const api = useKeypadClient();
+  const { data: cfg } = useStellarConfig();
   const rec = useRecoverPhone(k.id);
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState('');
@@ -635,7 +696,11 @@ function RecoverChoice({ k, onScan, onCancel }) {
   const check = async () => {
     setBusy(true); setError(undefined);
     try {
-      await api.recoverKey(k.id, code, Keypair.random().publicKey());   // the private key is never kept
+      // Plan 057: the one-time key also signs the update of her smart account to the new code (the node sends it once
+      // the recovery made that key the signer); then the key is forgotten. Nothing to sign while no new code is set.
+      const once = Keypair.random();
+      const upgrade = await signedUpdate(cfg, k.account || account, async (p) => once.sign(Buffer.from(p)), 'Ed25519');
+      await api.recoverKey(k.id, code, once.publicKey(), upgrade);   // the private key is never kept
       await rec.mutateAsync();
       clearRecoverScan(k.id);
       qc.invalidateQueries({ queryKey: ['oracle', 'keypad', 'members'] });
@@ -653,16 +718,14 @@ function RecoverChoice({ k, onScan, onCancel }) {
       ) : (
         <>
           <label htmlFor="g2-recover-code" style={{ color: C.muted }}>{JOIN_TEXTS.code}</label>
-          <input id="g2-recover-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-            style={{ height: 48, borderRadius: R.button, border: 0, background: C.raised, color: C.text, padding: '0 16px', boxSizing: 'border-box',
-              width: '100%', fontFamily: FONT, fontSize: 24, letterSpacing: 8, textAlign: 'center' }} />
+          <CodeBoxes id="g2-recover-code" value={code} onChange={setCode} />
           <Primary disabled={busy || code.length !== 6} onClick={check}>{busy ? 'One moment…' : JOIN_TEXTS.check}</Primary>
           <CardButton onClick={busy ? undefined : () => { setOpen(false); setCode(''); setError(undefined); }}>{JOIN_TEXTS.cancel}</CardButton>
-          <NoteBar>{JOIN_TEXTS.codeNote}</NoteBar>
+          <NoteBar>{error || JOIN_TEXTS.codeNote}</NoteBar>
         </>
       )}
-      {error && <Text style={{ color: C.coral }}>{error}</Text>}
+      {/* 11 Dec: messages in the info bar above the bottom bar, not in the card. */}
+      {error && !open && <NoteBar>{error}</NoteBar>}
     </>
   );
 }
@@ -699,7 +762,8 @@ function Account({ m, inv, go, onSync, onScan }) {
   if (!rcv.applies && !titleId && !m.recordHash && !gone) return null;
   const close = () => setCard();
   // 27 Nov: while a recovery waits for the new phone's QR or code, the Account section shows only that step.
-  const choosing = !!rcv.k && wantsRecoverScan(rcv.k.id) && (rcv.waiting || rcv.r === 'needed');
+  // 11 Dec: and while the recovery waits (its timer), no account buttons at all.
+  const choosing = rcv.r === 'pending' || (!!rcv.k && wantsRecoverScan(rcv.k.id) && (rcv.waiting || rcv.r === 'needed'));
   return (
     <Section title="Account">
       {/* 27 Nov: a recovery under way (Recover on this phone's scan or code, its wait) in the Account group. */}
@@ -854,7 +918,7 @@ function RecoverCard({ address, name, rcv, onClose }) {
       onCancel={onClose} onOk={go}
       warn={`Send a link by SMS to this number? Once the member opens it on the new phone${keypad ? '' : ' and signs up there with this number'}, the member's account is recovered to it after the union's wait.`}>
       <PhoneField id="g2-recover-phone" value={num} onChange={setNum} />
-      {send.error && <Text style={{ color: C.coral }}>{send.error.message}</Text>}
+      {send.error && <NoteBar>{send.error.message}</NoteBar>}
     </ConfirmCard>
   );
 }
@@ -881,7 +945,7 @@ function RecoverHere({ address, name, k, onClose, move }) {
       okDisabled={send.isPending || (field && !phoneOk(value))}
       onCancel={onClose} onOk={go} warn={move ? PHONE_KEY_TEXTS.moveWarn : PHONE_KEY_TEXTS.recoverHereWarn}>
       {field && <PhoneField id="g2-recover-here-phone" value={value} onChange={setNum} />}
-      {send.error && <Text style={{ color: C.coral }}>{send.error.message}</Text>}
+      {send.error && <NoteBar>{send.error.message}</NoteBar>}
     </ConfirmCard>
   );
 }
@@ -912,7 +976,7 @@ function RecoverScan({ k: asked, address, onDone }) {
   return (
     <DeskCard title={PHONE_KEY_TEXTS.recoverHereScan} onBack={onDone}>
       <CameraView key={tries} mode="qr" onText={read} />
-      {error && <p style={{ color: C.coral }}>{error}</p>}
+      {error && <NoteBar>{error}</NoteBar>}
     </DeskCard>
   );
 }
@@ -940,7 +1004,7 @@ function DeleteMember({ m, why, go, onClose }) {
     <ConfirmCard title="Delete member" ok={del.isPending ? 'Deleting…' : 'Delete'} okStyle={{ background: C.coral }} okDisabled={del.isPending}
       onCancel={onClose} onOk={() => del.mutate()}
       warn={`Delete ${m.label} from the union's list for good? This cannot be undone. The number can be added again as a new member.`}>
-      {del.error && <Text style={{ color: C.coral }}>{del.error.message}</Text>}
+      {del.error && <NoteBar>{del.error.message}</NoteBar>}
     </ConfirmCard>
   );
 }
@@ -961,7 +1025,7 @@ function RemoveMember({ m, why, titleId, go, onClose }) {
       onCancel={onClose} onOk={() => rm.mutate()}
       warn={`Remove ${m.label} from the union? The land title ${titleId} is burned; this cannot be undone. The member stays in the members list and can get a new land title. nIN, USDC and vouchers stay in the member's wallet.${after}`}>
       {/* The node's refusal (a 409's detail, 4 Nov) on the card itself. */}
-      {rm.error && <Text style={{ color: C.coral }}>{rm.error.message}</Text>}
+      {rm.error && <NoteBar>{rm.error.message}</NoteBar>}
     </ConfirmCard>
   );
 }

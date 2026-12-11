@@ -9,6 +9,7 @@
 //    (2-of-3 since 6 Nov, executive decision; was 3-of-5).
 // PersonalName: G2's full name and phone for a member's address (the leaders' reference, not the farm name).
 import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import QRCode from 'qrcode';
 import { C, FONT, TAB_BAR_HEIGHT } from '../shell/tokens';
 import MapCard from '../shell/MapCard';
@@ -20,6 +21,7 @@ import { NoteBar } from '../loan/AssetParts';
 import { Card, CardButton, ConfirmCard, Row, Text, btn } from '../shell/SettingsParts';
 import { MAX_UNION_TYPES, PARTS, TYPES, VOUCHER_CATEGORIES, useMachines, useRates, typeName } from '../machine/hooks';
 import { useStellarConfig } from '../stellar/hooks';
+import { readContract, sv } from '../stellar/soroban';
 import { keyQr, loadKey, parseKeyQr } from './book';
 import { addressFromQr } from '../leader/unionMembers';
 import { useBookActions, useContactBook, useMyKey, useProposalActions, useProposals, useUnionSigners } from './hooks';
@@ -206,6 +208,7 @@ export function SignersCard() {
       {changing && !waiting && <ChangeSigners book={book.data} act={act} leave={leave} addOnly={changing === 'add'} isSigner={isSigner} onDone={stop} />}
       <Err e={signers.error || act.sign.error || act.withdraw.error} />
       {!changing && !waiting && list.length === UNION_SIGNERS && <CardButton onClick={isSigner ? () => setChanging('replace') : undefined}>Change signers</CardButton>}
+      {d && <UnionDecisions signers={signers.data} />}
       {note && <NoteBar>{NOTE}</NoteBar>}
     </Card>
   );
@@ -513,6 +516,114 @@ export function VoucherPrices() {
       ]} plusLast={rates.isSuccess} dot={C.coral} />
       <RecentlySet done={all.filter((p) => p.status === 'done')} />
     </>
+  );
+}
+
+// ---------- Union decisions (11 Dec, plan 057) ----------
+// The union's own settings in roles (roles.set_union_settings), one row per decision at the foot of Union signers:
+// the move wait (the union's wait; on accounts not updated yet also their recovery wait), then the recovery wait,
+// fixed at 5 minutes in the new smart account code (locked, 11 Dec). A signer proposes, 2 of 3 sign, the node sends it (union_sign.ALLOWED).
+// A proposal carries all of the union's settings, the changed one new, the others as read from the chain.
+const HOUR = 3_600;
+const WAIT_MIN_H = 1;            // roles WAIT_MIN (3,600 s)
+const WAIT_MAX_H = 30 * 24;      // roles WAIT_MAX (30 days)
+const hours = (s) => Math.round(Number(s || 0) / HOUR);
+
+function useUnionSettings() {
+  const { data: cfg } = useStellarConfig();
+  return useQuery({ queryKey: ['stellar', 'unionSettings', cfg?.union], enabled: !!cfg?.union, staleTime: 30_000, refetchInterval: 30_000,
+    queryFn: async () => readContract(cfg, 'roles', 'union_settings', [sv.address(cfg.union)]) });
+}
+
+/** The union's settings as a proposal's args (node: union_sign._set_union_settings), with `wait` in seconds. */
+const argsOf = (st, wait) => ({
+  wait: String(wait), session_len: String(st.session_len), session_contracts: [...(st.session_contracts || [])].map(String),
+  sms_key: st.sms_key || '', fx_pool: st.fx_pool || '', usdc: st.usdc || '',
+});
+
+const hrs = (h) => `${h} ${h === 1 ? 'hr' : 'hrs'}`;
+const WAIT_NOTE = "Move wait: how long a member waits before their account moves to another union or new code. Also the recovery wait for members whose account is not updated yet.";
+// The smart account code's own recovery wait (nila-soroban RECOVERY_WAIT, 11 Dec): fixed, not a union setting.
+const RECOVERY_NOTE = 'Recovery wait: how long an account stays locked after a recovery, before the new phone takes over. Fixed for every union. Members whose account is not updated yet wait the move wait.';
+
+/** One decision on one line (11 Dec): "Move wait  4 hrs" (the union's wait in roles). A tap shows what it is in the info bar; a signer's tap
+ *  opens the new wait (whole hours) with Cancel / Propose under it; a leader who is not a signer sees a lock. An open
+ *  proposal shows the old wait struck through and the new one, then "n of 2 signed" with Sign / Withdraw. */
+function WaitRow({ st, p, signers, me, act, onNote }) {
+  const [draft, setDraft] = useState(null);
+  const isSigner = !!signers?.signers.some((s) => s.key === me);
+  const was = hours(st?.wait);
+  const to = p ? hours(p.args.wait) : draft !== null ? Number(draft || 0) : null;
+  const ok = to !== null && to >= WAIT_MIN_H && to <= WAIT_MAX_H && to !== was;
+  const tapRow = () => {
+    onNote(isSigner ? WAIT_NOTE : `${WAIT_NOTE} Only a signer of the union can change it.`);
+    if (isSigner && !p && st) setDraft(draft === null ? String(was) : null);
+  };
+  const propose = () => {
+    if (!ok) { onNote(`The wait is ${WAIT_MIN_H} hour to ${WAIT_MAX_H / 24} days.`); return; }
+    act.propose.mutate({ contract: 'roles', fn: 'set_union_settings', args: argsOf(st, to * HOUR) }, { onSuccess: () => setDraft(null) });
+  };
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <button type="button" onClick={tapRow} aria-expanded={draft !== null} aria-label="Move wait" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+        minHeight: 44, border: 0, background: 'none', padding: 0, color: C.text, fontFamily: 'inherit', fontSize: 14, cursor: 'pointer', textAlign: 'left' }}>
+        <span style={{ color: C.muted, whiteSpace: 'nowrap' }}>Move wait</span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' }}>
+          {!st ? '…' : to !== null && to !== was
+            ? <><span style={{ color: C.muted, textDecoration: 'line-through' }}>{hrs(was)}</span><span style={{ fontWeight: 700 }}>{hrs(to)}</span></>
+            : <span style={{ fontWeight: 700 }}>{hrs(was)}</span>}
+          {signers && !isSigner && <LockIcon size={14} color={C.muted} />}
+        </span>
+      </button>
+      {draft !== null && !p && (
+        <>
+          <input inputMode="numeric" aria-label="Move wait in hours" value={draft} autoFocus
+            onChange={(e) => setDraft(e.target.value.replace(/[^\d]/g, ''))}
+            style={{ ...field, width: '100%', textAlign: 'right', boxShadow: ok ? `inset 0 0 0 1px ${C.text}` : 'none' }} />
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button type="button" onClick={() => setDraft(null)} style={{ ...btn, flex: 1 }}>Cancel</button>
+            <button type="button" onClick={propose} disabled={act.propose.isPending}
+              style={{ ...btn, flex: 1, background: C.accent, color: C.ink, opacity: ok ? 1 : 0.5 }}>{act.propose.isPending ? 'Proposing…' : 'Propose'}</button>
+          </div>
+        </>
+      )}
+      {p && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span style={{ flexGrow: 1, fontSize: 14, color: C.muted }}>{p.status === 'sending' ? 'Sending…' : `${p.signed.length} of ${signers?.threshold || UNION_THRESHOLD} signed`}</span>
+          {p.status === 'open' && isSigner && !p.signed.includes(me) && <button type="button" onClick={() => act.sign.mutate(p)} disabled={act.sign.isPending}
+            style={{ ...btn, background: C.accent, color: C.ink }}>{act.sign.isPending ? 'Signing…' : 'Sign'}</button>}
+          {p.status === 'open' && p.proposer === me && <button type="button" onClick={() => act.withdraw.mutate(p)} disabled={act.withdraw.isPending} style={btn}>Withdraw</button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Union decisions (11 Dec), a segment at the foot of Union signers: a divider, the segment's title and subtext, then
+ *  one row per decision (the recovery wait first); messages in the info bar. */
+function UnionDecisions({ signers }) {
+  const settings = useUnionSettings();
+  const proposals = useProposals();
+  const act = useProposalActions();
+  const me = useMyKey();
+  const [note, setNote] = useState('');
+  const all = (proposals.data || []).filter((p) => p.fn === 'set_union_settings');
+  const open = all.find((p) => p.status === 'open' || p.status === 'sending');
+  const err = settings.error || proposals.error || act.propose.error || act.sign.error || act.withdraw.error;
+  const msg = note || (err ? err.message || String(err) : '');
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 12 }}>
+      <span style={{ display: 'block', height: 1, background: C.raised, marginBottom: 12 }} />
+      <span style={{ fontSize: 14, fontWeight: 700 }}>Union decisions</span>
+      <Text>A change needs {signers?.threshold || UNION_THRESHOLD} signers of the union.</Text>
+      <WaitRow st={settings.data} p={open} signers={signers} me={me} act={act} onNote={setNote} />
+      <button type="button" onClick={() => setNote(RECOVERY_NOTE)} aria-label="Recovery wait" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+        minHeight: 44, border: 0, background: 'none', padding: 0, color: C.text, fontFamily: 'inherit', fontSize: 14, cursor: 'pointer', textAlign: 'left' }}>
+        <span style={{ color: C.muted, whiteSpace: 'nowrap' }}>Recovery wait</span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' }}><span style={{ fontWeight: 700 }}>5 min</span><LockIcon size={14} color={C.muted} /></span>
+      </button>
+      {msg && <NoteBar>{msg}</NoteBar>}
+    </div>
   );
 }
 

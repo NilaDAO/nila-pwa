@@ -7,8 +7,10 @@ import { useEffect, useState } from 'react';
 import { C, FONT, R } from '../shell/tokens';
 import { UNION_START } from '../shell/MapStage';
 import { useUnionOffice } from '../union/office';
+import { useShellLook } from '../shell/stageCtx';
 import { useFieldMapLoaded } from '../register/FieldMap';
 import RegFrame, { Bouncing, MapFrame, btnDisabled, btnPrimary, btnSecondary, cardTitle, fieldInput, sheetText } from '../register/RegFrame';
+import ClearButton from '../shell/ClearButton';
 
 const EMPTY = { points: [], farm: '', finish: false };
 // Per account: on a shared phone (assisted mode) one member's points never go out under the next member's login.
@@ -185,6 +187,7 @@ export function PointsStep({ evm, onDone, forName, onBack, startAt = null, shape
   const { ok: mapOk } = useFieldMapLoaded();
   const onMap = pan && mapOk;
   const pinning = pan && (!unnamed || second);
+  useShellLook({ noBar: true }, onMap && pinning);   // 11 Dec: no bottom bar while the pin is the Save
   const pinLabel = pinning && centre && !busy ? (second ? 'Tap to save the opposite point' : 'Tap to save') : null;
   // The leader's own points (14 Nov): the step is the header row's title, next to Back.
   const ownTitle = `${pan ? 'Move' : 'Walk'} to your ${n === 0 ? 'first' : 'next'} field`;
@@ -212,9 +215,7 @@ export function PointsStep({ evm, onDone, forName, onBack, startAt = null, shape
           <input type="text" aria-label="Field name" placeholder="Field name" value={name} maxLength={40} autoFocus
             onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') storeName(); }} style={{ ...fieldInput, flex: 1 }} />
           {/* A point saved by accident (14 Nov): × drops it before it gets a name. */}
-          <button type="button" aria-label="Remove this point" disabled={busy} onClick={() => { remove(n - 1); setSecond(false); setName(''); }}
-            style={{ width: 44, height: 44, flexShrink: 0, borderRadius: 12, border: 0, background: '#1F2733', color: '#E69283', cursor: 'pointer',
-              fontSize: 22, lineHeight: 1, fontFamily: 'inherit' }}>×</button>
+          <ClearButton label="Remove this point" disabled={busy} onClick={() => { remove(n - 1); setSecond(false); setName(''); }} />
         </div>
       )}
       {!unnamed && selected != null && q.points[selected] && (

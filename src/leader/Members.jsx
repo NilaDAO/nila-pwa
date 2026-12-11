@@ -4,7 +4,8 @@
 // (#/members/<id>). No crop agreements here (22 Oct): they belong under batches (the Harvests tab, later).
 // Data: src/leader/unionMembers.js.
 import { useContactBook } from '../union/hooks';
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useState } from 'react';
+import { lastStop, openNextLow } from '../shell/useSheetDrag';
 import { usePlanClient } from '../plan/hooks';
 import { C, FONT, R, SHADOW } from '../shell/tokens';
 import MapCard from '../shell/MapCard';
@@ -22,6 +23,7 @@ import { scannedNewMember } from './AddMember';
 import { memberOfQr } from '../stellar/session';
 import { useLeaderMap } from './unionMap';
 import { LegendChips, StyleSwitch, g2Return, useMapLegend } from './MapLegend';
+import ClearButton from '../shell/ClearButton';
 
 const PAGE = 10;
 const MORE = 20;
@@ -44,7 +46,16 @@ export default function Members({ go }) {
   // The legend (3 Dec): the Members preset (satellite, no fill); the chips change it until the next tab switch.
   const [legend, setLegend] = useMapLegend('members');
   // Back from G2 (3 Dec): the card stays half way (where G2's was) and the map zooms out to every member.
-  const [half] = useState(() => { const v = g2Return.on; g2Return.on = false; return v; });
+  // 11 Dec: back from G2 the card opens where it was left (up, half or down); from another tab half way.
+  const [half] = useState(() => {
+    const stop = g2Return.on ? g2Return.stop || 'mid' : 'up';
+    g2Return.on = false; g2Return.stop = null;
+    if (stop === 'low') openNextLow();
+    return stop !== 'up';
+  });
+  // The card's place as this screen closes (G2 opening): read back above.
+  // A layout clean-up: it runs before G2's card sets its own place.
+  useLayoutEffect(() => () => { g2Return.stop = lastStop(); }, []);
   const { map } = useLeaderMap(legend, half ? Math.round(window.innerHeight * 0.62) : 170, true, null, setLegend);
   // No S1 here (22 Oct): the card shows at once; grey rows until the first list, the phone's copy meanwhile.
   const waiting = !members.data;
@@ -105,6 +116,7 @@ export default function Members({ go }) {
         <div style={{ display: 'flex', gap: 8 }}>
           <input type="search" value={q} onChange={(e) => { setQ(e.target.value); setN(PAGE); setMsg(''); }} placeholder="Search a member"
             aria-label="Search a member" style={{ ...field, flexGrow: 1, minWidth: 0, padding: '0 14px', outline: 'none', boxSizing: 'border-box' }} />
+          {q && <ClearButton label="Clear the search" onClick={() => { setQ(''); setN(PAGE); setMsg(''); }} />}
           <button type="button" aria-label="Scan a wallet QR" onClick={() => { setScan(!scan); setMsg(''); }}
             style={{ ...field, width: 44, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
             <ScanIcon color={C.text} />

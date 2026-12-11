@@ -97,9 +97,9 @@ export function NoteBar({ children }) {
       transform: low ? 'translateY(calc(100% + 24px))' : 'none', opacity: low ? 0 : 1, visibility: low ? 'hidden' : 'visible',
       transition: low ? 'transform 250ms ease, opacity 150ms ease, visibility 0s 250ms' : 'transform 250ms ease, opacity 150ms ease' }}>
       <div style={{ width: 32, height: 21, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={C.muted} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></svg>
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={C.text} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></svg>
       </div>
-      <div style={{ fontSize: 14, lineHeight: 1.5, color: C.muted }}>{children}</div>
+      <div style={{ fontSize: 14, lineHeight: 1.5, color: C.text }}>{children}</div>
     </div>,
     // Inside the shell's own layer (z 1, which holds the tab bar at z 10), so the bar is drawn over it; the body when
     // there is no shell.

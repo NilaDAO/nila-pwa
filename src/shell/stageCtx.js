@@ -18,13 +18,14 @@ export const SheetLowCtx = createContext(false);
  *  { flush: no padding under its card (the card clears the tab bar itself), clear: the shell's gradient off so the
  *  map shows, through: the shell lets taps through to the map }. The shell merges every open screen's look. */
 export const ShellLookCtx = createContext(null);
-export function useShellLook({ flush = false, clear = false, through = false } = {}, on = true) {
+// noBar (11 Dec): no bottom tab bar (a point chosen on the map: the pin is the only button).
+export function useShellLook({ flush = false, clear = false, through = false, noBar = false } = {}, on = true) {
   const ctx = useContext(ShellLookCtx);
-  const k = on ? `${flush}:${clear}:${through}` : '';
+  const k = on ? `${flush}:${clear}:${through}:${noBar}` : '';
   useEffect(() => {
-    if (!ctx || !k || k === 'false:false:false') return undefined;
+    if (!ctx || !k || k === 'false:false:false:false') return undefined;
     const id = {};
-    ctx.add(id, { flush, clear, through });
+    ctx.add(id, { flush, clear, through, noBar });
     return () => ctx.remove(id);
   }, [ctx, k]); // eslint-disable-line react-hooks/exhaustive-deps
 }

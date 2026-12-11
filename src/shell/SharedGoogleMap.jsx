@@ -23,7 +23,8 @@ const OFFICE_SVG = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" 
   + 'stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg>';
 function placeOffice(g, at) {
   if (!map || !at || !g?.marker?.AdvancedMarkerElement) return;
-  if (officeMark) { officeMark.position = at; return; }
+  // 11 Dec: back on the map when it fell off (a map type switch could leave it off).
+  if (officeMark) { officeMark.position = at; if (officeMark.map !== map) officeMark.map = map; return; }
   const el = document.createElement('div');
   el.style.cssText = 'display:flex;filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))';   // readable on any imagery
   el.title = 'Union office';
@@ -49,6 +50,7 @@ function attach(h, first) {
   map.setOptions({ ...BASE, ...own(h.latest.current.options) });
   if (!first && h.view) { map.setCenter(h.view.c); map.setZoom(h.view.z); }
   h.ls = Object.keys(h.latest.current.listeners || {}).map((e) => map.addListener(e, (...a) => h.latest.current.listeners?.[e]?.(...a)));
+  if (officeMark && officeMark.map !== map) officeMark.map = map;
   const { onLoad, onResume } = h.latest.current;
   (first ? onLoad : onResume || onLoad)?.(map);
 }
@@ -78,6 +80,8 @@ export default function SharedGoogleMap({ options, onLoad, onResume, onPark, lis
       div = document.createElement('div');
       div.style.cssText = 'width:100%;height:100%';
       map = new g.Map(div, { ...BASE, ...own(latest.current.options), mapId: SHARED_MAP_ID, isFractionalZoomEnabled: true });
+      // 11 Dec: a switch between satellite and the plain map drops the office marker at times: put it back.
+      map.addListener('maptypeid_changed', () => { if (officeMark) { officeMark.map = null; officeMark.map = map; } });
     }
     const h = { box: box.current, latest, ls: [], view: null };
     const top = holders.at(-1);

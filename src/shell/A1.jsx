@@ -20,7 +20,7 @@ import { useFxRate } from './UsdcAsset';
 import { UnionRows, useLeaderSlides } from '../leader/UnionCards';
 import { useLpSlides } from '../anchor/LpOffers';
 import { C, FONT, R, SHADOW } from './tokens';
-import { CashTile, ChevronIcon, HistoryIcon, InvestedTile, LandIcon, MachineryTile, MyMachineTile, NinTile, QrIcon, RefreshIcon, TreasuryTile, UsdcTile } from './icons';
+import { CashTile, ChevronIcon, HistoryIcon, InvestedTile, LandIcon, LockIcon, MachineryTile, MyMachineTile, NinTile, QrIcon, RefreshIcon, TreasuryTile, UsdcTile } from './icons';
 import RoundButton, { SettingsButton } from './RoundButton';
 import { StickyTop } from './ListRow';
 import MessageSlider, { Title, card, memberSlides, small } from './MessageSlider';
@@ -133,6 +133,15 @@ export default function A1({ leader, onTasks, onSettings, onHistory, onWalletQr,
   const rate = rateQ.data;
   const withUnion = lp?.position?.kind === 1 ? lp.position.usdc : 0;
   const usdcInr = (leader || lp?.idChecked) && rate ? ((lp?.usdc || 0) + withUnion) * rate : 0;
+  // 9 Dec: the row's USDC is all of it, as its rupees (a Collect position's USDC with the union included), with a
+  // padlock when part of it is locked, and the locked part named under the title.
+  const usdcAll = (lp?.usdc || 0) + withUnion;
+  const usdcValue = (withUnion > 0 || lp?.locked > 0)
+    ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><LockIcon size={14} color={C.muted} />{usdcAll.toFixed(2)}</span>
+    : usdcAll.toFixed(2);
+  const usdcSub = (fallback) => (arriving ? `${arriving.toFixed(2)} USDC arriving…` : !lp?.position ? fallback
+    : lp.position.kind === 0 ? `Locked for the ${inr(lp.position.inr)} you brought`
+      : `${lp.position.usdc.toFixed(2)} locked with the union for ${inr(lp.position.inr)}`);
   // One balance across the chains (SCF T2 rows 25–26, 19 Nov): a part that failed to load is never counted as 0.
   // The total is not shown then; the line under it names what is missing and the refresh button tries again.
   // Texts approved 19 Nov; nIN and USDC are named only where she can have them (identity check).
@@ -261,7 +270,7 @@ export default function A1({ leader, onTasks, onSettings, onHistory, onWalletQr,
             to the cash offers. */}
         {leader ? (
           lp?.idChecked
-            ? <Row label="Open USDC" icon={<UsdcTile />} title="USDC" sub={arriving ? `${arriving.toFixed(2)} USDC arriving…` : 'Digital US dollar'} value={(lp.usdc || 0).toFixed(2)} valueSub={rate ? `≈ ${inr(usdcInr)}` : ""} onClick={onUsdc} />
+            ? <Row label="Open USDC" icon={<UsdcTile />} title="USDC" sub={usdcSub('Digital US dollar')} value={usdcValue} valueSub={rate ? `≈ ${inr(usdcInr)}` : ""} onClick={onUsdc} />
             : <Row label="USDC, identity check needed" icon={<UsdcTile />} title="USDC" warn="Identity check (KYC) needed" />
         ) : lp?.idChecked && lp?.trustline && (
           // Only after the identity check (24 Oct rule; 3 Nov fix): a smart account always "has a trustline", so the row
@@ -269,9 +278,8 @@ export default function A1({ leader, onTasks, onSettings, onHistory, onWalletQr,
           // LP positions (31 Oct), the only change on her wallet: a Bring position's USDC is locked in her wallet; a
           // Collect position's USDC is hers, locked with the union.
           <Row label="Open USDC" icon={<UsdcTile />} title="USDC"
-            sub={arriving ? `${arriving.toFixed(2)} USDC arriving…` : !lp.position ? 'For cash offers as an LP' : lp.position.kind === 0 ? `Locked for the ${inr(lp.position.inr)} you brought`
-              : `${lp.position.usdc.toFixed(2)} locked with the union for ${inr(lp.position.inr)}`}
-            value={lp.usdc.toFixed(2)} valueSub={lp.locked ? `${lp.locked.toFixed(2)} locked` : ''} onClick={onUsdc} />
+            sub={usdcSub('For cash offers as an LP')}
+            value={usdcValue} valueSub={lp.locked ? `${lp.locked.toFixed(2)} locked` : ''} onClick={onUsdc} />
         )}
         {/* Vouchers under their own label (any voucher kind; machine work today): one row for her machine vouchers,
             all her crop agreements' work left together, in tractor acres (27 Oct); no crop named. */}

@@ -68,6 +68,9 @@ export default function StartHelp({ member, label, title, onBack, onStarted, onD
   // A scanner that does not know the member yet (Tasks, Give back vouchers): the leader picks the member first.
   if (otp && !member) return <OtpByPick onBack={() => setOtp(false)} onStarted={onStarted} />;
   if (otp && otpRow) return <OtpHelp row={otpRow} member={member} onBack={() => setOtp(false)} onStarted={onStarted} />;
+  // 11 Dec: an SMS-only member never shows a QR: the code goes out at once, on this screen (no camera).
+  if (member && otpRow?.sms) return <OtpHelp row={otpRow} member={member} onBack={onBack} onStarted={onStarted} />;
+  if (member && otpRow === undefined) return <DeskCard title={title || "Scan the member's QR"} onBack={onBack}><p style={muted}>…</p></DeskCard>;
   return (
     <DeskCard title={title || "Scan the member's QR"} onBack={onBack}>
       <CameraView key={tries} mode="qr" onText={read} />

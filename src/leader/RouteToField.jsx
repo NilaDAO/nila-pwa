@@ -121,19 +121,22 @@ export default function RouteToField({ fields, office, onBack }) {
     return () => { live = false; };
   }, [start, dest]);
 
+  // 11 Dec: a phone more than 30 km from the field (the route then starts at the office) is left off the map, the walk
+  // line and the live line: the map stays on the route.
+  const here = me && dest && metres(me, dest) <= FAR_M ? me : null;
   // The dashed walk line: from where Google's route ends to the area's nearest edge (from her dot without a route).
-  const walkFrom = route?.path?.at(-1) || me || start || null;
+  const walkFrom = route?.path?.at(-1) || here || start || null;
   const edge = walkFrom && target ? nearestEdge(walkFrom, target.geometry) : null;
-  const meEdge = me && target ? nearestEdge(me, target.geometry) : null;
-  const inside = me && target ? inField(me, target.geometry) : false;
+  const meEdge = here && target ? nearestEdge(here, target.geometry) : null;
+  const inside = here && target ? inField(here, target.geometry) : false;
   const summary = route ? `Road ${fmtDistance(route.m)} · ${fmtDuration(route.s)}${edge ? `, then walk ${fmtDistance(edge.m)}` : ''}`
     : busy ? T.finding : null;
-  const live = inside ? T.inField : meEdge ? `${fmtDistance(meEdge.m)} ${direction(me, meEdge)}` : null;
+  const live = inside ? T.inField : meEdge ? `${fmtDistance(meEdge.m)} ${direction(here, meEdge)}` : null;
 
   return (
     <MapCard full={false} header={{ title: T.title, onBack }}
       map={<RouteMap fields={groups} sel={sel} route={route} walkFrom={walkFrom} walkTo={edge}
-        me={me} near={inside} />}
+        me={here} near={inside} />}
       style={{ fontFamily: FONT, color: C.text, fontSize: 14, lineHeight: 1.5 }}>
       <div style={{ padding: '0 14px', display: 'flex', flexDirection: 'column', gap: 12 }}>
         {groups.length > 1 && (

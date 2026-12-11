@@ -8,6 +8,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { C, FONT, R } from '../shell/tokens';
 import ErrorFull from '../shell/ErrorFull';
 import { acres, shapeFor } from './api';
+import Segmented from '../shell/Segmented';
+import { cutLine } from './split';
 import BorderMap, { RED, SOIL_COLOUR, ShapeThumb, soilInk } from './BorderMap';
 import { useBorderClient, useBorderDecision, useBorderJob, useMintLandTitle } from './hooks';
 import { PointsStep, clearPoints, readPoints } from './SendLocation';
@@ -221,17 +223,19 @@ function NoneFitCard({ onClick, disabled }) {
 }
 
 /** L3: pick a shape for one field; Accept locks it, the None fit card draws it again. */
-function Check({ job, n, onDone, onBack }) {
+// onField (11 Dec): a tap on another field on the map opens that field here.
+function Check({ job, n, onDone, onBack, onField }) {
   const f = job.fields.find((x) => x.n === n);
   const shapes = [...(f?.shapes || [])].sort((a, b) => a.score - b.score);
   const start = f?.accepted || job.plan?.[String(n)] || shapes[0]?.id;
   const [sel, setSel] = useState(start);
   const [soil, setSoil] = useState(0);   // 13 Nov: picked with the shape; a field accepted before keeps its own
   const plan = job.plan;
-  const { accept, noneFit, retry, remove } = useBorderDecision(job.id);
+  const { accept, noneFit, retry, remove, split } = useBorderDecision(job.id);
   const [ask, setAsk] = useState(false);   // the delete confirm (1 Nov)
-  const busy = accept.isPending || noneFit.isPending || retry.isPending || remove.isPending;
-  const err = accept.error || noneFit.error || remove.error;
+  const [how, setHow] = useState('');      // 11 Dec: Split on Accept: '' none, 'v' an up-down or 'h' an across cut
+  const busy = accept.isPending || noneFit.isPending || retry.isPending || remove.isPending || split.isPending;
+  const err = accept.error || noneFit.error || remove.error || split.error;
   // A tap only selects the shape (executive decision 4 Nov): no preview call to the node; Accept returns the new plan.
   const pick = (id) => setSel(id);
   const nb = useNeighbourLand(job);
@@ -253,8 +257,8 @@ function Check({ job, n, onDone, onBack }) {
   const moved = Object.keys(plan || {}).filter((k) => Number(k) !== n && plan[k] !== job.plan?.[k]);
   return (
     <Frame name={memberName(job)} onBack={onBack}
-      map={<BorderMap fields={job.fields} plan={plan} active={n} shapeOverride={sel} onField={() => {}} soils={soilNow ? { [n]: soilNow } : {}}
-        others={nb.others} red={pickedLands.length ? { [n]: chosen.geometry } : {}} />}>
+      map={<BorderMap fields={job.fields} plan={plan} active={n} shapeOverride={sel} onField={(m) => { if (m !== n) onField?.(m); }} soils={soilNow ? { [n]: soilNow } : {}}
+        others={nb.others} red={pickedLands.length ? { [n]: chosen.geometry } : {}} cut={how && chosen?.geometry ? cutLine(chosen.geometry, how) : null} />}>
       {/* 13 Nov: the member's name is in the header already; no second line. */}
       <Head title={fieldName(f)} />
       <OverlapNote lands={pickedLands} />
@@ -289,6 +293,12 @@ function Check({ job, n, onDone, onBack }) {
       )}
       {moved.length > 0 && <p role="note" style={{ margin: 0, fontSize: 14, color: C.muted }}>{moved.map((k) => `Field ${k}`).join(', ')} {moved.length > 1 ? 'change' : 'changes'} too</p>}
       {err && <p role="alert" style={{ margin: 0, fontSize: 14, color: C.coral }}>{err.message}</p>}
+      {/* 11 Dec (executive decision): Split in two of equal size on Accept, the cut line on the map; the other half a
+          field of its own. */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <span style={{ fontWeight: 700 }}>Split in two</span>
+        <Segmented label="Split" value={how} onChange={setHow} options={[['', 'No split'], ['v', 'Lengthwise'], ['h', 'Across']]} />
+      </div>
       <div style={{ display: 'flex', gap: 8 }}>
         {/* Delete the field and its point (executive decision 1 Nov), after a confirm. */}
         <button type="button" aria-label={`Delete field ${n}`} disabled={busy} onClick={() => setAsk(true)}
@@ -296,7 +306,8 @@ function Check({ job, n, onDone, onBack }) {
           <TrashIcon color={C.coral} size={20} />
         </button>
         <button type="button" disabled={busy || !sel || !soilNow} style={{ ...btn(true), opacity: busy || !sel || !soilNow ? 0.4 : 1 }}
-          onClick={() => accept.mutate({ field: n, shape: sel, soil: soilNow }, { onSuccess: onDone })}>{accept.isPending ? 'Accepting…' : 'Accept'}</button>
+          onClick={() => accept.mutate({ field: n, shape: sel, soil: soilNow }, { onSuccess: how ? () => split.mutate({ field: n, how }, { onSuccess: onDone }) : onDone })}>
+          {accept.isPending || split.isPending ? 'Accepting…' : 'Accept'}</button>
       </div>
       {ask && (
         <ConfirmCard title={`Delete field ${n}`} ok={remove.isPending ? 'Deleting…' : 'Delete'} okStyle={{ background: C.coral }} okDisabled={remove.isPending}
@@ -427,7 +438,7 @@ export default function LeaderBorder({ id, field, go }) {
   // One field drawn again (26 Oct): the others stay on L2 to check meanwhile; L2a only while no field has shapes yet.
   const drawingN = (n) => job.fields.some((f) => f.n === n && f.state === 'drawing');
   if (job.status === 'drawing' && !job.fields.some((f) => f.shapes?.length)) return <Fetch job={job} onBack={toTasks} onAdd={toAdd} />;
-  if (field && field !== 'add' && !drawingN(Number(field)) && !['minting', 'minted'].includes(job.status)) return <Check key={`${field}:${job.updated}`} job={job} n={Number(field)} onDone={toPlan} onBack={toPlan} />;
+  if (field && field !== 'add' && !drawingN(Number(field)) && !['minting', 'minted'].includes(job.status)) return <Check key={`${field}:${job.updated}`} job={job} n={Number(field)} onDone={toPlan} onBack={toPlan} onField={toField} />;
   const allDone = job.status !== 'drawing' && job.fields.every((f) => DONE.includes(f.state)) && job.fields.some((f) => f.state === 'accepted');
   if (allDone || ['minting', 'minted'].includes(job.status)) return <Done job={job} onField={toField} onBack={toTasks} onAdd={toAdd} />;
   return <Plan job={job} onField={toField} onBack={toTasks} onAdd={toAdd} />;

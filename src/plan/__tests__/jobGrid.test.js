@@ -43,3 +43,17 @@ test('20 Nov: a green manure in its crop agreement is one grid for its areas, no
   expect(b).toHaveLength(1);
   expect(b[0].tiles.map((t) => [t.key, t.kind])).toEqual([['manure', 'self'], ['haul', 'voucher']]);
 });
+
+test('an intercrop gets its own grid with its own Collect (11 Dec)', () => {
+  const plan = { seasons: [{ rows: [{ zone: 'z0', crop: 'sugarcane_plant', name: 'Sugarcane', sow: '2026-12-09',
+    finance: { seed: 100, cash: 100 }, intercrop: { crop: 'groundnut', name: 'Groundnut', sow: '2026-12-09', harvest: '2027-03-29',
+      finance: { seed: 1550, cash_inputs: 1550, cash: 3100, interest: 150, due: '2027-04-19' } } }] }],
+  shares: [{ key: 'a', zone: 'z0', crop: 'sugarcane_plant', from_date: '2026-12-09', loan_amount: 55600 },
+    { key: 'b', zone: 'z0', crop: 'groundnut', from_date: '2026-12-09', loan_amount: 3100 }] };
+  const g = gridsOf(plan, 0);
+  expect(g.map((x) => x.crop)).toEqual(['Sugarcane', 'Groundnut']);
+  expect(g[0].tiles.find((t) => t.key === 'collect').value).toBe(55600);
+  expect(g[1].tiles.find((t) => t.key === 'collect').value).toBe(3100);
+  expect(g[1].tiles.map((t) => t.label)).toEqual(expect.arrayContaining(['Seed', 'Inputs', 'Harvest', 'Repay']));
+  expect(g[1].seasons).toEqual([0]);
+});
