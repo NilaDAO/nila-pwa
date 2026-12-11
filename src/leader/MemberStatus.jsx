@@ -8,6 +8,7 @@
 import BorderMap from '../border/BorderMap';
 import { useBorderClient, useBorderJob } from '../border/hooks';
 import { useEffect, useMemo, useState } from 'react';
+import { openNextLow } from '../shell/useSheetDrag';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import QRCode from 'qrcode';
 import { Keypair } from '@stellar/stellar-sdk';
@@ -167,7 +168,9 @@ export default function MemberStatus({ id, go }) {
   const office = useUnionOffice();           // where Route to the field starts without a GPS fix (3 Dec)
   // 3 Dec: G2's map is the Members map focused on her land, with the Members legend (shared, MapLegend) and its chips.
   const [legend, setLegend] = useMapLegend('members');
-  const focused = useLeaderMap(legend, Math.round(window.innerHeight * 0.62), true, found?.key || null);
+  // 11 Dec (executive decision): a round X on the map goes to Members with its card all the way down.
+  const focused = useLeaderMap(legend, Math.round(window.innerHeight * 0.62), true, found?.key || null, null,
+    () => { g2Return.on = false; openNextLow(); go('members'); });
   // Members opened from here (back, or a tap on her land) opens half way, as this card (3 Dec). Set while G2 is open:
   // Members reads it as it first renders, before G2's own clean-up would run. A tap on the tab bar clears it.
   useEffect(() => { g2Return.on = true; }, []);

@@ -11,6 +11,8 @@ const KEEP = 72;   // px of the card that stay on screen when lowered
 let lastLow = false;
 let tabLow = false;
 export const keepLowOnTab = () => { tabLow = lastLow; };
+// 11 Dec: the next card opens all the way down (G2's X on the map: Members with the map in view).
+export const openNextLow = () => { tabLow = true; };
 
 /** resetKey: when it changes the card comes back up (CP10: a picked area). startLow: the card opens lowered (A1 coming
  *  back to the state it was left in, map-central trial). want: true/false moves the card down/up from the screen. */

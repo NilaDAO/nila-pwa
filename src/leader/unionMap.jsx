@@ -49,7 +49,8 @@ const EMPTY = '#6B7280';
 // focus (3 Dec, G2): one member's key: the map zooms to her land, her title's fields outlined with their names; the
 // others as on Members. A tap on her land goes back to the list, on another member's to theirs.
 // setLegend (4 Dec): the tab's legend setter; a tap on the Agreements chip switches Ready ⇄ Taken up.
-export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = true, focus = null, setLegend = null) {
+// onClose (11 Dec, G2): a round X on the focused map.
+export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = true, focus = null, setLegend = null, onClose = null) {
   const fill = legend?.fill || 'none';
   const client = usePlanClient();
   const api = on ? client : null;
@@ -167,7 +168,7 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
     const fm = focus ? all.find((x) => x.key === focus) : null;
     const box = fm ? unionBox([fm.fields?.length ? { places: fm.fields } : fm]) : unionBox(all);
     const map = <AreaMap record={zones.length || box ? { zones } : null} center={zones.length || box ? undefined : unionCentre(all)} labels={label} onSelect={(z) => z && pick(String(z).split('#')[0])}
-      fitSide={16} fitBottom={fitBottom} fitTo={box} closer={fm ? 0 : 0.3} chip={fm ? undefined : chip}
+      fitSide={16} fitBottom={fitBottom} fitTo={box} closer={fm ? 0 : 0.3} chip={fm ? undefined : chip} onClose={fm ? onClose || undefined : undefined}
       onChip={fill === 'agreements' && !fm && setLegend ? () => setLegend((v) => ({ ...v, agree: v.agree === 'ready' ? 'taken' : 'ready' })) : undefined} labelZoom={15} names={fill !== 'growing'} scale={scale} fly />;
     return { map, count, loading: !members.data };
   }, [all, fill, legend?.agree, focus, names, book.data, shares.data, catalogue.data, pick, fitBottom, members.data]);
