@@ -208,6 +208,7 @@ export function SignersCard() {
       {changing && !waiting && <ChangeSigners book={book.data} act={act} leave={leave} addOnly={changing === 'add'} isSigner={isSigner} onDone={stop} />}
       <Err e={signers.error || act.sign.error || act.withdraw.error} />
       {!changing && !waiting && list.length === UNION_SIGNERS && <CardButton onClick={isSigner ? () => setChanging('replace') : undefined}>Change signers</CardButton>}
+      {d && <UnionDecisions signers={signers.data} />}
       {note && <NoteBar>{NOTE}</NoteBar>}
     </Card>
   );
@@ -595,10 +596,10 @@ function WaitRow({ st, p, signers, me, act, onNote }) {
   );
 }
 
-/** Union decisions (LS, 11 Dec): one card, one row per decision (the recovery wait first); messages in the info bar. */
-export function UnionDecisions() {
+/** Union decisions (11 Dec), a segment at the foot of Union signers: a divider, the segment's title and subtext, then
+ *  one row per decision (the recovery wait first); messages in the info bar. */
+function UnionDecisions({ signers }) {
   const settings = useUnionSettings();
-  const signers = useUnionSigners();
   const proposals = useProposals();
   const act = useProposalActions();
   const me = useMyKey();
@@ -608,10 +609,13 @@ export function UnionDecisions() {
   const err = settings.error || proposals.error || act.propose.error || act.sign.error || act.withdraw.error;
   const msg = note || (err ? err.message || String(err) : '');
   return (
-    <Card title="Union decisions">
-      <WaitRow st={settings.data} p={open} signers={signers.data} me={me} act={act} onNote={setNote} />
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 12 }}>
+      <span style={{ display: 'block', height: 1, background: C.raised, marginBottom: 12 }} />
+      <span style={{ fontSize: 14, fontWeight: 700 }}>Union decisions</span>
+      <Text>A change needs {signers?.threshold || UNION_THRESHOLD} signers of the union.</Text>
+      <WaitRow st={settings.data} p={open} signers={signers} me={me} act={act} onNote={setNote} />
       {msg && <NoteBar>{msg}</NoteBar>}
-    </Card>
+    </div>
   );
 }
 
