@@ -584,6 +584,7 @@ function WaitSlide({ st, p, signers, me, act, onNote }) {
           )}
         </>
       )}
+      {!p && !isSigner && signers && <Text>Only a signer of the union can propose a change.</Text>}
       {!p && isSigner && st && (draft !== null ? (
         <div style={{ display: 'flex', gap: 8 }}>
           <button type="button" onClick={() => setDraft(null)} style={{ ...btn, flex: 1 }}>Cancel</button>
