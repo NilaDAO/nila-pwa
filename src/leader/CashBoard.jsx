@@ -323,7 +323,7 @@ const readSent = () => { try { return JSON.parse(localStorage.getItem(SENT_KEY))
  *  sends a notification to her phone if she has them on (it cannot see whether it shows); a member it can reach
  *  neither way has a grey circle. */
 function ReadyList({ members, api, cash }) {
-  const [order, setOrder] = useState('most');   // 'most': small amounts first; 'first': earliest window first
+  const [order, setOrder] = useState('');   // '': as the members list; 'most': small amounts first; 'first': earliest window first
   const offers = useUnionOffers().data || [];
   const asked = offers.filter((o) => o.kind === BRING && o.state <= 1).reduce((t, o) => t + o.inr, 0);
   const catalogue = useCropCatalogue().data?.crops;
@@ -340,7 +340,7 @@ function ReadyList({ members, api, cash }) {
     .filter((r) => r.xs.length)
     .map((r) => ({ ...r, total: r.xs.reduce((t, x) => t + x.cash, 0), first: Math.min(...r.xs.map(ahead)),
       last: Math.min(...r.xs.map((x) => Number(x.final) || Infinity)) }))
-    .sort((p, q) => (order === 'most' ? p.total - q.total : p.first - q.first));
+    .sort((p, q) => (order === 'most' ? p.total - q.total : order === 'first' ? p.first - q.first : 0));
   // 11 Dec (executive decision): added up from the top, green while the cash at the office covers it, orange while
   // the brings asked from LPs cover the rest, red beyond.
   let run = 0;
@@ -412,7 +412,7 @@ function ReadyList({ members, api, cash }) {
       {note && <InfoFooter tone={/not|Could/.test(note) ? 'warn' : undefined} text={note} onClose={() => setNote('')} />}
       <div style={{ display: 'flex', gap: 8 }}>
         {[['most', 'Most members'], ['first', 'Soonest']].map(([k, t]) => (
-          <button key={k} type="button" aria-pressed={order === k} onClick={() => setOrder(k)} style={chip(order === k)}>{t}</button>
+          <button key={k} type="button" aria-pressed={order === k} onClick={() => setOrder((o) => (o === k ? '' : k))} style={chip(order === k)}>{t}</button>
         ))}
       </div>
       <div style={{ display: 'flex', flexDirection: 'column' }}>
