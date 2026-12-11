@@ -403,8 +403,8 @@ export function LeaderLoan({ initial }) {
             })}
             {checks.data && listed.length > 0 && (
               <select aria-label="Add a voucher" value="" onChange={(e) => { const t = Number(e.target.value); if (t) setMach((m) => ({ ...m, [t]: 0 })); }}
-                style={{ height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: FONT, fontSize: 14, fontWeight: 700, padding: '0 20px 0 12px' }}>
-                <option value="">+ Add a voucher</option>
+                style={{ height: 44, borderRadius: R.button, border: 0, backgroundColor: C.raised, color: C.text, fontFamily: FONT, fontSize: 14, fontWeight: 700, padding: '0 44px 0 12px', ...chevron }}>
+                <option value="">Add a voucher</option>
                 {listed.map((t) => <option key={t} value={t} disabled={!owned.includes(t)}>{typeName(t)}{owned.includes(t) && rateOf(t) ? ` · ${inr(rateOf(t))}/ac` : !owned.includes(t) ? ' · not in your union' : ''}</option>)}
               </select>
             )}
@@ -481,3 +481,7 @@ function Cross() {
     </svg>
   );
 }
+
+// 11 Dec: the select's own arrow, drawn so it sits in the middle of the last 44 px (under the steppers' + button).
+const chevron = { appearance: 'none', WebkitAppearance: 'none', backgroundRepeat: 'no-repeat', backgroundPosition: 'right 13px center', backgroundSize: '18px 18px',
+  backgroundImage: `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='${C.text}' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='m6 9 6 6 6-6'/></svg>`)}")` };
