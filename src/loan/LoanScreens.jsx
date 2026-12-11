@@ -218,7 +218,8 @@ export function LeaderLoan({ initial }) {
     colour, edge: C.accent, solid: true }]));
   // 20 Nov: which of its areas get a manure before the crop: the manure's lines and its name under the area's.
   for (const b of plan?.plan?.bio_manure || []) {
-    if (sel && b.agreement === sel.share.key && mapLabels[b.zone]) mapLabels[b.zone] = { ...mapLabels[b.zone], sub: b.name, cross: b.colour };
+    // 11 Dec: the manure and the crop it goes before ("Cow manure + Paddy"), so the area says what it grows.
+    if (sel && b.agreement === sel.share.key && mapLabels[b.zone]) mapLabels[b.zone] = { ...mapLabels[b.zone], sub: `${b.name} + ${row?.name || words(sel.share.crop || sel.crop)}`, cross: b.colour };
   }
   for (const c of plan?.plan?.soil_cover || []) {
     if (sel && c.agreement === sel.share.key && mapLabels[c.zone] && !mapLabels[c.zone].sub) {
