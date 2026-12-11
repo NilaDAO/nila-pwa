@@ -60,7 +60,7 @@ function GoogleBorderMap({ fields = [], plan = {}, active, shapeOverride, drawin
     fields.forEach((f) => {
       const on = f.n === active;
       const shape = drawing && f.state === 'drawing' ? null
-        : on && shapeOverride ? f.shapes?.find((s) => s.id === shapeOverride) : shapeFor(f, plan);
+        : on && shapeOverride && shapeOverride !== f.accepted ? f.shapes?.find((s) => s.id === shapeOverride) : shapeFor(f, plan);   // 11 Dec: its accepted shape as cut
       // Every part's outer ring (16 Nov): a MultiPolygon shape was read as one ring of polygons, so Google got
       // arrays for lat and lng, threw, and the app crashed on that shape tile.
       const paths = gpaths(shape?.geometry).filter((path) => path.length);
@@ -155,7 +155,7 @@ function LeafletBorderMap({ fields = [], plan = {}, active, shapeOverride, drawi
     fields.forEach((f) => {
       const on = f.n === active;
       const shape = drawing && f.state === 'drawing' ? null
-        : on && shapeOverride ? f.shapes?.find((s) => s.id === shapeOverride) : shapeFor(f, plan);
+        : on && shapeOverride && shapeOverride !== f.accepted ? f.shapes?.find((s) => s.id === shapeOverride) : shapeFor(f, plan);   // 11 Dec: its accepted shape as cut
       if (shape?.geometry) {
         const accepted = !!f.accepted && !on;
         const soil = SOIL_COLOUR[soils[f.n] || f.soil];
