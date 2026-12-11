@@ -13,6 +13,7 @@ import { useStellarConfig } from '../stellar/hooks';
 import { readContract, sv } from '../stellar/soroban';
 import { TxScreens, useSorobanTx } from '../stellar/TxStatus';
 import { useCropCatalogue, usePlanClient } from '../plan/hooks';
+import { CheckRow } from '../plan/ui';
 import { useBringRoom, useLpStatus, useUnionOffers } from '../anchor/hooks';
 import { useFxRate } from '../shell/UsdcAsset';
 import { useQuery } from '@tanstack/react-query';
@@ -211,10 +212,7 @@ function Adjust({ cash, dir, onClose }) {
       {usdc && !rate && <span style={{ color: C.coral }}>No price today: a USDC deposit waits for the day's rate.</span>}
       {usdc && rate && <span style={{ color: C.muted }}>₹{rate.toFixed(2)} per USDC · at most {usdcCap} USDC a deposit</span>}
       {dir === 'withdraw' && (
-        <label style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-          <input type="checkbox" checked={rainy} onChange={(e) => setRainy(e.target.checked)} aria-label="From the rainy day fund" />
-          From the rainy day fund ({inr(cash.rainy)})
-        </label>
+        <CheckRow on={rainy} onClick={() => setRainy(!rainy)}>From the rainy day fund ({inr(cash.rainy)})</CheckRow>
       )}
       {usdc ? <Stepper value={a} set={setAmount} max={max} step={10} label="Amount in USDC" unit="USDC" free /> : <Stepper value={a} set={setAmount} max={max} free />}
       <div style={rows}>
