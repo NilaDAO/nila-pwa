@@ -326,12 +326,13 @@ export function LeaderLoan({ initial }) {
   const notes = [
     // Texts approved 18 Nov.
     ...(needsInvest ? [`Invest ${inr(gateShort)} first, then take up the crop agreement.`] : []),
-    ...(notCovered > 0 ? ['Your union lacks investment to cover the full amount.'] : []),
+    // 11 Dec: with a Bring to ask for, the two are one sentence (below).
+    ...(notCovered > 0 && !(rows[0]?.[2] && cfg?.anchor_url && gap > 0) ? ['Your union lacks investment to cover the full amount.'] : []),
     ...blockedNoGate,
     // A bring is only promised when the LPs can bring something (18 Nov: it said "bring ₹0").
     // 11 Dec: the leader asks the LPs from the Cash screen (here a link to it with the amount filled in).
     ...(rows[0]?.[2] ? [cfg?.anchor_url && gap > 0
-      ? <>Create a 'Bring cash' request on the Cash screen, or <a href={`#/cash/bring/${gap}`} style={{ color: C.text, textDecoration: 'underline' }}>tap here</a>.</>
+      ? <>{notCovered > 0 ? 'Your union lacks investment to cover the full amount: create' : 'Create'} a 'Bring cash' request on the Cash screen, or <a href={`#/cash/bring/${gap}`} style={{ color: C.text, textDecoration: 'underline' }}>tap here</a>.</>
       : 'Not enough cash at the office for this crop agreement yet.'] : []),
     ...(checks.isError ? ['Could not read the union. Try again.'] : []),
     ...(noPhotos ? ['The photos were not saved, so the cash was not recorded. Count again.'] : []),
