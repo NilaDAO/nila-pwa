@@ -460,7 +460,7 @@ function SmsCode({ member, off, onStart, onStarted, children }) {
   const row = useOtpMember(member);
   const [open, setOpen] = useState(false);
   if (!row?.sms) return children;
-  if (open) return <><Line /><OtpFields row={row} member={member} onStarted={onStarted} /></>;
+  if (open) return <><Line /><OtpFields row={row} member={member} onStarted={onStarted} action="Sign the agreement" /></>;
   return <Primary disabled={off} onClick={async () => { if (await onStart()) setOpen(true); }}>Send a code to the member</Primary>;
 }
 

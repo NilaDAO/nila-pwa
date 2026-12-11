@@ -70,7 +70,7 @@ export default function OtpHelp({ row, member, onBack, onStarted }) {
 
 /** The code's line, field and button, without a card (11 Dec: also inline on the crop agreement screen). The code goes
  *  out when it shows. */
-export function OtpFields({ row, member, onStarted }) {
+export function OtpFields({ row, member, onStarted, action = 'Act for the member' }) {
   const api = useKeypadClient();
   const leaderName = useUnionInfo()?.rep;
   const s = useNilaSigner();
@@ -96,7 +96,7 @@ export function OtpFields({ row, member, onStarted }) {
     <>
       <p style={muted}>Nila sent a 6-digit code to the number ending {last4}.</p>
       <CodeBoxes value={code} onChange={setCode} />
-      <button type="button" disabled={busy || code.length !== 6} onClick={open} style={{ ...btn, ...(busy || code.length !== 6 ? off : {}) }}>{busy ? 'One moment…' : 'Act for the member'}</button>
+      <button type="button" disabled={busy || code.length !== 6} onClick={open} style={{ ...btn, ...(busy || code.length !== 6 ? off : {}) }}>{busy ? 'One moment…' : action}</button>
       <button type="button" disabled={busy} onClick={send} style={link}>Send a new code</button>
       {error && <p style={{ color: C.coral }}>{error}</p>}
     </>
