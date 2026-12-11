@@ -215,11 +215,11 @@ function JoinCard({ m, go }) {
           <CodeBoxes id="l14-code" value={code} onChange={setCode} />
           <Primary disabled={busy || code.length !== 6 || !cfg} onClick={join}>{busy ? 'One moment…' : T.check}</Primary>
           <CardButton onClick={busy ? undefined : () => { setOpen(false); setCode(''); setError(undefined); }}>{T.cancel}</CardButton>
-          <NoteBar>{error ? <span style={{ color: C.coral }}>{error}</span> : T.codeNote}</NoteBar>
+          <NoteBar>{error || T.codeNote}</NoteBar>
         </>
       )}
       {/* 11 Dec: messages in the info bar above the bottom bar, not in the card. */}
-      {error && !open && <NoteBar><span style={{ color: C.coral }}>{error}</span></NoteBar>}
+      {error && !open && <NoteBar>{error}</NoteBar>}
     </>
   );
 }
@@ -283,7 +283,7 @@ export function SmsMember({ id, go }) {
               style={{ minHeight: 44, border: 0, background: 'none', color: C.muted, fontSize: 14, textDecoration: 'underline' }}>Send a new code</button>
           </>
         )}
-        {error && <NoteBar><span style={{ color: C.coral }}>{error}</span></NoteBar>}
+        {error && <NoteBar>{error}</NoteBar>}
       </Card>
     </MapCard>
   );

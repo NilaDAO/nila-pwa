@@ -56,13 +56,14 @@ function Row({ k, v, accent, coral }) {
   return <div style={rowS}><span style={{ color: C.muted }}>{k}</span><span style={{ fontWeight: 700, textAlign: 'right', color: coral ? C.coral : accent ? C.accent : C.text }}>{v}</span></div>;
 }
 
-function Stepper({ value, set, max, step = 100, label = 'Amount in rupees', unit = '₹' }) {
+// free (11 Dec): a typed amount is kept as typed (not cut to max); the screen greys its button and says why.
+function Stepper({ value, set, max, step = 100, label = 'Amount in rupees', unit = '₹', free = false }) {
   const b = { width: 44, height: 44, flexShrink: 0, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: FONT, fontSize: 18, fontWeight: 700, lineHeight: 1, cursor: 'pointer' };
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       <button type="button" aria-label="Less" style={b} onClick={() => set(Math.max(0, value - step))}>−</button>
       <label style={{ flex: 1, minWidth: 0, height: 44, borderRadius: R.button, background: C.raised, display: 'flex', alignItems: 'center', gap: 8, padding: '0 14px', boxSizing: 'border-box' }}>
-        <input aria-label={label} inputMode="numeric" value={value.toLocaleString('en-IN')} onChange={(e) => set(Math.min(max, Number(e.target.value.replace(/\D/g, '')) || 0))}
+        <input aria-label={label} inputMode="numeric" value={value.toLocaleString('en-IN')} onChange={(e) => { const v = Number(e.target.value.replace(/\D/g, '')) || 0; set(free ? v : Math.min(max, v)); }}
           style={{ flex: 1, minWidth: 0, width: '100%', border: 0, background: 'transparent', color: C.text, fontFamily: FONT, fontSize: 16, fontWeight: 700, padding: 0, outline: 'none' }} />
         <span style={{ fontSize: 14, color: C.muted }}>{unit}</span>
       </label>
@@ -164,16 +165,23 @@ function Adjust({ cash, dir, onClose }) {
   const usdcCap = maxScan.data != null && rate ? Math.floor(Number(BigInt(maxScan.data) / U) / rate) : 0;
   const fromRainy = dir === 'withdraw' && rainy;
   const max = usdc ? Math.min(myUsdc, usdcCap) : dir === 'deposit' ? mine : fromRainy ? Math.floor(cash.rainy) : Math.floor(cash.free);
-  const a = Math.min(amount, max);
+  // 11 Dec: the amount as typed; above what may move the button greys and the info bar says why.
+  const a = amount;
+  const over = a > max;
   const inrOf = (x) => (usdc ? Math.floor(x * (rate || 0)) : x);
   // 8 Dec: an amount held at 0 says why, in the info panel above the bottom bar (the stepper alone looked unresponsive).
   const [noteShut, setNoteShut] = useState(null);
-  const zeroNote = max > 0 ? null
+  const overNote = !over || max <= 0 ? null
+    : usdc ? (myUsdc < usdcCap ? `You hold ${myUsdc} USDC.` : `At most ${usdcCap} USDC a deposit.`)
+    : dir === 'deposit' ? `You hold ${mine.toLocaleString('en-IN')} nIN. Counted cash never goes into the treasury.`
+    : fromRainy ? `The rainy day fund holds ${inr(cash.rainy)}.`
+    : `At most ${inr(max)}: the treasury is ${inr(cash.treasury)} and ${inr(cash.atHand)} of it is cash at the office.`;
+  const zeroNote = overNote || (max > 0 ? null
     : usdc ? (myUsdc <= 0 ? 'You hold no USDC to deposit.' : null)
     : dir === 'deposit' ? (s?.stellarAccount?.nin?.balanceFailed ? null : 'You hold no nIN to deposit. Counted cash never goes into the treasury.')
     : fromRainy ? 'The rainy day fund is empty.'
     : cash.treasury <= 0 ? 'The union treasury is empty.'
-    : `Nothing to withdraw: the cash at the office (${inr(cash.atHand)}) is more than the union treasury (${inr(cash.treasury)}).`;
+    : `Nothing to withdraw: the cash at the office (${inr(cash.atHand)}) is more than the union treasury (${inr(cash.treasury)}).`);
   if (tx.status !== 'idle') return <Over><TxScreens tx={tx} onClose={() => { tx.reset(); onClose(); }} onRetry={() => tx.retry()} /></Over>;
   const goUsdc = () => tx.run({
     label: `Deposit ${a} USDC`,
@@ -207,7 +215,7 @@ function Adjust({ cash, dir, onClose }) {
           From the rainy day fund ({inr(cash.rainy)})
         </label>
       )}
-      {usdc ? <Stepper value={a} set={setAmount} max={max} step={10} label="Amount in USDC" unit="USDC" /> : <Stepper value={a} set={setAmount} max={max} />}
+      {usdc ? <Stepper value={a} set={setAmount} max={max} step={10} label="Amount in USDC" unit="USDC" free /> : <Stepper value={a} set={setAmount} max={max} free />}
       <div style={rows}>
         {usdc ? (
           <>
@@ -217,7 +225,7 @@ function Adjust({ cash, dir, onClose }) {
         ) : fromRainy ? <Row k="Rainy day fund after" v={inr(cash.rainy - a)} /> : <Row k="Union treasury after" v={inr(cash.treasury + (dir === 'deposit' ? a : -a))} />}
         {!usdc && <Row k="Your nIN after" v={s?.stellarAccount?.nin?.balanceFailed ? 'Not loaded' : `${(mine + (dir === 'deposit' ? -a : a)).toLocaleString('en-IN')} nIN`} />}
       </div>
-      <button type="button" disabled={!a || !tx.ready || (usdc && !rate)} style={{ ...primary, opacity: !a || !tx.ready || (usdc && !rate) ? 0.5 : 1 }} onClick={go}>
+      <button type="button" disabled={!a || over || !tx.ready || (usdc && !rate)} style={{ ...primary, opacity: !a || over || !tx.ready || (usdc && !rate) ? 0.5 : 1 }} onClick={go}>
         {usdc ? `Deposit ${a} USDC` : dir === 'deposit' ? `Deposit ${inr(a)}` : `Withdraw ${inr(a)}`}</button>
       {zeroNote && noteShut !== zeroNote && <InfoFooter tone="warn" text={zeroNote} onClose={() => setNoteShut(zeroNote)} />}
     </>

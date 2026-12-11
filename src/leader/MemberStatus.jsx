@@ -660,11 +660,11 @@ function RecoverChoice({ k, onScan, onCancel }) {
           <CodeBoxes id="g2-recover-code" value={code} onChange={setCode} />
           <Primary disabled={busy || code.length !== 6} onClick={check}>{busy ? 'One moment…' : JOIN_TEXTS.check}</Primary>
           <CardButton onClick={busy ? undefined : () => { setOpen(false); setCode(''); setError(undefined); }}>{JOIN_TEXTS.cancel}</CardButton>
-          <NoteBar>{error ? <span style={{ color: C.coral }}>{error}</span> : JOIN_TEXTS.codeNote}</NoteBar>
+          <NoteBar>{error || JOIN_TEXTS.codeNote}</NoteBar>
         </>
       )}
       {/* 11 Dec: messages in the info bar above the bottom bar, not in the card. */}
-      {error && !open && <NoteBar><span style={{ color: C.coral }}>{error}</span></NoteBar>}
+      {error && !open && <NoteBar>{error}</NoteBar>}
     </>
   );
 }
