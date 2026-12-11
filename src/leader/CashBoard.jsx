@@ -309,6 +309,10 @@ function CashNeeded({ cash, members, bring }) {
   );
 }
 
+// When each member was last messaged from this phone (11 Dec): key → { at, how }, kept on the phone only.
+const SENT_KEY = 'nila.readyNotice.sent';
+const readSent = () => { try { return JSON.parse(localStorage.getItem(SENT_KEY)) || {}; } catch { return {}; } };
+
 /** Ready to pick up (11 Dec): every crop agreement whose draw window is open and not taken up, one row per member
  *  (her agreements added up), a dot per agreement in its crop's colour; a tap opens the member (G2). The Send SMS chip
  *  gives each row a circle to tick and a Send at the top right: the node texts a member whose number it holds, else
@@ -320,6 +324,7 @@ function ReadyList({ members, api }) {
   const [picked, setPicked] = useState({});
   const [reach, setReach] = useState(null);   // key → { how: 'sms' | 'push' | '', text }
   const [confirm, setConfirm] = useState(false);
+  const [sentAt, setSentAt] = useState(readSent);
   const [sending, setSending] = useState(false);
   const [note, setNote] = useState('');
   const now = Date.now() / 1000;
@@ -345,6 +350,11 @@ function ReadyList({ members, api }) {
     setSending(true); setNote('');
     try {
       const r = await api.readyNotice(items, true);
+      const byKey = Object.fromEntries(list.map((x) => [keyOf(item(x)), x.m.key]));
+      const next = { ...readSent() };
+      for (const x of r.items) if (x.sent && byKey[keyOf(x)]) next[byKey[keyOf(x)]] = { at: Date.now(), how: x.how };
+      try { localStorage.setItem(SENT_KEY, JSON.stringify(next)); } catch { /* shown this time only */ }
+      setSentAt(next);
       const sms = r.items.filter((x) => x.sent && x.how === 'sms').length;
       const push = r.items.filter((x) => x.sent && x.how === 'push').length;
       const failed = r.items.length - sms - push;
@@ -400,7 +410,13 @@ function ReadyList({ members, api }) {
               {xs.map((x) => <span key={x.token} aria-hidden="true" style={{ width: 10, height: 10, borderRadius: R.round, background: colourOf(x), flexShrink: 0 }} />)}
             </span>
           );
-          const name = <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.label}</span>;
+          const last = sentAt[m.key];
+          const name = (
+            <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.label}</span>
+              {last && <span style={{ color: C.muted, fontSize: 13 }}>{last.how === 'sms' ? 'SMS' : 'Notification'} sent {new Date(last.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>}
+            </span>
+          );
           const rowSt = { display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, color: C.text, textDecoration: 'none' };
           if (picking) {
             return (
