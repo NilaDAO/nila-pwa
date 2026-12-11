@@ -297,7 +297,7 @@ function Check({ job, n, onDone, onBack, onField }) {
           field of its own. */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <span style={{ fontWeight: 700 }}>Split in two</span>
-        <Segmented label="Split" value={how} onChange={setHow} options={[['', 'No split'], ['v', 'Up–down'], ['h', 'Across']]} />
+        <Segmented label="Split" value={how} onChange={setHow} options={[['', 'No split'], ['v', 'Lengthwise'], ['h', 'Across']]} />
       </div>
       <div style={{ display: 'flex', gap: 8 }}>
         {/* Delete the field and its point (executive decision 1 Nov), after a confirm. */}
