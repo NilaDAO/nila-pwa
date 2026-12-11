@@ -53,6 +53,7 @@ import DeskCard from '../shell/DeskCard';
 import { formerMember, scannedNewMember } from './AddMember';
 import { JOIN_TEXTS } from './joinTexts';
 import { Bouncing } from '../register/RegFrame';
+import CodeBoxes from '../shell/CodeBoxes';
 
 const U = 10_000_000;
 const n = (v) => Number(BigInt(v ?? 0)) / U;
@@ -653,10 +654,7 @@ function RecoverChoice({ k, onScan, onCancel }) {
       ) : (
         <>
           <label htmlFor="g2-recover-code" style={{ color: C.muted }}>{JOIN_TEXTS.code}</label>
-          <input id="g2-recover-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-            style={{ height: 48, borderRadius: R.button, border: 0, background: C.raised, color: C.text, padding: '0 16px', boxSizing: 'border-box',
-              width: '100%', fontFamily: FONT, fontSize: 24, letterSpacing: 8, textAlign: 'center' }} />
+          <CodeBoxes id="g2-recover-code" value={code} onChange={setCode} />
           <Primary disabled={busy || code.length !== 6} onClick={check}>{busy ? 'One moment…' : JOIN_TEXTS.check}</Primary>
           <CardButton onClick={busy ? undefined : () => { setOpen(false); setCode(''); setError(undefined); }}>{JOIN_TEXTS.cancel}</CardButton>
           <NoteBar>{JOIN_TEXTS.codeNote}</NoteBar>

@@ -31,6 +31,7 @@ import CameraView from '../shell/CameraView';
 import { NoteBar } from '../loan/AssetParts';
 import StartHelp from '../loan/StartHelp';
 import { JOIN_TEXTS as T } from './joinTexts';
+import CodeBoxes from '../shell/CodeBoxes';
 
 const field = { height: 48, borderRadius: R.button, border: 0, background: C.raised, color: C.text, padding: '0 16px', boxSizing: 'border-box',
   width: '100%', fontFamily: FONT, fontSize: 14, fontWeight: 700, outline: 'none' };
@@ -211,8 +212,7 @@ function JoinCard({ m, go }) {
       ) : (
         <>
           <label style={label} htmlFor="l14-code">{T.code}</label>
-          <input id="l14-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} style={{ ...field, fontSize: 24, letterSpacing: 8, textAlign: 'center' }} />
+          <CodeBoxes id="l14-code" value={code} onChange={setCode} />
           <Primary disabled={busy || code.length !== 6 || !cfg} onClick={join}>{busy ? 'One moment…' : T.check}</Primary>
           <CardButton onClick={busy ? undefined : () => { setOpen(false); setCode(''); setError(undefined); }}>{T.cancel}</CardButton>
           <NoteBar>{T.codeNote}</NoteBar>
@@ -276,8 +276,7 @@ export function SmsMember({ id, go }) {
         ) : (
           <>
             <Text>Nila sent a 6-digit code to the number ending {last4}.</Text>
-            <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} aria-label="Code"
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} style={{ ...field, fontSize: 24, letterSpacing: 8, textAlign: 'center' }} />
+            <CodeBoxes value={code} onChange={setCode} />
             <Primary disabled={busy || code.length !== 6 || !cfg} onClick={confirm}>{busy ? 'One moment…' : 'Check the code'}</Primary>
             <button type="button" disabled={busy} onClick={() => run(() => api.smsResend(id, union.rep))}
               style={{ minHeight: 44, border: 0, background: 'none', color: C.muted, fontSize: 14, textDecoration: 'underline' }}>Send a new code</button>

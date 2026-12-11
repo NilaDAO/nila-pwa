@@ -13,6 +13,7 @@ import { setSession } from '../stellar/session';
 import { useUnionInfo } from '../shell/SettingsParts';
 import { usePlanClient } from '../plan/hooks';
 import { useUnionMembers } from '../leader/unionMembers';
+import CodeBoxes from '../shell/CodeBoxes';
 
 const hex = (h) => Uint8Array.from(h.match(/../g), (x) => parseInt(x, 16));
 const b64 = (sig) => btoa(String.fromCharCode(...new Uint8Array(sig)));
@@ -40,7 +41,7 @@ export function PickMember({ onBack, onPick }) {
   const list = (members.data || []).filter((m) => m.address && (!q || m.label.toLowerCase().includes(q.toLowerCase())));
   return (
     <DeskCard title="Pick the member" onBack={onBack}>
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or land" aria-label="Name or land" style={{ ...field, fontSize: 16, letterSpacing: 0, textAlign: 'left', padding: '0 14px' }} />
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or land" aria-label="Name or land" style={search} />
       {members.isLoading && <p style={muted}>…</p>}
       {list.map((m) => (
         <button key={m.key} type="button" onClick={() => onPick(m)} style={{ ...link, textDecoration: 'none', color: C.text, textAlign: 'left', fontSize: 16 }}>{m.label}</button>
@@ -94,15 +95,7 @@ export function OtpFields({ row, member, onStarted }) {
   return (
     <>
       <p style={muted}>Nila sent a 6-digit code to the number ending {last4}.</p>
-      {/* 11 Dec: the design book's code input (six 44 × 44 boxes, as R3), the real field invisible on top. */}
-      <div style={{ position: 'relative' }}>
-        <div aria-hidden="true" style={{ display: 'flex', justifyContent: 'center', gap: 8 }}>
-          {[0, 1, 2, 3, 4, 5].map((i) => <span key={i} style={{ ...box, outline: i === code.length ? `2px solid ${C.accent}` : 'none' }}>{code[i] || ''}</span>)}
-        </div>
-        <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} aria-label="Code"
-          onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-          style={{ position: 'absolute', inset: 0, opacity: 0, width: '100%', height: '100%', border: 0 }} />
-      </div>
+      <CodeBoxes value={code} onChange={setCode} />
       <button type="button" disabled={busy || code.length !== 6} onClick={open} style={{ ...btn, ...(busy || code.length !== 6 ? off : {}) }}>{busy ? 'One moment…' : 'Act for the member'}</button>
       <button type="button" disabled={busy} onClick={send} style={link}>Send a new code</button>
       {error && <p style={{ color: C.coral }}>{error}</p>}
@@ -113,6 +106,7 @@ export function OtpFields({ row, member, onStarted }) {
 const btn = { minHeight: 48, borderRadius: 9999, border: 0, background: C.accent, color: C.ink, fontWeight: 700, fontSize: 16, width: '100%' };
 // 11 Dec: the button looks off until the 6 digits are in (it was disabled, but looked the same).
 const off = { background: C.raised, color: C.muted, cursor: 'default' };
+// The design book's text input (Comp11): 44 high, radius 12, raised, no border.
+const search = { height: 44, borderRadius: 12, border: 0, background: C.raised, color: C.text, fontSize: 16, padding: '0 14px',
+  width: '100%', boxSizing: 'border-box', outline: 'none' };
 const link = { minHeight: 44, border: 0, background: 'none', color: C.muted, fontSize: 14, width: '100%', textDecoration: 'underline' };
-const box = { width: 44, height: 44, borderRadius: 12, background: C.raised, color: C.text, display: 'flex', alignItems: 'center',
-  justifyContent: 'center', fontSize: 16, fontWeight: 700 };
