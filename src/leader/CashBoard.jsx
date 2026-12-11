@@ -12,7 +12,7 @@ import { useNilaSigner } from '../wallet/signer';
 import { useStellarConfig } from '../stellar/hooks';
 import { readContract, sv } from '../stellar/soroban';
 import { TxScreens, useSorobanTx } from '../stellar/TxStatus';
-import { usePlanClient } from '../plan/hooks';
+import { useCropCatalogue, usePlanClient } from '../plan/hooks';
 import { useBringRoom, useLpStatus, useUnionOffers } from '../anchor/hooks';
 import { useFxRate } from '../shell/UsdcAsset';
 import { useQuery } from '@tanstack/react-query';
@@ -307,20 +307,29 @@ function CashNeeded({ cash, members, bring }) {
   );
 }
 
-/** Ready to pick up (11 Dec): every crop agreement whose draw window is open and not taken up; a tap opens the member. */
+/** Ready to pick up (11 Dec): every crop agreement whose draw window is open and not taken up, one row per member
+ *  (her agreements added up), a dot per agreement in its crop's colour; a tap opens the member (G2). */
 function ReadyList({ members }) {
+  const catalogue = useCropCatalogue().data?.crops;
   const now = Date.now() / 1000;
-  const list = (members || []).flatMap((m) => (m.shareList || []).filter((x) => x.state === 'ready' && x.cash > 0 && !(x.final && x.final < now))
-    .map((x) => ({ m, x }))).sort((p, q) => ahead(p.x) - ahead(q.x));
+  const colourOf = (x) => x.colour || catalogue?.find((c) => c.key === x.crop || c.name?.toLowerCase() === String(x.name || x.crop).toLowerCase())?.colour || C.accent;
+  const list = (members || []).map((m) => ({ m, xs: (m.shareList || []).filter((x) => x.state === 'ready' && x.cash > 0 && !(x.final && x.final < now)) }))
+    .filter((r) => r.xs.length)
+    .map((r) => ({ ...r, total: r.xs.reduce((t, x) => t + x.cash, 0), first: Math.min(...r.xs.map(ahead)) }))
+    .sort((p, q) => p.first - q.first);
   if (!list.length) return null;
   return (
     <>
       <SubHead>Ready to pick up</SubHead>
-      <div style={rows}>
-        {list.map(({ m, x }) => (
-          <a key={x.token} href={m.route ? `#/members/${m.route}` : undefined} style={{ ...rowS, color: C.text, textDecoration: 'none', alignItems: 'center' }}>
-            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.label} · <span style={{ textTransform: 'capitalize' }}>{x.name || x.crop}</span></span>
-            <span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{inr(x.cash)} ›</span>
+      <div style={{ display: 'flex', flexDirection: 'column' }}>
+        {list.map(({ m, xs, total }) => (
+          <a key={m.key} href={m.route ? `#/members/${m.route}` : undefined}
+            style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, color: C.text, textDecoration: 'none' }}>
+            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.label}</span>
+            <span aria-label={xs.map((x) => x.name || x.crop).join(', ')} style={{ display: 'flex', gap: 4, flex: 1 }}>
+              {xs.map((x) => <span key={x.token} aria-hidden="true" style={{ width: 10, height: 10, borderRadius: R.round, background: colourOf(x), flexShrink: 0 }} />)}
+            </span>
+            <span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{inr(total)} ›</span>
           </a>
         ))}
       </div>
