@@ -207,7 +207,7 @@ export function MapStage({ header = 'Mint your land title', children }) {
         <div style={{ height: 28 }} />
         {view.info && (
           <div style={{ transform: lowered ? `translateY(calc(110% + ${inShell ? TAB_BAR_HEIGHT : 0}px))` : 'translateY(0)', /* in the shell: also past the tab bar (13 Nov) */
-            transition: `transform 450ms ${EASE}` }}>
+            transition: `transform 450ms ${EASE}`, marginBottom: inShell ? -32 : 0 /* 11 Dec: reaches under the tab bar's rounded top */ }}>
           <div className="nila-motion" style={{ animation: anim.swap, position: 'relative', margin: '16px 8px 0 8px', background: '#121212',
             padding: '14px 16px 30px', display: 'flex', gap: 12, alignItems: 'flex-start', borderTopLeftRadius: 24, borderTopRightRadius: 24 }}>
             <div style={{ width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><InfoIcon /></div>
