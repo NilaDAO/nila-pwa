@@ -310,7 +310,8 @@ function CashNeeded({ cash, members, bring }) {
 }
 
 // Ready to pick up row backgrounds (11 Dec): covered by the cash at the office / by the brings asked / not covered.
-const TONE = { ok: 'rgba(74, 222, 128, 0.14)', soon: 'rgba(212, 166, 52, 0.18)', short: 'rgba(230, 146, 131, 0.18)' };
+// Nila tokens (nila-design tokens.json): accent, gold, coral, as a tint.
+const TONE = { ok: `${C.accent}29`, soon: `${C.gold}2e`, short: `${C.coral}2e` };
 
 // When each member was last messaged from this phone (11 Dec): key → { at, how }, kept on the phone only.
 const SENT_KEY = 'nila.readyNotice.sent';
