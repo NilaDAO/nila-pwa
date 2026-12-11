@@ -63,6 +63,13 @@ export function OtpByPick({ onBack, onStarted }) {
 const sentFor = new Map();   // member id → time of the automatic send (React may mount twice; one SMS a tap)
 
 export default function OtpHelp({ row, member, onBack, onStarted }) {
+  if (!row) return <DeskCard title="Code from the member" onBack={onBack}><p style={{ color: C.coral }}>The member's phone is not set up yet: use the member's QR.</p></DeskCard>;
+  return <DeskCard title="Code from the member" onBack={onBack}><OtpFields row={row} member={member} onStarted={onStarted} /></DeskCard>;
+}
+
+/** The code's line, field and button, without a card (11 Dec: also inline on the crop agreement screen). The code goes
+ *  out when it shows. */
+export function OtpFields({ row, member, onStarted }) {
   const api = useKeypadClient();
   const leaderName = useUnionInfo()?.rep;
   const s = useNilaSigner();
@@ -83,17 +90,16 @@ export default function OtpHelp({ row, member, onBack, onStarted }) {
     setSession(member, Math.floor(Date.now() / 1000) + 300);
     onStarted(member);
   });
-  if (!row) return <DeskCard title="Code from the member" onBack={onBack}><p style={{ color: C.coral }}>The member's phone is not set up yet: use the member's QR.</p></DeskCard>;
   const { last4 } = row;
   return (
-    <DeskCard title="Code from the member" onBack={onBack}>
+    <>
       <p style={muted}>Nila sent a 6-digit code to the number ending {last4}.</p>
       <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} aria-label="Code"
         onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} style={field} />
       <button type="button" disabled={busy || code.length !== 6} onClick={open} style={{ ...btn, ...(busy || code.length !== 6 ? off : {}) }}>{busy ? 'One moment…' : 'Act for the member'}</button>
       <button type="button" disabled={busy} onClick={send} style={link}>Send a new code</button>
       {error && <p style={{ color: C.coral }}>{error}</p>}
-    </DeskCard>
+    </>
   );
 }
 
