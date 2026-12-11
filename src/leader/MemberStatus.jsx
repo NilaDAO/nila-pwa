@@ -121,7 +121,11 @@ export default function MemberStatus({ id, go }) {
   const found = (members.data || []).find((x) => x.route === id);
   // 11 Dec: while her recovery waits, G2 shows only her name rows and the wait (no other sections or buttons).
   const recovering = useRecovery(found?.address);
-  const locked = recovering.r === 'pending' && !!recovering.k?.recovery?.at;
+  // Plan 057: the same while her smart account's update waits the union's wait after the recovery (the same ring).
+  const upd = recovering.k?.recovery?.update;
+  const updating = upd?.state === 'moving' && !!upd.at;
+  const locked = (recovering.r === 'pending' && !!recovering.k?.recovery?.at) || updating;
+  const lockedUntil = recovering.r === 'pending' ? recovering.k?.recovery?.at : upd?.at;
   // No land title yet, a border job open (14 Nov): the job's fields (as on the field-borders screen) on G2's map.
   const pendingJob = found && !found.titleId && !found.lands?.length ? found.job : null;
   const border = useBorderJob(pendingJob);
@@ -393,7 +397,7 @@ export default function MemberStatus({ id, go }) {
         {m.address && <TenureRow address={m.address} farm={m.label} />}
         {/* The leaders' contact book (1 Nov): the member's full name, beside the public farm name in the header. */}
         {m.address && <PersonalName address={m.address} phone={m.phone} />}
-        {locked && <RecoveryWait at={recovering.k.recovery.at} />}
+        {locked && <RecoveryWait at={lockedUntil} />}
         {!locked && (<>
         {/* Moved by the operator (7 Nov): her account holds her title and investment but does not name the union yet; one
             scan of her help QR sends her signed set_union (StartHelp), which also turns on her recovery. */}
@@ -658,9 +662,6 @@ function PhoneStatus({ address, onScan, onCancel }) {
   // Recover on this phone (plan 054 §5): this leader's app recovers only after scanning the new phone's QR.
   const scan = r === 'needed' && wantsRecoverScan(k.id) && !!k.signer;
   if (r === 'pending') return <Row k="Recovery" v={<RecoveryTimer at={k.recovery.at} />} />;
-  // Plan 057: her smart account's update to the new code, after the recovery: the union's wait once more.
-  const upd = k?.recovery?.update;
-  if (upd?.state === 'moving' && upd.at) return <Row k="Account update" v={`Ready about ${new Date(upd.at * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`} />;
   // Plan 054: after Recover on this phone's SMS, the same two buttons as Join: the new phone's QR, or the code.
   if (k && wantsRecoverScan(k.id) && (waiting || r === 'needed')) return <RecoverChoice k={k} account={address} onScan={onScan} onCancel={onCancel} />;
   // 6 Dec: not when her account already has a phone key and no recovery is under way (the link was never needed).
