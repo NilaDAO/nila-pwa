@@ -410,9 +410,13 @@ function ReadyList({ members, api, cash }) {
         );
       })()}
       {note && <InfoFooter tone={/not|Could/.test(note) ? 'warn' : undefined} text={note} onClose={() => setNote('')} />}
-      <div style={{ display: 'flex', gap: 8 }}>
+      {/* 11 Dec: a quiet sort line: small outlined chips, the chosen one filled grey. */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: C.muted, fontSize: 13 }}>
+        <span style={{ marginRight: 4 }}>Sort by</span>
         {[['most', 'Most members'], ['first', 'Soonest']].map(([k, t]) => (
-          <button key={k} type="button" aria-pressed={order === k} onClick={() => setOrder((o) => (o === k ? '' : k))} style={chip(order === k)}>{t}</button>
+          <button key={k} type="button" aria-pressed={order === k} onClick={() => setOrder((o) => (o === k ? '' : k))}
+            style={{ height: 26, padding: '0 10px', borderRadius: R.round, fontFamily: FONT, fontSize: 13, fontWeight: 600, cursor: 'pointer',
+              border: `1px solid ${order === k ? C.muted : C.raised}`, background: order === k ? C.raised : 'transparent', color: order === k ? C.text : C.muted }}>{t}</button>
         ))}
       </div>
       <div style={{ display: 'flex', flexDirection: 'column' }}>
