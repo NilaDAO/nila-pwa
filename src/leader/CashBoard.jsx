@@ -13,7 +13,7 @@ import { useStellarConfig } from '../stellar/hooks';
 import { readContract, sv } from '../stellar/soroban';
 import { TxScreens, useSorobanTx } from '../stellar/TxStatus';
 import { usePlanClient } from '../plan/hooks';
-import { useBringRoom, useLpStatus, useOfferQuote, useUnionOffers, usdcOf } from '../anchor/hooks';
+import { useBringRoom, useLpStatus, useUnionOffers } from '../anchor/hooks';
 import { useFxRate } from '../shell/UsdcAsset';
 import { useQuery } from '@tanstack/react-query';
 import { usePost } from '../anchor/LeaderLp';
@@ -28,7 +28,6 @@ import { HistoryIcon } from '../shell/icons';
 import { LeaderTasksButton } from '../shell/A1';
 import Segmented from '../shell/Segmented';
 import { SEARCH_WINDOWS, useUnionBook, useUnionCash } from './hooks';
-import CashAhead from './CashAhead';
 import { useUnionMembers } from './unionMembers';
 import { timeLeft } from '../shell/timeLeft';
 import { InfoFooter } from '../plan/ActivePlan';
@@ -232,41 +231,77 @@ function Adjust({ cash, dir, onClose }) {
   );
 }
 
-function useCountdown(ts) {
-  const [now, setNow] = useState(() => Date.now() / 1000);
-  useEffect(() => { const t = setInterval(() => setNow(Date.now() / 1000), 1000); return () => clearInterval(t); }, []);
-  if (!ts) return null;
-  return timeLeft(ts - now);
-}
+// A part of the Cash card (11 Dec): a divider with its name.
+const SubHead = ({ children }) => (
+  <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: C.muted, fontSize: 14, fontWeight: 700 }}>
+    <span style={{ whiteSpace: 'nowrap' }}>{children}</span><span style={{ ...divider, flex: 1 }} />
+  </div>
+);
 
-/** Ask LPs to bring cash (31 Oct): a union that sees it will be short posts a Bring itself, at most what the union's USDC
- *  can serve (less the Bring already open), merged into an open Bring by the contract. */
-function AskBring({ initial }) {
+const ahead = (x) => Math.max(Number(x.open || 0), x.sow ? Date.parse(`${String(x.sow).slice(0, 10)}T00:00:00Z`) / 1000 : 0);
+
+/** Cash needed in N weeks (11 Dec, executive decision): the cash part of every crop agreement not taken up whose draw
+ *  window opens within N weeks (ready ones included); a tap on the weeks steps 1 → 6. Short of the cash at the office:
+ *  Ask LPs to bring the rest (less what is asked already, at most what the union's USDC can serve), after a confirm. */
+function CashNeeded({ cash, members, bring }) {
+  const [weeks, setWeeks] = useState(2);
   const offers = useUnionOffers().data || [];
   const room = useBringRoom().data || 0;
   const { tx, post } = usePost();
-  const asked = offers.filter((o) => o.kind === BRING && o.state <= 1).reduce((t, o) => t + o.inr, 0);
-  const max = Math.max(0, Math.floor(room) - asked);
-  const [amount, setAmount] = useState(initial || 0);
-  const a = Math.min(amount, max);
-  // 11 Dec: opened with an amount (#/cash/bring/<rupees>): scrolled into view.
-  // Once the room is read (the amount shows) and after the card's rise (320 ms), so the scroll is not undone.
+  const [ask, setAsk] = useState(false);
   const here = useRef(null);
-  const moved = useRef(false);
-  useEffect(() => {
-    if (!initial || moved.current || max <= 0) return undefined;
-    moved.current = true;
-    const t = setTimeout(() => here.current?.scrollIntoView({ block: 'center' }), 450);
-    return () => clearTimeout(t);
-  }, [initial, max]);
-  // Over the whole app (a fixed screen inside the map card stays inside it).
-  if (tx.status !== 'idle') return createPortal(<TxScreens tx={tx} onClose={() => { tx.reset(); setAmount(0); }} onRetry={() => tx.retry()} />, document.body);
+  useEffect(() => { if (bring != null) setTimeout(() => here.current?.scrollIntoView({ block: 'center' }), 450); }, [bring]);
+  const now = Date.now() / 1000;
+  const need = (members || []).reduce((t, m) => t + (m.shareList || []).filter((x) => ['ready', 'early'].includes(x.state) && x.cash > 0
+    && !(x.final && x.final < now) && ahead(x) < now + weeks * 7 * 86400).reduce((u, x) => u + x.cash, 0), 0);
+  const asked = offers.filter((o) => o.kind === BRING && o.state <= 1).reduce((t, o) => t + o.inr, 0);
+  const short = Math.max(0, Math.ceil(need - cash.atHand));
+  const a = Math.max(0, Math.min(short - asked, Math.floor(room) - asked));
+  if (tx.status !== 'idle') return createPortal(<TxScreens tx={tx} onClose={() => tx.reset()} onRetry={() => tx.retry()} />, document.body);
+  return (
+    <div ref={here} style={rows}>
+      <div style={rowS}>
+        <button type="button" onClick={() => setWeeks((w) => (w % 6) + 1)} aria-label={`Cash needed in ${weeks} weeks; tap for more weeks`}
+          style={{ border: 0, background: 'none', padding: 0, color: C.muted, fontFamily: FONT, fontSize: 'inherit', cursor: 'pointer', textAlign: 'left' }}>
+          Cash needed in <span style={{ color: C.text, fontWeight: 700, textDecoration: 'underline' }}>{weeks} week{weeks > 1 ? 's' : ''}</span>
+        </button>
+        <span style={{ fontWeight: 700 }}>{members ? inr(need) : '…'}</span>
+      </div>
+      {short > 0 && (
+        <div style={{ ...rowS, alignItems: 'center' }}>
+          <span style={{ color: C.coral, fontWeight: 700 }}>Short {inr(short)}</span>
+          {a > 0
+            ? <button type="button" disabled={!tx.ready} onClick={() => setAsk(true)} style={{ height: 36, padding: '0 14px', borderRadius: R.round, border: 0,
+                background: C.accent, color: C.ink, fontFamily: FONT, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>Ask LPs to bring {inr(a)}</button>
+            : <span style={{ color: C.muted }}>{asked > 0 ? `${inr(asked)} asked from LPs` : 'No USDC to serve a bring'}</span>}
+        </div>
+      )}
+      {ask && (
+        <ConfirmCard title={`Ask LPs to bring ${inr(a)}?`} ok="Ask LPs" onCancel={() => setAsk(false)} onOk={() => { setAsk(false); post(BRING, a); }}>
+          <span style={{ color: C.muted }}>An LP brings the cash to the office and gets USDC. You can remove the request on Assets until an LP accepts it.</span>
+        </ConfirmCard>
+      )}
+    </div>
+  );
+}
+
+/** Ready to pick up (11 Dec): every crop agreement whose draw window is open and not taken up; a tap opens the member. */
+function ReadyList({ members }) {
+  const now = Date.now() / 1000;
+  const list = (members || []).flatMap((m) => (m.shareList || []).filter((x) => x.state === 'ready' && x.cash > 0 && !(x.final && x.final < now))
+    .map((x) => ({ m, x }))).sort((p, q) => ahead(p.x) - ahead(q.x));
+  if (!list.length) return null;
   return (
     <>
-      <span ref={here} style={{ fontWeight: 700 }}>Ask LPs to bring cash</span>
-      <Stepper value={a} set={setAmount} max={max} />
-      {asked > 0 && <span style={{ color: C.muted }}>{inr(asked)} is asked from LPs already.</span>}
-      <button type="button" disabled={!a || !tx.ready} style={{ ...primary, opacity: !a || !tx.ready ? 0.5 : 1 }} onClick={() => post(BRING, a)}>Ask LPs to bring {inr(a)}</button>
+      <SubHead>Ready to pick up</SubHead>
+      <div style={rows}>
+        {list.map(({ m, x }) => (
+          <a key={x.token} href={m.route ? `#/members/${m.route}` : undefined} style={{ ...rowS, color: C.text, textDecoration: 'none', alignItems: 'center' }}>
+            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.label} · <span style={{ textTransform: 'capitalize' }}>{x.name || x.crop}</span></span>
+            <span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{inr(x.cash)} ›</span>
+          </a>
+        ))}
+      </div>
     </>
   );
 }
@@ -288,7 +323,7 @@ function CashCounts({ cash }) {
     : new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }));
   return (
     <>
-      <div style={divider} />
+      <SubHead>Collects pending</SubHead>
       <div style={rows}>
         {open.map((e) => (
           <div key={e.id} style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 40 }}>
@@ -307,48 +342,6 @@ function CashCounts({ cash }) {
           <span style={{ color: C.muted }}>An LP collects the cash at the office and pays the union in USDC. You can remove the request on Assets until an LP accepts it.</span>
         </ConfirmCard>
       )}
-    </>
-  );
-}
-
-/** C4: the Cash card (time left, let an LP take it). No LP offer cards (31 Oct): an accepted offer is a task to scan
- *  (Tasks and A1's slider). */
-function CashCard({ cash }) {
-  const offers = useUnionOffers().data || [];
-  const { tx, post } = usePost();
-  const promised = offers.filter((o) => o.kind === COLLECT && o.state <= 1).reduce((t, o) => t + o.inr, 0);
-  const max = Math.max(0, Math.floor(cash.atHand) - promised);
-  const [amount, setAmount] = useState(0);
-  const a = Math.min(amount, max);
-  const first = cash.escrows.find((e) => e.remaining > 0);
-  const left = useCountdown(first?.expires);
-  const q = useOfferQuote(COLLECT, a);
-  if (tx.status !== 'idle') return createPortal(<TxScreens tx={tx} onClose={() => tx.reset()} onRetry={() => tx.retry()} />, document.body);
-  const now = Date.now() / 1000;
-  return (
-    <>
-      {/* C4 (22 Oct): the amount beside the title; the details and the primary action only while there is cash at hand. */}
-      <section style={card} aria-label="Cash">
-        <div style={head}>
-          <h2 style={title}>Cash</h2>
-          <span style={{ fontSize: 16, fontWeight: 700 }}>{inr(cash.atHand)}</span>
-        </div>
-        {cash.atHand > 0 && (
-          <>
-            <div style={rows}>
-              {left && <Row k="Time left" v={left} coral={first.expires - now < 86400} />}
-              <Row k="After the deadline" v="Treasury covers it" />
-            </div>
-            <span id="lp-take" style={{ fontWeight: 700 }}>Cash for an LP to take</span>
-            <Stepper value={a} set={setAmount} max={max} />
-            <div style={rows}>
-              <Row k="At today's rate" v={a && q.data ? `${usdcOf(q.data.usdc)} USDC` : '—'} />
-            </div>
-            {promised > 0 && <span style={{ color: C.muted }}>{inr(promised)} is offered to LPs already.</span>}
-            <button type="button" disabled={!a || !tx.ready} style={{ ...primary, opacity: !a || !tx.ready ? 0.5 : 1 }} onClick={() => post(COLLECT, a)}>Let an LP take {inr(a)}</button>
-          </>
-        )}
-      </section>
     </>
   );
 }
@@ -378,7 +371,6 @@ export default function CashBoard({ settle, bring, onScanLp, tasks }) {
   );
   // No S1 inside the app (22 Oct): the header at once and grey rows until the union is read.
   if (!cash) return <MapCard head={buttons} map={map} tools={tools} toolsEnd={toolsEnd} style={{ padding: '0 8px', fontFamily: FONT, color: C.text }}><section style={card}><SkeletonRows rows={4} /></section></MapCard>;
-  const dot = (on) => <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: R.round, background: on ? C.coral : C.accent, display: 'inline-block', marginRight: 8 }} />;
   return (
     <MapCard head={buttons} map={map} tools={tools} toolsEnd={toolsEnd} style={{ padding: '0 8px', fontFamily: FONT, color: C.text }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
@@ -411,11 +403,9 @@ export default function CashBoard({ settle, bring, onScanLp, tasks }) {
           </div>
           {adjust && <Adjust key={adjust} cash={cash} dir={adjust} onClose={() => setAdjust(null)} />}
         </section>
-        <section style={card} aria-label="Lending">
-          <div style={head}>
-            <h2 style={title}>Lending</h2>
-            <span style={{ fontWeight: 700, display: 'flex', alignItems: 'center' }}>{dot(cash.overdue > 0)}{cash.overdue ? 'On hold' : 'Open'}</span>
-          </div>
+        {/* 11 Dec (executive decision): one Cash card for Lending, Cash ahead and Cash. */}
+        <section style={card} aria-label="Cash">
+          <h2 style={title}>Cash</h2>
           <div style={rows}>
             {cash.overdue > 0 && (
               <a href="#/tasks" style={{ ...rowS, color: C.text, textDecoration: 'none', minHeight: 44, margin: '-10px 0' }}>
@@ -424,12 +414,15 @@ export default function CashBoard({ settle, bring, onScanLp, tasks }) {
               </a>
             )}
             <Row k="Member contributions" v={book ? inr(book.contributions) : '…'} />
+          </div>
+          <div style={divider} />
+          <div style={rows}>
             <Row k="Cash at the office" v={inr(cash.atHand)} />
           </div>
+          <CashNeeded cash={cash} members={members.data} bring={bring} />
           <CashCounts cash={cash} />
+          <ReadyList members={members.data} />
         </section>
-        <CashAhead api={api} cash={cash} style={card}><AskBring initial={bring} /></CashAhead>
-        <CashCard cash={cash} />
         {tasks}
       </div>
     </MapCard>
