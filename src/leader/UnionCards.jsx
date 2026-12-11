@@ -3,6 +3,12 @@
 // DESIGN GAPs: LP names (the node has none) are short wallet addresses; the member slides (repay, invest,
 // withdrawal) and the Tasks badge come with their own steps.
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useNilaSigner } from '../wallet/signer';
+import { useStellarConfig } from '../stellar/hooks';
+import { sv } from '../stellar/soroban';
+import { TxScreens, useSorobanTx } from '../stellar/TxStatus';
+import { ConfirmCard } from '../shell/SettingsParts';
 import { Bar, Steps, Title, big, card, small } from '../shell/MessageSlider';
 import { useMachines } from '../machine/hooks';
 import { MachineryTile } from '../shell/icons';
@@ -87,6 +93,7 @@ export function useLeaderSlides({ on = true, onSettle, onScanLp, onMachine }) {
       <section key={`lp-${o.id}`} aria-label="LP offer" style={card}>
         <Title Icon={LpBadge}>{here ? `LP ${short(o.lp)} comes to ${verb} ${inr(o.inr)}` : `Waiting for an LP to ${verb} ${inr(o.inr)}`}</Title>
         <Steps items={steps} />
+        {!here && <RemoveOffer id={o.id} amount={o.inr} />}
       </section>,
     );
   }
@@ -101,6 +108,27 @@ export function useLeaderSlides({ on = true, onSettle, onScanLp, onMachine }) {
     );
   }
   return slides;
+}
+
+/** 11 Dec (executive decision): an LP request no LP has accepted yet can be removed (fx_pool.cancel_offer), after a
+ *  confirm. */
+function RemoveOffer({ id, amount }) {
+  const s = useNilaSigner();
+  const { data: cfg } = useStellarConfig();
+  const tx = useSorobanTx();
+  const [ask, setAsk] = useState(false);
+  if (tx.status !== 'idle') return createPortal(<TxScreens tx={tx} onClose={() => tx.reset()} onRetry={() => tx.retry()} />, document.body);
+  return (
+    <>
+      <button type="button" style={{ ...secondary, alignSelf: 'flex-start', height: 40, padding: '0 16px', width: 'auto' }} disabled={!tx.ready}
+        onClick={() => setAsk(true)}>Remove</button>
+      {ask && (
+        <ConfirmCard title={`Remove the request for ${inr(amount)}?`} ok="Remove" okStyle={{ background: C.coral }} onCancel={() => setAsk(false)}
+          onOk={() => { setAsk(false); tx.run({ label: `Remove the LP request ${inr(amount)}`, rows: [['Amount', inr(amount)]], contractName: 'fx_pool',
+            fn: 'cancel_offer', args: [sv.address(s.stellarAddress), sv.u64(id)], invalidate: [['stellar', 'offers']] }); }} />
+      )}
+    </>
+  );
 }
 
 /** The "Union" rows of the Assets card. */

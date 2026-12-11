@@ -32,6 +32,7 @@ import CashAhead from './CashAhead';
 import { useUnionMembers } from './unionMembers';
 import { timeLeft } from '../shell/timeLeft';
 import { InfoFooter } from '../plan/ActivePlan';
+import { ConfirmCard } from '../shell/SettingsParts';
 
 const U = 10_000_000n;
 const inr = (v) => `₹${Math.round(v).toLocaleString('en-IN')}`;
@@ -270,6 +271,46 @@ function AskBring({ initial }) {
   );
 }
 
+/** 11 Dec (executive decision): under Cash at the office, each cash count the office holds: its amount, its settle day
+ *  (in hours on its last day) and Collect, which asks an LP to collect it after a confirm, then shows the request on
+ *  Assets (its slide, with Remove while no LP has accepted it). */
+function CashCounts({ cash }) {
+  const { tx, post } = usePost();
+  const [ask, setAsk] = useState(null);   // the count to collect, while its confirm shows
+  const open = cash.escrows.filter((e) => e.remaining > 0);
+  if (tx.status !== 'idle') {
+    return createPortal(<TxScreens tx={tx} onRetry={() => tx.retry()}
+      onClose={() => { const ok = tx.status === 'success'; tx.reset(); if (ok) window.location.hash = '#/assets'; }} />, document.body);
+  }
+  if (!open.length) return null;
+  const now = Date.now() / 1000;
+  const when = (t) => (t - now < 86400 ? `in ${Math.max(1, Math.ceil((t - now) / 3600))} h`
+    : new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }));
+  return (
+    <>
+      <div style={divider} />
+      <div style={rows}>
+        {open.map((e) => (
+          <div key={e.id} style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 40 }}>
+            <span style={{ fontWeight: 700, flex: 1 }}>{inr(e.remaining)}</span>
+            <span style={{ color: e.expires - now < 86400 ? C.coral : C.muted }}>{e.expires > now ? when(e.expires) : 'Treasury covers it'}</span>
+            {e.expires > now && (
+              <button type="button" onClick={() => setAsk(e)} style={{ height: 36, padding: '0 14px', borderRadius: R.round, border: 0, background: C.raised,
+                color: C.text, fontFamily: FONT, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>Collect</button>
+            )}
+          </div>
+        ))}
+      </div>
+      {ask && (
+        <ConfirmCard title={`Ask an LP to collect ${inr(ask.remaining)}?`} ok="Ask an LP" onCancel={() => setAsk(null)}
+          onOk={() => { const a = ask.remaining; setAsk(null); post(COLLECT, Math.floor(a)); }}>
+          <span style={{ color: C.muted }}>An LP collects the cash at the office and pays the union in USDC. You can remove the request on Assets until an LP accepts it.</span>
+        </ConfirmCard>
+      )}
+    </>
+  );
+}
+
 /** C4: the Cash card (time left, let an LP take it). No LP offer cards (31 Oct): an accepted offer is a task to scan
  *  (Tasks and A1's slider). */
 function CashCard({ cash }) {
@@ -384,17 +425,8 @@ export default function CashBoard({ settle, bring, onScanLp, tasks }) {
             )}
             <Row k="Member contributions" v={book ? inr(book.contributions) : '…'} />
             <Row k="Cash at the office" v={inr(cash.atHand)} />
-            {/* 11 Dec (executive decision): the cash counts the office holds, each to settle by its deadline. */}
-            {cash.escrows.filter((e) => e.remaining > 0).map((e) => {
-              const secs = e.expires - Date.now() / 1000;
-              return <Row key={e.id} k={`${inr(e.remaining)} · settle by ${new Date(e.expires * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`}
-                v={secs > 0 ? `${timeLeft(secs)} left` : 'Treasury covers it'} coral={secs < 86400} />;
-            })}
           </div>
-          {cash.atHand > 0 && (
-            <button type="button" onClick={() => document.getElementById('lp-take')?.scrollIntoView({ block: 'center', behavior: 'smooth' })}
-              style={{ ...primary, background: C.raised, color: C.text }}>Ask an LP to collect</button>
-          )}
+          <CashCounts cash={cash} />
         </section>
         <CashAhead api={api} cash={cash} style={card}><AskBring initial={bring} /></CashAhead>
         <CashCard cash={cash} />
