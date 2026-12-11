@@ -519,14 +519,13 @@ export function VoucherPrices() {
 }
 
 // ---------- Union decisions (11 Dec, plan 057) ----------
-// The union's own settings in roles (roles.set_union_settings), one card per decision in the voucher prices' slider; the
+// The union's own settings in roles (roles.set_union_settings), one row per decision in one card; the
 // recovery wait first (and for now the only one). A signer proposes, 2 of 3 sign, the node sends it (union_sign.ALLOWED).
 // A proposal carries all of the union's settings, the changed one new, the others as read from the chain.
 const HOUR = 3_600;
 const WAIT_MIN_H = 1;            // roles WAIT_MIN (3,600 s)
 const WAIT_MAX_H = 30 * 24;      // roles WAIT_MAX (30 days)
 const hours = (s) => Math.round(Number(s || 0) / HOUR);
-const hoursText = (h) => `${h} ${h === 1 ? 'hour' : 'hours'}`;
 
 function useUnionSettings() {
   const { data: cfg } = useStellarConfig();
@@ -540,65 +539,63 @@ const argsOf = (st, wait) => ({
   sms_key: st.sms_key || '', fx_pool: st.fx_pool || '', usdc: st.usdc || '',
 });
 
-/** The recovery wait's card: the wait now, a signer proposes another (whole hours), an open proposal shows the old
- *  wait struck through and the new one, "n of 2 signed", Sign and Withdraw. */
-function WaitSlide({ st, p, signers, me, act, onNote }) {
+const hrs = (h) => `${h} ${h === 1 ? 'hr' : 'hrs'}`;
+const WAIT_NOTE = "Recovery wait: how long a member's account stays locked after a recovery, before the new phone takes over. Also the wait before a member moves to another union.";
+
+/** One decision on one line (11 Dec): "Recovery wait  4 hrs". A tap shows what it is in the info bar; a signer's tap
+ *  opens the new wait (whole hours) with Cancel / Propose under it; a leader who is not a signer sees a lock. An open
+ *  proposal shows the old wait struck through and the new one, then "n of 2 signed" with Sign / Withdraw. */
+function WaitRow({ st, p, signers, me, act, onNote }) {
   const [draft, setDraft] = useState(null);
   const isSigner = !!signers?.signers.some((s) => s.key === me);
   const was = hours(st?.wait);
   const to = p ? hours(p.args.wait) : draft !== null ? Number(draft || 0) : null;
   const ok = to !== null && to >= WAIT_MIN_H && to <= WAIT_MAX_H && to !== was;
+  const tapRow = () => {
+    onNote(isSigner ? WAIT_NOTE : `${WAIT_NOTE} Only a signer of the union can change it.`);
+    if (isSigner && !p && st) setDraft(draft === null ? String(was) : null);
+  };
   const propose = () => {
     if (!ok) { onNote(`The wait is ${WAIT_MIN_H} hour to ${WAIT_MAX_H / 24} days.`); return; }
     act.propose.mutate({ contract: 'roles', fn: 'set_union_settings', args: argsOf(st, to * HOUR) }, { onSuccess: () => setDraft(null) });
   };
   return (
-    <section aria-label="Recovery wait" style={{ ...slideCard, gap: 12 }}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <span style={slideHead}>Recovery wait</span>
-        <span style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
-          {!st ? <span style={slideBig}>…</span> : to !== null && to !== was
-            ? <><span style={{ ...slideBig, color: C.muted, textDecoration: 'line-through', fontSize: 20 }}>{hoursText(was)}</span><span style={slideBig}>{hoursText(to)}</span></>
-            : <span style={slideBig}>{hoursText(was)}</span>}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <button type="button" onClick={tapRow} aria-expanded={draft !== null} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+        minHeight: 44, border: 0, background: 'none', padding: 0, color: C.text, fontFamily: 'inherit', fontSize: 14, cursor: 'pointer', textAlign: 'left' }}>
+        <span style={{ color: C.muted, whiteSpace: 'nowrap' }}>Recovery wait</span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' }}>
+          {!st ? '…' : to !== null && to !== was
+            ? <><span style={{ color: C.muted, textDecoration: 'line-through' }}>{hrs(was)}</span><span style={{ fontWeight: 700 }}>{hrs(to)}</span></>
+            : <span style={{ fontWeight: 700 }}>{hrs(was)}</span>}
+          {signers && !isSigner && <LockIcon size={14} color={C.muted} />}
         </span>
-      </div>
-      <Text>How long a member's account stays locked after a recovery, before the new phone takes over. Also the wait before a member moves to another union.</Text>
+      </button>
       {draft !== null && !p && (
-        <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: C.muted }}>
-          <span>New wait in hours (was {hoursText(was)})</span>
-          <input inputMode="numeric" aria-label="Recovery wait in hours" value={draft}
+        <>
+          <input inputMode="numeric" aria-label="Recovery wait in hours" value={draft} autoFocus
             onChange={(e) => setDraft(e.target.value.replace(/[^\d]/g, ''))}
             style={{ ...field, width: '100%', textAlign: 'right', boxShadow: ok ? `inset 0 0 0 1px ${C.text}` : 'none' }} />
-        </label>
-      )}
-      {p && (
-        <>
-          <Text>{p.status === 'sending' ? 'Sending…' : `${p.signed.length} of ${signers?.threshold || UNION_THRESHOLD} signed`}</Text>
-          {p.status === 'open' && isSigner && (
-            <div style={{ display: 'flex', gap: 8 }}>
-              {!p.signed.includes(me) && <button type="button" onClick={() => act.sign.mutate(p)} disabled={act.sign.isPending}
-                style={{ ...btn, flex: 1, background: C.accent, color: C.ink }}>{act.sign.isPending ? 'Signing…' : 'Sign'}</button>}
-              {p.proposer === me && <button type="button" onClick={() => act.withdraw.mutate(p)} disabled={act.withdraw.isPending} style={{ ...btn, flex: 1 }}>Withdraw</button>}
-              {p.signed.includes(me) && p.proposer !== me && <Text>You signed. Waiting for the others.</Text>}
-            </div>
-          )}
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button type="button" onClick={() => setDraft(null)} style={{ ...btn, flex: 1 }}>Cancel</button>
+            <button type="button" onClick={propose} disabled={act.propose.isPending}
+              style={{ ...btn, flex: 1, background: C.accent, color: C.ink, opacity: ok ? 1 : 0.5 }}>{act.propose.isPending ? 'Proposing…' : 'Propose'}</button>
+          </div>
         </>
       )}
-      {!p && !isSigner && signers && <Text>Only a signer of the union can propose a change.</Text>}
-      {!p && isSigner && st && (draft !== null ? (
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button type="button" onClick={() => setDraft(null)} style={{ ...btn, flex: 1 }}>Cancel</button>
-          <button type="button" onClick={propose} disabled={act.propose.isPending}
-            style={{ ...btn, flex: 1, background: C.accent, color: C.ink, opacity: ok ? 1 : 0.5 }}>{act.propose.isPending ? 'Proposing…' : 'Propose'}</button>
+      {p && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span style={{ flexGrow: 1, fontSize: 14, color: C.muted }}>{p.status === 'sending' ? 'Sending…' : `${p.signed.length} of ${signers?.threshold || UNION_THRESHOLD} signed`}</span>
+          {p.status === 'open' && isSigner && !p.signed.includes(me) && <button type="button" onClick={() => act.sign.mutate(p)} disabled={act.sign.isPending}
+            style={{ ...btn, background: C.accent, color: C.ink }}>{act.sign.isPending ? 'Signing…' : 'Sign'}</button>}
+          {p.status === 'open' && p.proposer === me && <button type="button" onClick={() => act.withdraw.mutate(p)} disabled={act.withdraw.isPending} style={btn}>Withdraw</button>}
         </div>
-      ) : (
-        <button type="button" onClick={() => setDraft(String(was))} style={btn}>Propose a change</button>
-      ))}
-    </section>
+      )}
+    </div>
   );
 }
 
-/** Union decisions (LS, 11 Dec): a heading, the slider of decision cards (the recovery wait) and Recently set. */
+/** Union decisions (LS, 11 Dec): one card, one row per decision (the recovery wait first); messages in the info bar. */
 export function UnionDecisions() {
   const settings = useUnionSettings();
   const signers = useUnionSigners();
@@ -608,27 +605,13 @@ export function UnionDecisions() {
   const [note, setNote] = useState('');
   const all = (proposals.data || []).filter((p) => p.fn === 'set_union_settings');
   const open = all.find((p) => p.status === 'open' || p.status === 'sending');
-  const done = all.filter((p) => p.status === 'done');
   const err = settings.error || proposals.error || act.propose.error || act.sign.error || act.withdraw.error;
   const msg = note || (err ? err.message || String(err) : '');
   return (
-    <>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '8px 14px 0' }}>
-        <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, lineHeight: 1.3 }}>Union decisions</h2>
-        <Text>The union's own settings. A change needs {signers.data?.threshold || UNION_THRESHOLD} signers of the union.</Text>
-      </div>
-      <MessageSlider slides={[
-        <WaitSlide key="wait" st={settings.data} p={open} signers={signers.data} me={me} act={act} onNote={setNote} />,
-      ]} />
-      {done.length > 0 && (
-        <Card label="Recently decided">
-          {done.slice(0, 5).map((p) => (
-            <Row key={p.id} k={`Recovery wait · ${new Date(p.created_at * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`} v={hoursText(hours(p.args.wait))} />
-          ))}
-        </Card>
-      )}
+    <Card title="Union decisions">
+      <WaitRow st={settings.data} p={open} signers={signers.data} me={me} act={act} onNote={setNote} />
       {msg && <NoteBar>{msg}</NoteBar>}
-    </>
+    </Card>
   );
 }
 
