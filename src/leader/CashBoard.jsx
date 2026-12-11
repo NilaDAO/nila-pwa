@@ -232,9 +232,11 @@ function Adjust({ cash, dir, onClose }) {
 }
 
 // A part of the Cash card (11 Dec): a divider with its name.
+// 11 Dec: a full-width line above it, the name under it.
 const SubHead = ({ children }) => (
-  <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: C.muted, fontSize: 14, fontWeight: 700 }}>
-    <span style={{ whiteSpace: 'nowrap' }}>{children}</span><span style={{ ...divider, flex: 1 }} />
+  <div style={{ display: 'flex', flexDirection: 'column', gap: 14, color: C.muted, fontSize: 14, fontWeight: 700 }}>
+    <span style={divider} />
+    <span style={{ whiteSpace: 'nowrap' }}>{children}</span>
   </div>
 );
 
@@ -357,8 +359,9 @@ function ReadyList({ members, api }) {
     fontFamily: FONT, fontSize: 14, fontWeight: 700, cursor: 'pointer' });
   return (
     <>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <div style={{ flex: 1 }}><SubHead>Ready to pick up</SubHead></div>
+      <span style={divider} />
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 32, marginTop: -2 }}>
+        <span style={{ flex: 1, color: C.muted, fontSize: 14, fontWeight: 700 }}>Ready to pick up</span>
         {picking && <button type="button" disabled={!count || sending} onClick={send} style={{ ...chip(true), opacity: !count || sending ? 0.5 : 1 }}>{sending ? 'Sending…' : 'Send'}</button>}
       </div>
       <div style={{ display: 'flex', gap: 8 }}>
