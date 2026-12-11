@@ -332,7 +332,7 @@ export function LeaderLoan({ initial }) {
     // A bring is only promised when the LPs can bring something (18 Nov: it said "bring ₹0").
     // 11 Dec: the leader asks the LPs from the Cash screen (here a link to it with the amount filled in).
     ...(rows[0]?.[2] ? [cfg?.anchor_url && gap > 0
-      ? <>{notCovered > 0 ? 'Your union lacks investment to cover the full amount: create' : 'Create'} a 'Bring cash' request on the Cash screen, or <a href={`#/cash/bring/${gap}`} style={{ color: C.text, textDecoration: 'underline' }}>tap here</a>.</>
+      ? <>{notCovered > 0 ? 'Your union lacks investment to cover the full amount: create' : 'Create'} a 'Bring cash' request on the Cash screen, <a href={`#/cash/bring/${gap}`} style={{ color: C.text, textDecoration: 'underline' }}>tap here</a>.</>
       : 'Not enough cash at the office for this crop agreement yet.'] : []),
     ...(checks.isError ? ['Could not read the union. Try again.'] : []),
     ...(noPhotos ? ['The photos were not saved, so the cash was not recorded. Count again.'] : []),

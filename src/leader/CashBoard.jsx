@@ -242,8 +242,15 @@ function AskBring({ initial }) {
   const [amount, setAmount] = useState(initial || 0);
   const a = Math.min(amount, max);
   // 11 Dec: opened with an amount (#/cash/bring/<rupees>): scrolled into view.
+  // Once the room is read (the amount shows) and after the card's rise (320 ms), so the scroll is not undone.
   const here = useRef(null);
-  useEffect(() => { if (initial) here.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, [initial]);
+  const moved = useRef(false);
+  useEffect(() => {
+    if (!initial || moved.current || max <= 0) return undefined;
+    moved.current = true;
+    const t = setTimeout(() => here.current?.scrollIntoView({ block: 'center' }), 450);
+    return () => clearTimeout(t);
+  }, [initial, max]);
   // Over the whole app (a fixed screen inside the map card stays inside it).
   if (tx.status !== 'idle') return createPortal(<TxScreens tx={tx} onClose={() => { tx.reset(); setAmount(0); }} onRetry={() => tx.retry()} />, document.body);
   return (
