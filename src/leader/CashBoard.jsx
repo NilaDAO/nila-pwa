@@ -350,7 +350,8 @@ function ReadyList({ members, api }) {
     setSending(false);
   };
   if (!list.length) return null;
-  const dotsW = Math.max(...list.map((r) => r.xs.length)) * 14 - 4;   // one column: the names line up
+  // The dots, last column (11 Dec): a grid two wide, so four dots show as two over two; one width for every row.
+  const dotsW = Math.min(2, Math.max(...list.map((r) => r.xs.length))) * 14 - 4;
   const count = Object.values(picked).filter(Boolean).length;
   const chip = (on) => ({ height: 32, padding: '0 14px', borderRadius: R.round, border: 0, background: on ? C.accent : C.raised, color: on ? C.ink : C.text,
     fontFamily: FONT, fontSize: 14, fontWeight: 700, cursor: 'pointer' });
@@ -371,7 +372,7 @@ function ReadyList({ members, api }) {
           const can = !!how;
           const on = !!picked[m.key];
           const dots = (
-            <span aria-label={xs.map((x) => x.name || x.crop).join(', ')} style={{ display: 'flex', gap: 4, width: dotsW, flexShrink: 0 }}>
+            <span aria-label={xs.map((x) => x.name || x.crop).join(', ')} style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 10px)', gap: 4, width: dotsW, flexShrink: 0, justifyContent: 'end' }}>
               {xs.map((x) => <span key={x.token} aria-hidden="true" style={{ width: 10, height: 10, borderRadius: R.round, background: colourOf(x), flexShrink: 0 }} />)}
             </span>
           );
@@ -382,17 +383,19 @@ function ReadyList({ members, api }) {
               <button key={m.key} type="button" disabled={!can} onClick={() => setPicked((p) => ({ ...p, [m.key]: !p[m.key] }))}
                 aria-pressed={on} aria-label={`${m.label}${can ? '' : ': no number and no notifications'}`}
                 style={{ ...rowS, ...rowSt, border: 0, background: 'none', padding: 0, fontFamily: FONT, fontSize: 'inherit', cursor: can ? 'pointer' : 'default', textAlign: 'left', width: '100%' }}>
-                {dots}{name}
-                <span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{inr(total)}</span>
                 <span aria-hidden="true" style={{ width: 20, height: 20, borderRadius: R.round, flexShrink: 0, boxSizing: 'border-box',
                   border: `2px solid ${!reach ? C.raised : can ? (on ? C.accent : C.text) : C.raised}`, background: on ? C.accent : 'transparent' }} />
+                {name}
+                <span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{inr(total)}</span>
+                {dots}
               </button>
             );
           }
           return (
             <a key={m.key} href={m.route ? `#/members/${m.route}` : undefined} style={rowSt}>
-              {dots}{name}
+              {name}
               <span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{inr(total)} ›</span>
+              {dots}
             </a>
           );
         })}
