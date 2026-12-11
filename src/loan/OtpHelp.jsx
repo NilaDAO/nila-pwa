@@ -26,7 +26,8 @@ export function useOtpMember(member) {
   const byAccount = useQuery({ queryKey: ['oracle', 'otpTarget', member], enabled: !!api && !!member && list.isFetched && !row,
     queryFn: () => api.otpTarget(member).catch(() => null), staleTime: 60_000 });
   if (!member) return null;
-  if (row) return { id: row.id, last4: String(row.phone || '').slice(-4) };
+  // 11 Dec: an SMS-only member has no QR at all: her code is the only way (`sms`).
+  if (row) return { id: row.id, last4: String(row.phone || '').slice(-4), sms: row.phone_type === 'sms' };
   if (!list.isFetched || byAccount.isLoading) return undefined;   // still asking
   return byAccount.data ? { id: member, last4: byAccount.data.last4 } : null;
 }

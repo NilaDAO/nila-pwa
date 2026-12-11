@@ -22,6 +22,7 @@ import { markDrawn, useUnionMembers } from '../leader/unionMembers';
 import { Card, CardTitle, KV } from './AssetParts';
 import { NIN } from './request';
 import StartHelp from './StartHelp';
+import { useOtpMember } from './OtpHelp';
 import { useSessionUntil } from '../stellar/session';
 import { capsFor, checkRows, repayAbout, useUnionChecks } from './unionChecks';
 import { usePost } from '../anchor/LeaderLp';
@@ -433,7 +434,7 @@ export function LeaderLoan({ initial }) {
               </label>
             )}
             {!needsInvest && (
-              <Primary disabled={(sel.share?.permit && !dropped.manure && !more && !permitSeen) || !checks.data || checks.data.unknown || blocked.length > 0 || (!cash && !hours) || (more && !hours) || cash > caps.cash || hours > caps.hours} onClick={mine || helping ? async () => { if (await askBring()) setOwn(true); } : go}>{more ? (mine ? 'Add the machine work' : helping ? 'Add the machine work for the member' : "Scan the member's QR") : mine ? 'Get cash and vouchers' : helping ? 'Use it for the member' : "Scan the member's QR"}</Primary>
+              <Primary disabled={(sel.share?.permit && !dropped.manure && !more && !permitSeen) || !checks.data || checks.data.unknown || blocked.length > 0 || (!cash && !hours) || (more && !hours) || cash > caps.cash || hours > caps.hours} onClick={mine || helping ? async () => { if (await askBring()) setOwn(true); } : go}>{more ? (mine ? 'Add the machine work' : helping ? 'Add the machine work for the member' : <ScanOrCode member={sel?.ft?.member} />) : mine ? 'Get cash and vouchers' : helping ? 'Use it for the member' : <ScanOrCode member={sel?.ft?.member} />}</Primary>
             )}
           </>
         )}
@@ -446,3 +447,8 @@ export function LeaderLoan({ initial }) {
 
 /** A1b in assist mode (26 Oct, A2): the member's help QR; the member's phone reads no QR. */
 export { default as MemberScan } from './HelpQr';
+
+/** The button to the member's consent: her QR, or (11 Dec) for an SMS-only member, who has no QR, a code to her phone. */
+function ScanOrCode({ member }) {
+  return useOtpMember(member)?.sms ? 'Send a code to the member' : "Scan the member's QR";
+}

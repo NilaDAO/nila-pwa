@@ -8,7 +8,7 @@
 // - with the union's switch on, the attested amount and hours of her token (AboveFoodToken);
 // - blockers: lending on hold (LendingOnHold), her investment below the gate (BelowGate), too many open
 //   loans (TooManyLoans).
-// Cash on hand (the rupees at the office: cash at hand + the union treasury) is a warning when short.
+// Cash on hand (the rupees at the office: fx_pool's cash at hand; 11 Dec: not the union treasury) is a warning when short.
 // Until the checks are loaded, no request can be made (the screens disable their button).
 import { useQuery } from '@tanstack/react-query';
 import { useStellarConfig } from '../stellar/hooks';
@@ -28,11 +28,10 @@ export function useUnionChecks(member) {
     queryFn: async () => {
       const u = [sv.address(cfg.union)];
       const um = [...u, sv.address(member)];
-      const [uc, junior, earmark, treasury, atHand, perHour, hold, pos, loans] = await Promise.all([
+      const [uc, junior, earmark, atHand, perHour, hold, pos, loans] = await Promise.all([
         readContract(cfg, 'fund_core', 'get_union_config', u),
         readContract(cfg, 'fund_core', 'get_junior_market', u),
         readContract(cfg, 'fund_core', 'senior_earmark', u),
-        readContract(cfg, 'fund_core', 'union_treasury', u),
         // A failed read is unknown, not 0 (SCF T2 row 25): "Not loaded", and the request waits (`unknown`).
         readContract(cfg, 'fx_pool', 'cash_at_hand', u).catch(() => null),
         // A voucher hour is lent at the tractor hour's whole value (26 Oct), out of junior cash (23 Nov).
@@ -62,7 +61,7 @@ export function useUnionChecks(member) {
         hoursCap: ph === null ? null : ph > 0 ? Math.max(0, Math.floor((num(lendable) * 100) / ph)) : 0,
         valuePerHour: ph,
         enforceToken: !!uc.enforce_token_amount,
-        onHand: atHand === null ? null : num(atHand) + num(treasury),
+        onHand: atHand === null ? null : num(atHand),
         // Cash at hand or the machine price did not load: no request until they do.
         unknown: atHand === null || perHour === null,
         rateBp: Number(uc.rate_bp),
