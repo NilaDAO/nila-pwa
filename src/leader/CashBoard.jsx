@@ -31,6 +31,7 @@ import { SEARCH_WINDOWS, useUnionBook, useUnionCash } from './hooks';
 import { useUnionMembers } from './unionMembers';
 import { timeLeft } from '../shell/timeLeft';
 import { InfoFooter } from '../plan/ActivePlan';
+import { LANGS, useCropLang } from '../plan/cropNames';
 import { ConfirmCard } from '../shell/SettingsParts';
 
 const U = 10_000_000n;
@@ -334,7 +335,11 @@ function ReadyList({ members, api, cash }) {
   // The pick-up day and time (11 Dec, executive decision): set on the confirm, tomorrow 10:00 to start.
   const [when, setWhen] = useState(() => { const d = new Date(Date.now() + 86400e3); d.setHours(10, 0, 0, 0);
     return new Date(d.getTime() - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16); });
-  const whenText = when ? new Date(when).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+  // The message's language (11 Dec): the phone's second language (Settings → Crop names) to start, or English.
+  const [cropLang] = useCropLang();
+  const second = LANGS.find(([k]) => k === cropLang && k !== 'off');
+  const [lang, setLang] = useState(second ? second[0] : 'en');
+  const whenText = lang === 'ta' && when ? new Date(when).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : when ? new Date(when).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
   const [sentAt, setSentAt] = useState(readSent);
   const [sending, setSending] = useState(false);
   const [note, setNote] = useState('');
@@ -364,7 +369,7 @@ function ReadyList({ members, api, cash }) {
     const items = list.filter((r) => picked[r.m.key]).map(item);
     setSending(true); setNote('');
     try {
-      const r = await api.readyNotice(items, true, whenText);
+      const r = await api.readyNotice(items, true, whenText, lang);
       const byKey = Object.fromEntries(list.map((x) => [keyOf(item(x)), x.m.key]));
       const next = { ...readSent() };
       for (const x of r.items) if (x.sent && byKey[keyOf(x)]) next[byKey[keyOf(x)]] = { at: Date.now(), how: x.how };
@@ -404,10 +409,24 @@ function ReadyList({ members, api, cash }) {
         const sel = list.filter((r) => picked[r.m.key]).map((r) => reach?.[keyOf(item(r))] || {});
         const sms = sel.filter((x) => x.how === 'sms').length;
         const push = sel.filter((x) => x.how === 'push').length;
-        const example = (sel.find((x) => x.text)?.text || '').replace(/ (before [^.]*)?\.$/, whenText ? ` on ${whenText}.` : '$&');
+        // The example as the node writes it (union_loans._ready_text), for the first member ticked.
+        const amt = list.find((r) => picked[r.m.key])?.total || 0;
+        const rs = Math.floor(amt).toLocaleString('en-IN');
+        const example = lang === 'ta'
+          ? `Nila: உங்கள் பயிர் பணம் ₹${rs} மற்றும் வவுச்சர்கள் தயாராக உள்ளன. ${whenText} அன்று சங்க அலுவலகத்தில் பெற்றுக்கொள்ளுங்கள்.`
+          : `Nila: your crop cash Rs ${rs} and your vouchers are ready. Pick them up at the union office on ${whenText}.`;
         return (
           <ConfirmCard title={`Message ${sel.length} member${sel.length > 1 ? 's' : ''}?`} ok="Send message" okDisabled={!when} onCancel={() => setConfirm(false)}
             onOk={() => { setConfirm(false); send(); }}>
+            {second && (
+              <div style={{ display: 'flex', gap: 6 }}>
+                {[['en', 'English'], second].map(([k, t]) => (
+                  <button key={k} type="button" aria-pressed={lang === k} onClick={() => setLang(k)}
+                    style={{ height: 30, padding: '0 12px', borderRadius: R.round, fontFamily: FONT, fontSize: 14, fontWeight: 600, cursor: 'pointer',
+                      border: `1px solid ${lang === k ? C.muted : C.raised}`, background: lang === k ? C.raised : 'transparent', color: lang === k ? C.text : C.muted }}>{t}</button>
+                ))}
+              </div>
+            )}
             <label style={{ display: 'flex', flexDirection: 'column', gap: 6, color: C.muted }}>
               <span>Pick up on</span>
               <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)}
