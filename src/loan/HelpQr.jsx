@@ -6,12 +6,13 @@ import QRCode from 'qrcode';
 import { useNilaSigner } from '../wallet/signer';
 import { readAccountUnion, useStellarConfig } from '../stellar/hooks';
 import { isDeployed } from '../stellar/soroban';
-import { makeSessionQr } from '../stellar/session';
+import { makeSessionQr, memberOfQr } from '../stellar/session';
 import MapCard from '../shell/MapCard';
 import { C, FONT } from '../shell/tokens';
 import { NoteBar, QrCircle } from './AssetParts';
 import { AddressCopy, qrCard } from '../shell/WalletQr';
 import { LEADER_HELPS, useSignsHere } from '../wallet/signsHere';
+import { adoptRecovered } from '../wallet/RecoverLink';
 
 // As MyShares' assisted() (not imported: MyShares imports this file).
 const assisted = () => { try { return localStorage.getItem('nila.mode') !== 'self'; } catch { return true; } };
@@ -58,6 +59,16 @@ function HelpQrShown({ note, onBack, withPolygon = false, union } = {}) {
     } catch (e) { setError(e.message); }
   };
   useEffect(() => { if (cfg && s?.ready && !qr) make(); }, [cfg, s?.ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Plan 057: while a Privy phone shows its Join QR (kind 5), the leader may take it as a member's new phone: every 30 s
+  // (only on this screen) the node is asked; once that member's smart account is recovered to this key, the app reopens
+  // on the recovery's wait.
+  const joining = !!qr && s?.kind !== 'P256' && !!s?.senderAddress && !!memberOfQr(qr.qr)?.join;
+  useEffect(() => {
+    if (!joining) return undefined;
+    const look = () => adoptRecovered(s.senderAddress).then((yes) => { if (yes) window.location.reload(); });
+    const t = setInterval(look, 30_000);
+    return () => clearInterval(t);
+  }, [joining, s?.senderAddress]);
   useEffect(() => { if (qr) QRCode.toDataURL(qr.qr, { width: 400, margin: 2, errorCorrectionLevel: 'L' }).then(setImg); }, [qr]);
   useEffect(() => { const t = setInterval(() => setNow(Date.now() / 1000), 5000); return () => clearInterval(t); }, []);
   // The screen stays on while the QR shows.

@@ -37,6 +37,18 @@ async function node(method, path, body) {
   return out;
 }
 
+/** Plan 057, back to self mode: the leader scanned this phone's Join QR as "A member's new phone" and recovered that
+ *  member's smart account to this Privy key. True once the node knows it: the account and the wait are kept here, so the
+ *  app opens on the recovery's wait (as after the link). */
+export async function adoptRecovered(g) {
+  if (!g || recoveredAccount(g)) return false;
+  const r = await node('GET', `/keypad/recovered/${g}`).catch(() => null);
+  if (!r?.account) return false;
+  put(acctKey(g), r.account);
+  if (r.recovery?.state !== 'ok') put(waitKey(g), '1');
+  return true;
+}
+
 const when = (ts) => new Date(ts * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /** Plan 054 §5 "Recover on this phone": a phone-key member's new phone. `phoneKey` is its key pair and `stellar` its
