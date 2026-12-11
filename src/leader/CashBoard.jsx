@@ -238,6 +238,10 @@ const SubHead = ({ children }) => (
   </div>
 );
 
+// 11 Dec: Bring and Collect one width, so the dates of both tables line up.
+const tableBtn = { width: 84, height: 36, padding: 0, borderRadius: R.round, border: 0, background: C.raised, color: C.text, fontFamily: FONT,
+  fontSize: 14, fontWeight: 700, cursor: 'pointer', flexShrink: 0 };
+
 const ahead = (x) => Math.max(Number(x.open || 0), x.sow ? Date.parse(`${String(x.sow).slice(0, 10)}T00:00:00Z`) / 1000 : 0);
 
 // The day a period ends (11 Dec): today, tomorrow or the end of this week (Sunday), at local midnight after it.
@@ -289,8 +293,7 @@ function CashNeeded({ cash, members, bring }) {
             <span style={{ fontWeight: 700, flex: 1 }}>{a > 0 ? inr(a) : asked > 0 ? `${inr(asked)} asked` : '₹0'}</span>
             <span style={{ color: C.muted }}>{dayOf(end)}</span>
             {a > 0 && (
-              <button type="button" disabled={!tx.ready} onClick={() => setAsk(true)} style={{ height: 36, padding: '0 14px', borderRadius: R.round, border: 0,
-                background: C.raised, color: C.text, fontFamily: FONT, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>Bring</button>
+              <button type="button" disabled={!tx.ready} onClick={() => setAsk(true)} style={tableBtn}>Bring</button>
             )}
           </div>
         </>
@@ -349,8 +352,7 @@ function CashCounts({ cash }) {
             <span style={{ fontWeight: 700, flex: 1 }}>{inr(e.remaining)}</span>
             <span style={{ color: e.expires - now < 86400 ? C.coral : C.muted }}>{e.expires > now ? when(e.expires) : 'Treasury covers it'}</span>
             {e.expires > now && (
-              <button type="button" onClick={() => setAsk(e)} style={{ height: 36, padding: '0 14px', borderRadius: R.round, border: 0, background: C.raised,
-                color: C.text, fontFamily: FONT, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>Collect</button>
+              <button type="button" onClick={() => setAsk(e)} style={tableBtn}>Collect</button>
             )}
           </div>
         ))}
