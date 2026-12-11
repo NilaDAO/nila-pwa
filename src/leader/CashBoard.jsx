@@ -31,7 +31,6 @@ import { SEARCH_WINDOWS, useUnionBook, useUnionCash } from './hooks';
 import CashAhead from './CashAhead';
 import { useUnionMembers } from './unionMembers';
 import { timeLeft } from '../shell/timeLeft';
-import { useDeskRoom } from '../loan/deskRoom';
 import { InfoFooter } from '../plan/ActivePlan';
 
 const U = 10_000_000n;
@@ -299,7 +298,7 @@ function CashCard({ cash }) {
               {left && <Row k="Time left" v={left} coral={first.expires - now < 86400} />}
               <Row k="After the deadline" v="Treasury covers it" />
             </div>
-            <span style={{ fontWeight: 700 }}>Cash for an LP to take</span>
+            <span id="lp-take" style={{ fontWeight: 700 }}>Cash for an LP to take</span>
             <Stepper value={a} set={setAmount} max={max} />
             <div style={rows}>
               <Row k="At today's rate" v={a && q.data ? `${usdcOf(q.data.usdc)} USDC` : '—'} />
@@ -316,9 +315,6 @@ function CashCard({ cash }) {
 export default function CashBoard({ settle, bring, onScanLp, tasks }) {
   const api = usePlanClient();
   const cashQ = useUnionCash();
-  const roomQ = useDeskRoom();
-  const room = roomQ.data;
-  const roomWait = roomQ.isError ? 'Not loaded' : '…';
   const bookQ = useUnionBook(api);
   const [adjust, setAdjust] = useState(null);   // null (closed), 'deposit' or 'withdraw'
   const cash = cashQ.data;
@@ -368,7 +364,8 @@ export default function CashBoard({ settle, bring, onScanLp, tasks }) {
             {/* Members, not titles (23 Oct): one member can hold several land titles; G1 counts the same way. */}
             <Row k="Members" v={members.data ? members.data.filter((m) => m.lands.length).length : '—'} />
             <Row k="Cash working (on loans)" v={book ? inr(book.loans.reduce((t, l) => t + l.outstanding, 0)) : '…'} />
-            <Row k="Vouchers" v={book ? `${Math.round(book.loans.reduce((t, l) => t + (l.hours || 0), 0) * 10) / 10} tractor acres` : '…'} />
+            {/* 11 Dec: the vouchers' open value, as cash shows its value (machines, inputs, storage: one unit fits none). */}
+            <Row k="Vouchers" v={book ? inr(book.loans.reduce((t, l) => t + (l.voucherOut || 0), 0)) : '…'} />
             <Row k="Rainy day fund" v={inr(cash.rainy)} />
           </div>
           {adjust && <Adjust key={adjust} cash={cash} dir={adjust} onClose={() => setAdjust(null)} />}
@@ -386,15 +383,18 @@ export default function CashBoard({ settle, bring, onScanLp, tasks }) {
               </a>
             )}
             <Row k="Member contributions" v={book ? inr(book.contributions) : '…'} />
-            <Row k="Cash at the office" v={`${inr(cash.atHand)} (${cash.treasury ? Math.round((100 * cash.atHand) / cash.treasury) : 0}%)`} />
-            {/* What the office may hold (fund_core.cash_room, on-chain since 31 Oct): the treasury plus the cash members
-                are due to take out again; a count above it is refused. */}
-            <Row k="The office may hold" v={room ? inr(room.limit) : roomWait} />
-            {room && (room.withdrawals > 0 || room.shares > 0) && (
-              <span style={{ color: C.muted, fontSize: 14, marginTop: -6 }}>Treasury {inr(room.treasury)}{room.withdrawals > 0 ? ` + withdrawals waiting ${inr(room.withdrawals)}` : ''}{room.shares > 0 ? ` + crop agreements within 9 weeks ${inr(room.shares)}` : ''}</span>
-            )}
-            <Row k="Room for more cash" v={room ? inr(room.room) : roomWait} accent />
+            <Row k="Cash at the office" v={inr(cash.atHand)} />
+            {/* 11 Dec (executive decision): the cash counts the office holds, each to settle by its deadline. */}
+            {cash.escrows.filter((e) => e.remaining > 0).map((e) => {
+              const secs = e.expires - Date.now() / 1000;
+              return <Row key={e.id} k={`${inr(e.remaining)} · settle by ${new Date(e.expires * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`}
+                v={secs > 0 ? `${timeLeft(secs)} left` : 'Treasury covers it'} coral={secs < 86400} />;
+            })}
           </div>
+          {cash.atHand > 0 && (
+            <button type="button" onClick={() => document.getElementById('lp-take')?.scrollIntoView({ block: 'center', behavior: 'smooth' })}
+              style={{ ...primary, background: C.raised, color: C.text }}>Ask an LP to collect</button>
+          )}
         </section>
         <CashAhead api={api} cash={cash} style={card}><AskBring initial={bring} /></CashAhead>
         <CashCard cash={cash} />
