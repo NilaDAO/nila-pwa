@@ -2,7 +2,7 @@
 // Names and keys follow the design (data/DataHooksRead.md, DataHooksWrite.md): useAccount, useSetupAccount.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Address, Asset, StrKey, TransactionBuilder } from '@stellar/stellar-sdk';
-import { deployerOf, signerVal, unionEntry } from './account';
+import { deployerOf, signerVal, unionEntry, upgradeEntry } from './account';
 import { ethers } from 'ethers';
 import { buildAccount, buildNinTrustline, getAccount, getStellarConfig, linkMessage, submitAccount, submitNinTrustline } from './api';
 import { qk } from './keys';
@@ -156,6 +156,11 @@ export async function setAccountUnion(cfg, sender, account, signHash, union) {
   const waiting = await readPendingMove(cfg, account);
   if (waitsFor(waiting, union)) return finishMoveIfDue(cfg, sender, account);
   if (!(await hasFeeXlm(cfg, sender))) return false;
+  // 11 Dec: an account without a union moves to the new code at once, so it is updated before it names its union.
+  if (cfg.account_code && !(await readAccountUnion(cfg, account).catch(() => null))) {
+    await invokeContract({ cfg, source: sender, account, signHash, contractName: account, fn: 'upgrade',
+      args: [sv.bytes(Buffer.from(cfg.account_code, 'hex'))] }).catch(() => {});  // already on it, or refused: the plan 057 update stays
+  }
   await invokeContract({ cfg, source: sender, account, signHash, contractName: account, fn: 'set_union', args: [sv.address(union)] });
   return true;
 }
@@ -178,6 +183,12 @@ export async function ensureKeypadAccount(cfg, s, m) {
   const want = su?.union || cfg.union;
   if (!union && su?.sig && want) {
     const kind = (m.first_signer || m.signer).replace(/^0x/, '').length === 64 ? 'Ed25519' : 'P256';
+    // 11 Dec: her signed upgrade first, while the account has no union (applied at once, no wait).
+    if (su.upgrade && cfg.account_code) {
+      await invokeContract({ cfg, source: s.senderAddress, signHash: s.signHash, contractName: m.account, fn: 'upgrade',
+        args: [sv.bytes(Buffer.from(cfg.account_code, 'hex'))], auth: [upgradeEntry(m.account, cfg.account_code, { ...su, sig: su.upgrade }, kind)] })
+        .catch(() => {});  // signed for another code, or refused: the account stays on the old code (plan 057 update)
+    }
     await invokeContract({ cfg, source: s.senderAddress, signHash: s.signHash, contractName: m.account, fn: 'set_union',
       args: [sv.address(want)], auth: [unionEntry(m.account, want, su, kind)] });
     union = want;

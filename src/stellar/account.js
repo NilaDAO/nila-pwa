@@ -66,10 +66,9 @@ export function memberEntry(cfg, g, sig, exp, invocation, account = accountOf(cf
   }).toXDR('base64');
 }
 
-/** The member's own signed authorization of `account.set_union(union)` (member-owned accounts, 3 Nov), rebuilt from
- *  its parts: a keypad phone signs it with its device key and sends { nonce, exp, sig } (hex) through the node, and the
- *  leader's app submits it after creating the account. Base64 XDR. */
-export function unionEntry(account, union, { nonce, exp, sig }, kind = 'P256') {
+/** A member's own signed authorization of `fn(args)` on her account, rebuilt from its parts { nonce, exp, sig } (hex):
+ *  the help QR's join and the SMS-only one-time key carry them. Base64 XDR. */
+function ownEntry(account, fn, args, { nonce, exp, sig }, kind) {
   const hex = (h) => Buffer.from(String(h).replace(/^0x/, ''), 'hex');
   const n = hex(nonce);
   return new xdr.SorobanAuthorizationEntry({
@@ -79,8 +78,21 @@ export function unionEntry(account, union, { nonce, exp, sig }, kind = 'P256') {
     })),
     rootInvocation: new xdr.SorobanAuthorizedInvocation({
       function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(new xdr.InvokeContractArgs({
-        contractAddress: new Address(account).toScAddress(), functionName: 'set_union', args: [new Address(union).toScVal()] })),
+        contractAddress: new Address(account).toScAddress(), functionName: fn, args })),
       subInvocations: [],
     }),
   }).toXDR('base64');
 }
+
+/** The member's own signed authorization of `account.set_union(union)` (member-owned accounts, 3 Nov), rebuilt from
+ *  its parts: a keypad phone signs it with its device key and sends { nonce, exp, sig } (hex) through the node, and the
+ *  leader's app submits it after creating the account. Base64 XDR. */
+export const unionEntry = (account, union, parts, kind = 'P256') =>
+  ownEntry(account, 'set_union', [new Address(union).toScVal()], parts, kind);
+
+/** 11 Dec: her signed `account.upgrade(code)` from the same join, sent right after `create` and before `set_union`: an
+ *  account without a union moves to the new code at once (no wait), so a new member starts on it. Its nonce is the
+ *  join's with the last bit flipped (two entries of one account need two nonces). */
+export const upgradeNonce = (nonce) => String(nonce).replace(/.$/, (c) => (parseInt(c, 16) ^ 1).toString(16));
+export const upgradeEntry = (account, code, { nonce, exp, sig }, kind = 'P256') =>
+  ownEntry(account, 'upgrade', [nativeToScVal(Buffer.from(code, 'hex'), { type: 'bytes' })], { nonce: upgradeNonce(nonce), exp, sig }, kind);
