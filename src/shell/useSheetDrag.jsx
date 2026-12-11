@@ -11,6 +11,8 @@ const KEEP = 72;   // px of the card that stay on screen when lowered
 let lastLow = false;
 let tabLow = false;
 export const keepLowOnTab = () => { tabLow = lastLow; };
+// 11 Dec: the next card opens all the way down (G2's name chip closed: Members with the map in view).
+export const openNextLow = () => { tabLow = true; };
 
 /** resetKey: when it changes the card comes back up (CP10: a picked area). startLow: the card opens lowered (A1 coming
  *  back to the state it was left in, map-central trial). want: true/false moves the card down/up from the screen. */
@@ -134,6 +136,8 @@ export default function useSheetDrag(onLowered, resetKey, startLow, want, wantKe
     const d = drag.current; drag.current = null; setMoving(false);
     if (!d) return;
     if (!d.moved) { setLow(off < 24); return; }                // a tap toggles
+    // 11 Dec (executive decision): dragged down a fifth of the screen or more, it goes all the way down.
+    if (off - d.off >= window.innerHeight * 0.2) { setLow(true); return; }
     // Released: to the nearest stop — up, half open (when there is one) or down.
     const m = midOff();
     const stops = m == null ? [0, d.max] : [0, m, d.max];

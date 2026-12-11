@@ -8,6 +8,7 @@
 import BorderMap from '../border/BorderMap';
 import { useBorderClient, useBorderJob } from '../border/hooks';
 import { useEffect, useMemo, useState } from 'react';
+import { openNextLow } from '../shell/useSheetDrag';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import QRCode from 'qrcode';
 import { Keypair } from '@stellar/stellar-sdk';
@@ -167,7 +168,12 @@ export default function MemberStatus({ id, go }) {
   const office = useUnionOffice();           // where Route to the field starts without a GPS fix (3 Dec)
   // 3 Dec: G2's map is the Members map focused on her land, with the Members legend (shared, MapLegend) and its chips.
   const [legend, setLegend] = useMapLegend('members');
-  const focused = useLeaderMap(legend, Math.round(window.innerHeight * 0.62), true, found?.key || null);
+  // 11 Dec (executive decision): her name on the map's chip with an X (the card's header row has no title): the X goes to
+  // Members with its card all the way down, the map in view.
+  const book = useContactBook();
+  const name = m ? (m.address && book.data?.names.get(m.address)?.name) || m.label : null;
+  const focused = useLeaderMap(legend, Math.round(window.innerHeight * 0.62), true, found?.key || null, null,
+    name ? { text: name, onClose: () => { g2Return.on = false; openNextLow(); go('members'); } } : null);
   // Members opened from here (back, or a tap on her land) opens half way, as this card (3 Dec). Set while G2 is open:
   // Members reads it as it first renders, before G2's own clean-up would run. A tap on the tab bar clears it.
   useEffect(() => { g2Return.on = true; }, []);
@@ -184,7 +190,6 @@ export default function MemberStatus({ id, go }) {
   const [helpError, setHelpError] = useState();
   const helpUntil = useSessionUntil(m?.address);
   // The header shows the full name from the leaders' contact book when this phone can read it (15 Nov).
-  const book = useContactBook();
   const borderApi = useBorderClient();
   // Sign later (plan 050): a member mapped without her phone holds her title on a keyless placeholder (G…, not a smart
   // account) until her QR is scanned. A keypad member's is moved when her phone is set up, not by a scan.
@@ -367,7 +372,7 @@ export default function MemberStatus({ id, go }) {
     return <RouteToField fields={routeFields} office={office} onBack={() => setStep()} />;
   }
   return (
-    <MapCard full={false} map={map} tools={onUnionMap ? <LegendChips legend={legend} onChange={setLegend} /> : undefined} toolsEnd={onUnionMap ? <StyleSwitch /> : undefined} header={{ title: (m.address && book.data?.names.get(m.address)?.name) || m.label, onBack: back, onSettings: () => go('settings'), busy: refreshing,
+    <MapCard full={false} map={map} tools={onUnionMap ? <LegendChips legend={legend} onChange={setLegend} /> : undefined} toolsEnd={onUnionMap ? <StyleSwitch /> : undefined} header={{ title: onUnionMap ? '' : name, onBack: back, onSettings: () => go('settings'), busy: refreshing,
       onRefresh: refresh }}
       style={{ fontFamily: FONT, color: C.text, fontSize: 14, lineHeight: 1.5 }}>
       {/* The card's 22 px side padding (MapCard takes the sheet's padding back for screens with cards of their own). */}

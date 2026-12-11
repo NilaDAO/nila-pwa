@@ -17,6 +17,7 @@ import { Page } from '../border/SendLocation';
 import { clearDemoNew } from './AfterCode';
 import { anim, btnDisabled, btnPrimary, btnSecondary } from './RegFrame';
 import { unionChoices, useRoughLocation, useUnions } from '../union/directory';
+import ClearButton from '../shell/ClearButton';
 
 // Today's one union (the Polygon registry's entry, src/components/Forms/memberUnion.js). DESIGN GAP: from the node.
 const UNIONS = [{ name: 'Mother Theresa Union', rep: 'Mrs. Rosalie Susairaj', polygon: '0xF18E4966731bD6D3a56c1eb23Da7C708c9C48070',
@@ -134,9 +135,12 @@ export function UnionStep({ union, evm, onDone }) {
   return (
     <Page title="Select a union" info="Select a reputable union in your area that offers financial services tailored to your needs as a farmer. Go to settings to switch unions.">
       {choices.length > SEARCH_FROM && (
-        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name" aria-label="Search unions by name"
-          style={{ height: 44, borderRadius: 12, border: 0, background: '#1F2733', color: '#F1F5F9', fontFamily: 'inherit', fontSize: 14,
-            padding: '0 16px', boxSizing: 'border-box', width: '100%' }} />
+        <div style={{ display: 'flex', gap: 8 }}>
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name" aria-label="Search unions by name"
+            style={{ height: 44, borderRadius: 12, border: 0, background: '#1F2733', color: '#F1F5F9', fontFamily: 'inherit', fontSize: 14,
+              padding: '0 16px', boxSizing: 'border-box', flex: 1, minWidth: 0 }} />
+          {query && <ClearButton label="Clear the search" onClick={() => setQuery('')} />}
+        </div>
       )}
       <div role="radiogroup" aria-label="Unions" style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: '45vh', overflowY: 'auto' }}>
         {shown.map((u) => <Choice key={u.stellar} icon={<UnionIcon />} checked={pick?.stellar === u.stellar} onClick={() => setPicked(u.stellar)}

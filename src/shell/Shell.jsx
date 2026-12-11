@@ -164,7 +164,7 @@ export default function Shell({ leader }) {
     add: (id, l) => setLooks((m) => new Map(m).set(id, l)),
     remove: (id) => setLooks((m) => { const n = new Map(m); n.delete(id); return n; }),
   }), []);
-  const look = [...looks.values()].reduce((a, l) => ({ flush: a.flush || l.flush, clear: a.clear || l.clear, through: a.through || l.through }), {});
+  const look = [...looks.values()].reduce((a, l) => ({ flush: a.flush || l.flush, clear: a.clear || l.clear, through: a.through || l.through, noBar: a.noBar || l.noBar }), {});
   useEffect(loadInter, []);
   // The page behind the app is the gradient's top colour, so a scroll past either end never shows a white bar.
   useEffect(() => {
@@ -288,7 +288,7 @@ export default function Shell({ leader }) {
         <Fragment key={view}>{body}</Fragment>
         {leader && <KeypadAccounts />}
         {!leader && <KeepMyNumber />}
-        <BottomTabBar tabs={tabs} active={active} onSelect={(v) => { keepLowOnTab(); resetA1Scroll(); resetLegend(v); if (v === 'members') halfFrom(active); go(v); }} />
+        {!look.noBar && <BottomTabBar tabs={tabs} active={active} onSelect={(v) => { keepLowOnTab(); resetA1Scroll(); resetLegend(v); if (v === 'members') halfFrom(active); go(v); }} />}
       </div>
     </MapStage>
     </ShellLookCtx.Provider>
