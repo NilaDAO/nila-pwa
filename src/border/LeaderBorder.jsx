@@ -223,9 +223,7 @@ function NoneFitCard({ onClick, disabled }) {
 /** L3: pick a shape for one field; Accept locks it, the None fit card draws it again. */
 function Check({ job, n, onDone, onBack }) {
   const f = job.fields.find((x) => x.n === n);
-  // 11 Dec: the accepted shape as the node cut it (tile, area, map), the others as offered.
-  const asCut = f ? shapeFor(f) : null;
-  const shapes = [...(f?.shapes || [])].map((x) => (asCut?.cutout && x.id === asCut.id ? asCut : x)).sort((a, b) => a.score - b.score);
+  const shapes = [...(f?.shapes || [])].sort((a, b) => a.score - b.score);
   const start = f?.accepted || job.plan?.[String(n)] || shapes[0]?.id;
   const [sel, setSel] = useState(start);
   const [soil, setSoil] = useState(0);   // 13 Nov: picked with the shape; a field accepted before keeps its own
