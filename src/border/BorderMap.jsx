@@ -41,7 +41,8 @@ const G_OPTIONS = { mapTypeId: 'satellite', disableDefaultUI: true, zoomControl:
   clickableIcons: false, mapId: '81119d6581b9e7e7a739d081' };   // 3 Dec: as AreaMap (satellite is the same under any style)
 
 /** Google: the same drawing rules as below, on the satellite map. */
-function GoogleBorderMap({ fields = [], plan = {}, active, shapeOverride, drawing, onField, others = [], red = {}, height = 360, fitBottom, plots = [], plotOn, onPlot, soils = {} }) {
+// cut (11 Dec): Split's line [[lng, lat], [lng, lat]], dashed in the accent.
+function GoogleBorderMap({ fields = [], plan = {}, active, shapeOverride, drawing, onField, others = [], red = {}, height = 360, fitBottom, plots = [], plotOn, onPlot, soils = {}, cut = null }) {
   const map = useRef(null);
   const drawn = useRef([]);
   const fitKey = useRef();
@@ -57,6 +58,8 @@ function GoogleBorderMap({ fields = [], plan = {}, active, shapeOverride, drawin
       path: [{ lat: a[0], lng: a[1] }, { lat: b[0], lng: b[1] }], strokeColor: GREY, strokeOpacity: 0.8, strokeWeight: 1.5 }))));
     Object.values(red).forEach((geo) => drawn.current.push(new g.Polygon({ map: m, paths: gpaths(geo), clickable: false,
       strokeColor: RED, strokeOpacity: 1, strokeWeight: 2, fillColor: RED, fillOpacity: 0.4 })));
+    if (cut) drawn.current.push(new g.Polyline({ map: m, path: cut.map(([lng, lat]) => ({ lat, lng })), strokeOpacity: 0, clickable: false, zIndex: 5,
+      icons: [{ icon: { path: 'M 0,-1 0,1', strokeOpacity: 1, strokeColor: C.accent, strokeWeight: 3, scale: 3 }, offset: '0', repeat: '12px' }] }));
     fields.forEach((f) => {
       const on = f.n === active;
       const shape = drawing && f.state === 'drawing' ? null
@@ -127,7 +130,7 @@ function GoogleBorderMap({ fields = [], plan = {}, active, shapeOverride, drawin
 }
 
 /** Leaflet + Esri: only when Google Maps cannot load. */
-function LeafletBorderMap({ fields = [], plan = {}, active, shapeOverride, drawing, onField, others = [], red = {}, height = 360, plots = [], plotOn, onPlot, soils = {} }) {
+function LeafletBorderMap({ fields = [], plan = {}, active, shapeOverride, drawing, onField, others = [], red = {}, height = 360, plots = [], plotOn, onPlot, soils = {}, cut = null }) {
   const ready = useLeaflet();
   const box = useRef();
   const map = useRef();
@@ -152,6 +155,7 @@ function LeafletBorderMap({ fields = [], plan = {}, active, shapeOverride, drawi
     const focus = [];
     others.forEach((o) => hatch(o.geometry).forEach((seg) => L.polyline(seg, { color: GREY, weight: 1.5, opacity: 0.8, interactive: false }).addTo(g)));
     Object.values(red).forEach((geo) => L.geoJSON(geo, { style: { color: RED, weight: 2, fillColor: RED, fillOpacity: 0.4 }, interactive: false }).addTo(g));
+    if (cut) L.polyline(cut.map(([lng, lat]) => [lat, lng]), { color: C.accent, weight: 3, dashArray: '6 6', interactive: false }).addTo(g);
     fields.forEach((f) => {
       const on = f.n === active;
       const shape = drawing && f.state === 'drawing' ? null
@@ -191,7 +195,7 @@ function LeafletBorderMap({ fields = [], plan = {}, active, shapeOverride, drawi
       const b = focus.length ? focus.reduce((a, x) => a.extend(x), L.latLngBounds(focus[0].getSouthWest(), focus[0].getNorthEast())) : g.getBounds();
       m.fitBounds(b, { padding: [32, 32], maxZoom: 18 });
     }
-  }, [ready, fields, plan, active, shapeOverride, drawing, onField, plots, plotOn, onPlot, JSON.stringify(soils), others, red]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ready, fields, plan, active, shapeOverride, drawing, onField, plots, plotOn, onPlot, JSON.stringify(soils), others, red, JSON.stringify(cut)]); // eslint-disable-line react-hooks/exhaustive-deps
   return <div ref={box} style={{ height, width: '100%', background: '#25361f' }} aria-label="Satellite map with field shapes" />;
 }
 
