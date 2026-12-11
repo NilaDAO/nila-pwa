@@ -311,7 +311,7 @@ function CashNeeded({ cash, members, bring }) {
 
 // Ready to pick up row backgrounds (11 Dec): covered by the cash at the office / by the brings asked / not covered.
 // Nila tokens (nila-design tokens.json): accent, gold, coral, as a tint.
-const TONE = { ok: `${C.accent}29`, soon: `${C.gold}2e`, short: `${C.coral}2e` };
+const TONE = { ok: `${C.accent}59`, soon: `${C.gold}66`, short: `${C.coral}66` };
 
 // When each member was last messaged from this phone (11 Dec): key → { at, how }, kept on the phone only.
 const SENT_KEY = 'nila.readyNotice.sent';
@@ -439,7 +439,7 @@ function ReadyList({ members, api, cash }) {
             return (
               <button key={m.key} type="button" disabled={!can} onClick={() => setPicked((p) => ({ ...p, [m.key]: !p[m.key] }))}
                 aria-pressed={on} aria-label={`${m.label}${can ? '' : ': no number and no notifications'}`}
-                style={{ ...rowS, ...rowSt, border: 0, background: 'none', padding: 0, fontFamily: FONT, fontSize: 'inherit', cursor: can ? 'pointer' : 'default', textAlign: 'left', width: '100%' }}>
+                style={{ ...rowS, ...rowSt, border: 0, background: TONE[r.tone], padding: '0 10px', fontFamily: FONT, fontSize: 'inherit', cursor: can ? 'pointer' : 'default', textAlign: 'left', width: '100%' }}>
                 <span aria-hidden="true" style={{ width: 20, height: 20, borderRadius: R.round, flexShrink: 0, boxSizing: 'border-box',
                   border: `2px solid ${!reach ? C.raised : can ? (on ? C.accent : C.text) : C.raised}`, background: on ? C.accent : 'transparent' }} />
                 {name}
