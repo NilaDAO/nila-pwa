@@ -331,6 +331,10 @@ function ReadyList({ members, api, cash }) {
   const [picked, setPicked] = useState({});
   const [reach, setReach] = useState(null);   // key → { how: 'sms' | 'push' | '', text }
   const [confirm, setConfirm] = useState(false);
+  // The pick-up day and time (11 Dec, executive decision): set on the confirm, tomorrow 10:00 to start.
+  const [when, setWhen] = useState(() => { const d = new Date(Date.now() + 86400e3); d.setHours(10, 0, 0, 0);
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16); });
+  const whenText = when ? new Date(when).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
   const [sentAt, setSentAt] = useState(readSent);
   const [sending, setSending] = useState(false);
   const [note, setNote] = useState('');
@@ -360,7 +364,7 @@ function ReadyList({ members, api, cash }) {
     const items = list.filter((r) => picked[r.m.key]).map(item);
     setSending(true); setNote('');
     try {
-      const r = await api.readyNotice(items, true);
+      const r = await api.readyNotice(items, true, whenText);
       const byKey = Object.fromEntries(list.map((x) => [keyOf(item(x)), x.m.key]));
       const next = { ...readSent() };
       for (const x of r.items) if (x.sent && byKey[keyOf(x)]) next[byKey[keyOf(x)]] = { at: Date.now(), how: x.how };
@@ -400,10 +404,15 @@ function ReadyList({ members, api, cash }) {
         const sel = list.filter((r) => picked[r.m.key]).map((r) => reach?.[keyOf(item(r))] || {});
         const sms = sel.filter((x) => x.how === 'sms').length;
         const push = sel.filter((x) => x.how === 'push').length;
-        const example = sel.find((x) => x.text)?.text || '';
+        const example = (sel.find((x) => x.text)?.text || '').replace(/ (before [^.]*)?\.$/, whenText ? ` on ${whenText}.` : '$&');
         return (
-          <ConfirmCard title={`Message ${sel.length} member${sel.length > 1 ? 's' : ''}?`} ok="Send message" onCancel={() => setConfirm(false)}
+          <ConfirmCard title={`Message ${sel.length} member${sel.length > 1 ? 's' : ''}?`} ok="Send message" okDisabled={!when} onCancel={() => setConfirm(false)}
             onOk={() => { setConfirm(false); send(); }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 6, color: C.muted }}>
+              <span>Pick up on</span>
+              <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)}
+                style={{ height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, colorScheme: 'dark', fontFamily: FONT, fontSize: 16, padding: '0 12px' }} />
+            </label>
             <span style={{ color: C.muted }}>{[sms && `${sms} by SMS`, push && `${push} by notification (only shown if the phone has them on)`].filter(Boolean).join(', ')}. For example:</span>
             <span style={{ background: C.raised, borderRadius: 12, padding: '10px 12px', lineHeight: 1.4 }}>{example}</span>
           </ConfirmCard>
