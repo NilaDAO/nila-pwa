@@ -6,7 +6,7 @@
 // DESIGN GAPs: "Member contributions" and the fund total have no formula in the design (see useUnionBook); no
 // waiting cash-outs list (executive decision 20 Oct: the leader scans her code when she comes); LP names are
 // short addresses; "Take a tour" is not built; the cash tasks the board leaves to L1 are listed below the cards.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNilaSigner } from '../wallet/signer';
 import { useStellarConfig } from '../stellar/hooks';
@@ -233,19 +233,22 @@ function useCountdown(ts) {
 
 /** Ask LPs to bring cash (31 Oct): a union that sees it will be short posts a Bring itself, at most what the union's USDC
  *  can serve (less the Bring already open), merged into an open Bring by the contract. */
-function AskBring() {
+function AskBring({ initial }) {
   const offers = useUnionOffers().data || [];
   const room = useBringRoom().data || 0;
   const { tx, post } = usePost();
   const asked = offers.filter((o) => o.kind === BRING && o.state <= 1).reduce((t, o) => t + o.inr, 0);
   const max = Math.max(0, Math.floor(room) - asked);
-  const [amount, setAmount] = useState(0);
+  const [amount, setAmount] = useState(initial || 0);
   const a = Math.min(amount, max);
+  // 11 Dec: opened with an amount (#/cash/bring/<rupees>): scrolled into view.
+  const here = useRef(null);
+  useEffect(() => { if (initial) here.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, [initial]);
   // Over the whole app (a fixed screen inside the map card stays inside it).
   if (tx.status !== 'idle') return createPortal(<TxScreens tx={tx} onClose={() => { tx.reset(); setAmount(0); }} onRetry={() => tx.retry()} />, document.body);
   return (
     <>
-      <span style={{ fontWeight: 700 }}>Ask LPs to bring cash</span>
+      <span ref={here} style={{ fontWeight: 700 }}>Ask LPs to bring cash</span>
       <Stepper value={a} set={setAmount} max={max} />
       {asked > 0 && <span style={{ color: C.muted }}>{inr(asked)} is asked from LPs already.</span>}
       <button type="button" disabled={!a || !tx.ready} style={{ ...primary, opacity: !a || !tx.ready ? 0.5 : 1 }} onClick={() => post(BRING, a)}>Ask LPs to bring {inr(a)}</button>
@@ -295,7 +298,7 @@ function CashCard({ cash }) {
   );
 }
 
-export default function CashBoard({ settle, onScanLp, tasks }) {
+export default function CashBoard({ settle, bring, onScanLp, tasks }) {
   const api = usePlanClient();
   const cashQ = useUnionCash();
   const roomQ = useDeskRoom();
@@ -378,7 +381,7 @@ export default function CashBoard({ settle, onScanLp, tasks }) {
             <Row k="Room for more cash" v={room ? inr(room.room) : roomWait} accent />
           </div>
         </section>
-        <CashAhead api={api} cash={cash} style={card}><AskBring /></CashAhead>
+        <CashAhead api={api} cash={cash} style={card}><AskBring initial={bring} /></CashAhead>
         <CashCard cash={cash} />
         {tasks}
       </div>

@@ -97,7 +97,7 @@ export function checkRows(c, cash, hours, caps = capsFor(c)) {
   const short = c.onHand === null ? 0 : cash - c.onHand;
   return [
     ['Cash on hand', c.onHand === null ? 'Not loaded' : short > 0 ? { cross: `₹${Math.round(c.onHand).toLocaleString('en-IN')}` } : OK, short > 0],
-    ['Seed and machine stock', c.hoursCap === null ? 'Not loaded' : hours <= caps.hours ? OK : `${(Math.floor(caps.hours / 10) / 10).toFixed(1)} tractor acres at most`, c.hoursCap !== null && hours > caps.hours],
-    ['Loan limit of the union', cash <= caps.cash ? OK : `₹${Math.round(caps.cash).toLocaleString('en-IN')} at most`, cash > caps.cash],
+    ['Seed and machine stock', c.hoursCap === null ? 'Not loaded' : hours <= caps.hours ? OK : `${(Math.floor(caps.hours / 10) / 10).toFixed(1)} tractor acres`, c.hoursCap !== null && hours > caps.hours],
+    ['Loan limit of the union', cash <= caps.cash ? OK : `₹${Math.round(caps.cash).toLocaleString('en-IN')}`, cash > caps.cash],
   ];
 }

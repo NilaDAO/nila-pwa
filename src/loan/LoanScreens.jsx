@@ -329,7 +329,10 @@ export function LeaderLoan({ initial }) {
     ...(notCovered > 0 ? ['Your union lacks investment to cover the full amount.'] : []),
     ...blockedNoGate,
     // A bring is only promised when the LPs can bring something (18 Nov: it said "bring ₹0").
-    ...(rows[0]?.[2] ? [cfg?.anchor_url && gap > 0 ? `Not enough cash at the office: your LPs are asked to bring ${inr(gap)} when you ${mine ? 'get the cash' : 'show the QR'}.` : 'Not enough cash at the office for this crop agreement yet.'] : []),
+    // 11 Dec: the leader asks the LPs from the Cash screen (here a link to it with the amount filled in).
+    ...(rows[0]?.[2] ? [cfg?.anchor_url && gap > 0
+      ? <>Create a 'Bring cash' request on the Cash screen, or <a href={`#/cash/bring/${gap}`} style={{ color: C.text, textDecoration: 'underline' }}>tap here</a>.</>
+      : 'Not enough cash at the office for this crop agreement yet.'] : []),
     ...(checks.isError ? ['Could not read the union. Try again.'] : []),
     ...(noPhotos ? ['The photos were not saved, so the cash was not recorded. Count again.'] : []),
     ...(error ? [error] : []),
@@ -446,7 +449,7 @@ export function LeaderLoan({ initial }) {
         )}
       </Card>
       {/* 18 Nov: the notes in the info panel above the bar, which slides out while the card is lowered (as registration). */}
-      {notes.length > 0 && <InfoFooter text={notes.map((n) => <span key={n} style={{ display: 'block' }}>{n}</span>)} onClose={() => { setError(undefined); setNoPhotos(false); }} />}
+      {notes.length > 0 && <InfoFooter text={notes.map((n, i) => <span key={i} style={{ display: 'block' }}>{n}</span>)} onClose={() => { setError(undefined); setNoPhotos(false); }} />}
     </MapCard>
   );
 }
