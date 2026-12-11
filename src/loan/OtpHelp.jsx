@@ -14,6 +14,7 @@ import { useUnionInfo } from '../shell/SettingsParts';
 import { usePlanClient } from '../plan/hooks';
 import { useUnionMembers } from '../leader/unionMembers';
 import CodeBoxes from '../shell/CodeBoxes';
+import { InfoFooter } from '../plan/ActivePlan';
 
 const hex = (h) => Uint8Array.from(h.match(/../g), (x) => parseInt(x, 16));
 const b64 = (sig) => btoa(String.fromCharCode(...new Uint8Array(sig)));
@@ -70,14 +71,17 @@ export default function OtpHelp({ row, member, onBack, onStarted }) {
 
 /** The code's line, field and button, without a card (11 Dec: also inline on the crop agreement screen). The code goes
  *  out when it shows. */
-export function OtpFields({ row, member, onStarted, action = 'Act for the member' }) {
+// 11 Dec: its messages (wrong code, expired) go to the info bar above the bottom bar, never into the card: `onError`
+// hands them to the screen's own bar (the crop agreement screen's notes); without it this shows its own bar.
+export function OtpFields({ row, member, onStarted, action = 'Act for the member', onError }) {
   const api = useKeypadClient();
   const leaderName = useUnionInfo()?.rep;
   const s = useNilaSigner();
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState();
-  const run = async (f) => { setBusy(true); setError(undefined); try { await f(); } catch (e) { setError(e.message); } finally { setBusy(false); } };
+  const say = (m) => (onError ? onError(m) : setError(m));
+  const run = async (f) => { setBusy(true); say(undefined); try { await f(); } catch (e) { say(e.message); } finally { setBusy(false); } };
   const send = () => run(async () => { await api.otpSend(row.id, leaderName); setCode(''); });
   useEffect(() => {
     if (!row || !api) return;
@@ -98,7 +102,7 @@ export function OtpFields({ row, member, onStarted, action = 'Act for the member
       <CodeBoxes value={code} onChange={setCode} />
       <button type="button" disabled={busy || code.length !== 6} onClick={open} style={{ ...btn, ...(busy || code.length !== 6 ? off : {}) }}>{busy ? 'One moment…' : action}</button>
       <button type="button" disabled={busy} onClick={send} style={link}>Send a new code</button>
-      {error && <p style={{ color: C.coral }}>{error}</p>}
+      {error && <InfoFooter tone="warn" text={error} onClose={() => setError(undefined)} />}
     </>
   );
 }

@@ -438,7 +438,7 @@ export function LeaderLoan({ initial }) {
               </label>
             )}
             {!needsInvest && (
-              <SmsCode member={mine || helping ? null : sel?.ft?.member} off={(sel.share?.permit && !dropped.manure && !more && !permitSeen) || !checks.data || checks.data.unknown || blocked.length > 0 || (!cash && !hours) || (more && !hours) || cash > caps.cash || hours > caps.hours} onStart={askBring} onStarted={() => setOwn(true)}>
+              <SmsCode member={mine || helping ? null : sel?.ft?.member} off={(sel.share?.permit && !dropped.manure && !more && !permitSeen) || !checks.data || checks.data.unknown || blocked.length > 0 || (!cash && !hours) || (more && !hours) || cash > caps.cash || hours > caps.hours} onStart={askBring} onStarted={() => setOwn(true)} onError={setError}>
                 <Primary disabled={(sel.share?.permit && !dropped.manure && !more && !permitSeen) || !checks.data || checks.data.unknown || blocked.length > 0 || (!cash && !hours) || (more && !hours) || cash > caps.cash || hours > caps.hours} onClick={mine || helping ? async () => { if (await askBring()) setOwn(true); } : go}>{more ? (mine ? 'Add the machine work' : helping ? 'Add the machine work for the member' : "Scan the member's QR") : mine ? 'Get cash and vouchers' : helping ? 'Use it for the member' : "Scan the member's QR"}</Primary>
               </SmsCode>
             )}
@@ -456,11 +456,11 @@ export { default as MemberScan } from './HelpQr';
 
 /** 11 Dec: an SMS-only member has no QR: on this same screen the button sends her a code, then the code's field and
  *  button take its place. Any other member: the button given (her QR). */
-function SmsCode({ member, off, onStart, onStarted, children }) {
+function SmsCode({ member, off, onStart, onStarted, onError, children }) {
   const row = useOtpMember(member);
   const [open, setOpen] = useState(false);
   if (!row?.sms) return children;
-  if (open) return <><Line /><OtpFields row={row} member={member} onStarted={onStarted} action="Sign the agreement" /></>;
+  if (open) return <><Line /><OtpFields row={row} member={member} onStarted={onStarted} onError={onError} action="Sign the agreement" /></>;
   return <Primary disabled={off} onClick={async () => { if (await onStart()) setOpen(true); }}>Send a code to the member</Primary>;
 }
 
