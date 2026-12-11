@@ -32,6 +32,7 @@ import { useUnionMembers } from './unionMembers';
 import { timeLeft } from '../shell/timeLeft';
 import { InfoFooter } from '../plan/ActivePlan';
 import { LANGS, useCropLang } from '../plan/cropNames';
+import { useContactBook } from '../union/hooks';
 import { ConfirmCard } from '../shell/SettingsParts';
 
 const U = 10_000_000n;
@@ -324,6 +325,7 @@ const readSent = () => { try { return JSON.parse(localStorage.getItem(SENT_KEY))
  *  sends a notification to her phone if she has them on (it cannot see whether it shows); a member it can reach
  *  neither way has a grey circle. */
 function ReadyList({ members, api, cash }) {
+  const book = useContactBook().data;
   const [order, setOrder] = useState('');   // '': as the members list; 'most': small amounts first; 'first': earliest window first
   const offers = useUnionOffers().data || [];
   const asked = offers.filter((o) => o.kind === BRING && o.state <= 1).reduce((t, o) => t + o.inr, 0);
@@ -354,7 +356,9 @@ function ReadyList({ members, api, cash }) {
   // the brings asked from LPs cover the rest, red beyond.
   let run = 0;
   for (const r of list) { run += r.total; r.tone = run <= cash.atHand ? 'ok' : run <= cash.atHand + asked ? 'soon' : 'short'; }
-  const item = (r) => ({ account: r.m.address || '', title_id: r.m.titleId != null ? Number(r.m.titleId) : null, amount: Math.floor(r.total),
+  // 11 Dec (executive decision): the number in the leader's contact book goes with the request, so a member the node
+  // has no number for still gets an SMS; the node uses it for this message only and stores nothing.
+  const item = (r) => ({ phone: (r.m.address && book?.names.get(r.m.address)?.phone) || '', account: r.m.address || '', title_id: r.m.titleId != null ? Number(r.m.titleId) : null, amount: Math.floor(r.total),
     by: Number.isFinite(r.last) ? new Date(r.last * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '' });
   const keyOf = (it) => `${it.account}|${it.title_id}`;
   const openPick = async () => {
