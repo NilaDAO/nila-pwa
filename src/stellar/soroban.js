@@ -262,3 +262,32 @@ export async function signAuthFor({ cfg, source, signer, signHash, contractName,
   return signed.toXDR('base64');
 }
 
+
+// Plan 057 (11 Dec): about 7 days of ledgers (5 s each) for a signed update to wait for its recovery and the union's wait.
+const UPDATE_LEDGERS = 7 * 24 * 720;
+
+/** Plan 057: `account.upgrade(cfg.account_code)` for a member's smart account, signed with the key a recovery is about
+ *  to make its signer (`sign(payload)` → 64 bytes, of `kind` 'Ed25519' or 'P256'). The smart account checks a signature
+ *  when the call runs, so the node can send it once the recovery is done. Only this call, nothing under it. Base64
+ *  XDR, or '' while the node has no new code set (or no smart account). */
+export async function signedUpdate(cfg, account, sign, kind) {
+  const code = cfg?.account_code;
+  if (!code || !/^C[A-Z2-7]{55}$/.test(account || '')) return '';
+  const until = (await server(cfg).getLatestLedger()).sequence + UPDATE_LEDGERS;
+  const nonce = BigInt.asIntN(64, BigInt(`0x${Buffer.from(crypto.getRandomValues(new Uint8Array(8))).toString('hex')}`));
+  const invocation = new xdr.SorobanAuthorizedInvocation({
+    function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(new xdr.InvokeContractArgs({
+      contractAddress: new Address(account).toScAddress(), functionName: 'upgrade',
+      args: [nativeToScVal(Buffer.from(code, 'hex'), { type: 'bytes' })] })),
+    subInvocations: [],
+  });
+  const entry = new xdr.SorobanAuthorizationEntry({
+    credentials: xdr.SorobanCredentials.sorobanCredentialsAddress(new xdr.SorobanAddressCredentials({
+      address: new Address(account).toScAddress(), nonce: xdr.Int64.fromString(nonce.toString()),
+      signatureExpirationLedger: 0, signature: xdr.ScVal.scvVoid() })),
+    rootInvocation: invocation,
+  });
+  const signed = await authorizeEntry(entry, async (_preimage, payload) => ({
+    signatureScVal: signatureVal(kind, await sign(payload)), address: account }), until, cfg.passphrase, account);
+  return signed.toXDR('base64');
+}

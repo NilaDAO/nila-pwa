@@ -80,7 +80,10 @@ export function OtpFields({ row, member, onStarted, action = 'Act for the member
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState();
-  const say = (m) => (onError ? onError(m) : setError(m));
+  // Plan 057: the node writes a time as <t:unix>; shown in this phone's clock.
+  const local = (m) => (typeof m === 'string' ? m.replace(/<t:(\d+)>/g, (_x, t) => new Date(Number(t) * 1000)
+    .toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })) : m);
+  const say = (m) => (onError ? onError(local(m)) : setError(local(m)));
   const run = async (f) => { setBusy(true); say(undefined); try { await f(); } catch (e) { say(e.message); } finally { setBusy(false); } };
   const send = () => run(async () => { await api.otpSend(row.id, leaderName); setCode(''); });
   useEffect(() => {

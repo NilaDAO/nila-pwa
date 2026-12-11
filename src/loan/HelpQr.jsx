@@ -11,13 +11,29 @@ import MapCard from '../shell/MapCard';
 import { C, FONT } from '../shell/tokens';
 import { NoteBar, QrCircle } from './AssetParts';
 import { AddressCopy, qrCard } from '../shell/WalletQr';
+import { LEADER_HELPS, useSignsHere } from '../wallet/signsHere';
 
 // As MyShares' assisted() (not imported: MyShares imports this file).
 const assisted = () => { try { return localStorage.getItem('nila.mode') !== 'self'; } catch { return true; } };
 
 /** `note`: what the leader will do (repay, invest, collect…); `onBack` when opened from a page (not the Scan tab). */
 /** `withPolygon`: carry her Polygon address in any mode (the no-title card, 3 Nov), so a leader can add her (L14). */
-export default function HelpQr({ note, onBack, withPolygon = false, union } = {}) {
+export default function HelpQr(props = {}) {
+  // Plan 057: this phone's key is no longer her smart account's signer (e.g. recovered to an SMS key): no QR.
+  if (useSignsHere() === false) return <LeaderHelps onBack={props.onBack} />;
+  return <HelpQrShown {...props} />;
+}
+
+function LeaderHelps({ onBack }) {
+  return (
+    <MapCard header={{ title: 'Your QR', onBack, onSettings: () => { window.location.hash = '#/settings'; } }}
+      style={{ padding: '0 8px', fontFamily: FONT, color: C.text, display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <section aria-label="Help QR" style={qrCard}><span style={{ fontSize: 16, fontWeight: 700 }}>{LEADER_HELPS}</span></section>
+    </MapCard>
+  );
+}
+
+function HelpQrShown({ note, onBack, withPolygon = false, union } = {}) {
   const s = useNilaSigner();
   const { data: cfg } = useStellarConfig();
   const [qr, setQr] = useState();

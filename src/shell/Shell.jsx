@@ -55,6 +55,7 @@ import { CropIcon } from './icons';
 import { assisted } from '../loan/MyShares';
 import { usePlanClient } from '../plan/hooks';
 import { useUnionMembers } from '../leader/unionMembers';
+import { useSignsHere } from '../wallet/signsHere';
 
 const readTab = () => (window.location.hash.match(/^#\/(\w+)/) || [])[1];
 const readArg = () => (window.location.hash.match(/^#\/\w+\/(\w+)/) || [])[1];
@@ -179,18 +180,20 @@ export default function Shell({ leader }) {
   // fx_pool.id_checked is true for her account she is switched to self, once per account ('nila.mode.k1.<address>'),
   // so the Settings toggle back to assist still holds afterwards.
   const idCheck = useLpStatus();
+  // Plan 057: self mode only while this phone's key signs for her smart account (the chain decides, not the flag).
+  const signsHere = useSignsHere();
   const me = s?.stellarAddress;
   useEffect(() => {
     // Plan 053: a phone-key member stays in assist mode (the switch to a Privy key is not built yet).
-    if (leader || !me || !idCheck.data?.idChecked || s?.kind === 'P256') return;
+    if (leader || !me || !idCheck.data?.idChecked || s?.kind === 'P256' || signsHere === false) return;
     try {
       const k = `nila.mode.k1.${me}`;
       if (localStorage.getItem(k)) return;
       localStorage.setItem(k, '1');
       if (localStorage.getItem('nila.mode') !== 'self') { localStorage.setItem('nila.mode', 'self'); window.location.reload(); }
     } catch { /* private mode: stays in assist mode */ }
-  }, [leader, me, idCheck.data?.idChecked, s?.kind]);
-  const tabs = leader ? LEADER_TABS : assisted() ? ASSISTED_TABS : MEMBER_TABS;
+  }, [leader, me, idCheck.data?.idChecked, s?.kind, signsHere]);
+  const tabs = leader ? LEADER_TABS : assisted() || signsHere === false ? ASSISTED_TABS : MEMBER_TABS;
   const [view, setView] = useState(() => readTab() || 'assets');
   const [, setHash] = useState(window.location.hash);
   useEffect(() => {

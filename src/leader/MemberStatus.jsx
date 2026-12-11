@@ -14,7 +14,7 @@ import { Keypair } from '@stellar/stellar-sdk';
 import { CardButton, ConfirmCard, Text, useUnionInfo } from '../shell/SettingsParts';
 import PhoneField, { phoneOk, phoneValue } from '../register/PhoneField';
 import { useStellarConfig, useInvestment } from '../stellar/hooks';
-import { readContract, sv } from '../stellar/soroban';
+import { readContract, signedUpdate, sv } from '../stellar/soroban';
 import { PendingScreen, TxScreens, useSorobanTx } from '../stellar/TxStatus';
 import { usePendingApprovals, usePlanClient } from '../plan/hooks';
 import { C, FONT, R } from '../shell/tokens';
@@ -658,8 +658,11 @@ function PhoneStatus({ address, onScan, onCancel }) {
   // Recover on this phone (plan 054 §5): this leader's app recovers only after scanning the new phone's QR.
   const scan = r === 'needed' && wantsRecoverScan(k.id) && !!k.signer;
   if (r === 'pending') return <Row k="Recovery" v={<RecoveryTimer at={k.recovery.at} />} />;
+  // Plan 057: her smart account's update to the new code, after the recovery: the union's wait once more.
+  const upd = k?.recovery?.update;
+  if (upd?.state === 'moving' && upd.at) return <Row k="Account update" v={`Ready about ${new Date(upd.at * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`} />;
   // Plan 054: after Recover on this phone's SMS, the same two buttons as Join: the new phone's QR, or the code.
-  if (k && wantsRecoverScan(k.id) && (waiting || r === 'needed')) return <RecoverChoice k={k} onScan={onScan} onCancel={onCancel} />;
+  if (k && wantsRecoverScan(k.id) && (waiting || r === 'needed')) return <RecoverChoice k={k} account={address} onScan={onScan} onCancel={onCancel} />;
   // 6 Dec: not when her account already has a phone key and no recovery is under way (the link was never needed).
   if (waiting && !(hasPhoneKey && !k?.recovery?.state)) return <Row k="Phone" v="SMS sent · waiting for the new phone" />;
   if (r !== 'needed') return null;
@@ -680,9 +683,10 @@ function PhoneStatus({ address, onScan, onCancel }) {
  *  internet": the member reads out the SMS's code; this app makes a one-time key, the node registers its public key as
  *  the recovery's key (only for the right code), the existing recovery runs, and the private key is forgotten (it lives
  *  only in this call). The member is SMS only from then on. */
-function RecoverChoice({ k, onScan, onCancel }) {
+function RecoverChoice({ k, account, onScan, onCancel }) {
   const qc = useQueryClient();
   const api = useKeypadClient();
+  const { data: cfg } = useStellarConfig();
   const rec = useRecoverPhone(k.id);
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState('');
@@ -691,7 +695,11 @@ function RecoverChoice({ k, onScan, onCancel }) {
   const check = async () => {
     setBusy(true); setError(undefined);
     try {
-      await api.recoverKey(k.id, code, Keypair.random().publicKey());   // the private key is never kept
+      // Plan 057: the one-time key also signs the update of her smart account to the new code (the node sends it once
+      // the recovery made that key the signer); then the key is forgotten. Nothing to sign while no new code is set.
+      const once = Keypair.random();
+      const upgrade = await signedUpdate(cfg, k.account || account, async (p) => once.sign(Buffer.from(p)), 'Ed25519');
+      await api.recoverKey(k.id, code, once.publicKey(), upgrade);   // the private key is never kept
       await rec.mutateAsync();
       clearRecoverScan(k.id);
       qc.invalidateQueries({ queryKey: ['oracle', 'keypad', 'members'] });
