@@ -90,7 +90,7 @@ export default function OtpHelp({ row, member, onBack, onStarted }) {
       <p style={muted}>Nila sent a 6-digit code to the number ending {last4}.</p>
       <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} aria-label="Code"
         onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} style={field} />
-      <button type="button" disabled={busy || code.length !== 6} onClick={open} style={btn}>{busy ? 'One moment…' : 'Act for the member'}</button>
+      <button type="button" disabled={busy || code.length !== 6} onClick={open} style={{ ...btn, ...(busy || code.length !== 6 ? off : {}) }}>{busy ? 'One moment…' : 'Act for the member'}</button>
       <button type="button" disabled={busy} onClick={send} style={link}>Send a new code</button>
       {error && <p style={{ color: C.coral }}>{error}</p>}
     </DeskCard>
@@ -98,6 +98,8 @@ export default function OtpHelp({ row, member, onBack, onStarted }) {
 }
 
 const btn = { minHeight: 48, borderRadius: 9999, border: 0, background: C.accent, color: C.ink, fontWeight: 700, fontSize: 16, width: '100%' };
+// 11 Dec: the button looks off until the 6 digits are in (it was disabled, but looked the same).
+const off = { background: C.raised, color: C.muted, cursor: 'default' };
 const link = { minHeight: 44, border: 0, background: 'none', color: C.muted, fontSize: 14, width: '100%', textDecoration: 'underline' };
 const field = { minHeight: 48, borderRadius: 12, border: `1px solid ${C.raised}`, background: C.ink, color: C.text, fontSize: 24,
   letterSpacing: 8, textAlign: 'center', width: '100%', boxSizing: 'border-box' };
