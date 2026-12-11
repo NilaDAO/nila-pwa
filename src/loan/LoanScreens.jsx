@@ -19,7 +19,7 @@ import MapCard from '../shell/MapCard';
 import AreaMap from '../plan/AreaMap';
 import { useFieldRecord } from '../plan/record';
 import { markDrawn, useUnionMembers } from '../leader/unionMembers';
-import { Card, CardTitle, KV } from './AssetParts';
+import { Card, CardTitle, KV, Line } from './AssetParts';
 import { NIN } from './request';
 import StartHelp from './StartHelp';
 import { OtpFields, useOtpMember } from './OtpHelp';
@@ -456,6 +456,6 @@ function SmsCode({ member, off, onStart, onStarted, children }) {
   const row = useOtpMember(member);
   const [open, setOpen] = useState(false);
   if (!row?.sms) return children;
-  if (open) return <OtpFields row={row} member={member} onStarted={onStarted} />;
+  if (open) return <><Line /><OtpFields row={row} member={member} onStarted={onStarted} /></>;
   return <Primary disabled={off} onClick={async () => { if (await onStart()) setOpen(true); }}>Send a code to the member</Primary>;
 }
