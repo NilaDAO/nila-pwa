@@ -23,6 +23,7 @@ import { LpCodeScreen, LpTaskRows } from '../anchor/LpOffers';
 import MapStage from './MapStage';
 import { halfFrom, resetLegend } from '../leader/MapLegend';
 import { ShellLookCtx } from './stageCtx';
+import keepFocusInView from './keepFocusInView';
 import { firstTab, screenToOpen } from './start';
 import { HarvestGroup, HarvestList } from '../leader/Harvests';
 import MapCard from './MapCard';
@@ -142,6 +143,7 @@ function AssetStep({ view, children }) {
 function TitleWait({ titleCount, s }) {
   const [late, setLate] = useState(false);
   useEffect(() => { const t = setTimeout(() => setLate(true), 20_000); return () => clearTimeout(t); }, []);
+  useEffect(keepFocusInView, []);   // 11 Dec: a field under the keyboard comes into view
   useEffect(() => {
     if (!late) return;
     console.warn('[start] still waiting for the titles:', {
