@@ -397,7 +397,7 @@ function ReadyList({ members, api }) {
           return (
             <a key={m.key} href={m.route ? `#/members/${m.route}` : undefined} style={rowSt}>
               {name}
-              <span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{inr(total)} ›</span>
+              <span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{inr(total)}</span>
               {dots}
             </a>
           );
