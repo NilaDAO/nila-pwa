@@ -355,6 +355,7 @@ export default function CashBoard({ settle, bring, onScanLp, tasks }) {
   const book = bookQ.data;
   // Members from the members list kept on the phone (25 Oct), not the titles read on chain one by one.
   const members = useUnionMembers(api);
+  const dot = (on) => <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: R.round, background: on ? C.coral : C.accent, display: 'inline-block', marginRight: 8 }} />;
   // A map card on the union map, Cash filter (map-centred lane, 23 Oct): the properties with an active loan, by repayment.
   const [legend, setLegend] = useMapLegend('cash');   // 3 Dec: the Cash preset (agreements); the chips change it
   const { map } = useLeaderMap(legend, undefined, true, null, setLegend);
@@ -404,8 +405,11 @@ export default function CashBoard({ settle, bring, onScanLp, tasks }) {
           {adjust && <Adjust key={adjust} cash={cash} dir={adjust} onClose={() => setAdjust(null)} />}
         </section>
         {/* 11 Dec (executive decision): one Cash card for Lending, Cash ahead and Cash. */}
-        <section style={card} aria-label="Cash">
-          <h2 style={title}>Cash</h2>
+        <section style={card} aria-label="Lending">
+          <div style={head}>
+            <h2 style={title}>Lending</h2>
+            <span style={{ fontWeight: 700, display: 'flex', alignItems: 'center' }}>{dot(cash.overdue > 0)}{cash.overdue ? 'On hold' : 'Open'}</span>
+          </div>
           <div style={rows}>
             {cash.overdue > 0 && (
               <a href="#/tasks" style={{ ...rowS, color: C.text, textDecoration: 'none', minHeight: 44, margin: '-10px 0' }}>
@@ -415,7 +419,9 @@ export default function CashBoard({ settle, bring, onScanLp, tasks }) {
             )}
             <Row k="Member contributions" v={book ? inr(book.contributions) : '…'} />
           </div>
-          <div style={divider} />
+        </section>
+        <section style={card} aria-label="Cash">
+          <h2 style={title}>Cash</h2>
           <div style={rows}>
             <Row k="Cash at the office" v={inr(cash.atHand)} />
           </div>
