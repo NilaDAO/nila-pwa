@@ -579,7 +579,6 @@ function AccountKind({ address }) {
   return v ? <Row k="Account" v={v} /> : null;
 }
 
-const when = (ts) => new Date(ts * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /** Her keypad row and recovery state (2 Nov): `applies` when the node knows her or her account is a smart account. */
 function useRecovery(address) {
@@ -589,6 +588,17 @@ function useRecovery(address) {
   const l = k?.link || {};
   return { k, r, keypad: k?.phone_type === 'keypad', applies: !!list.data && (!!k || /^C/.test(address || '')),
     waiting: r !== 'needed' && r !== 'pending' && l.live && !l.used };
+}
+
+/** 11 Dec: the recovery's wait as a timer (h:mm:ss, on the phone's clock, nothing fetched); at 0 the node finishes it. */
+function RecoveryTimer({ at }) {
+  const [now, setNow] = useState(() => Date.now() / 1000);
+  useEffect(() => { const t = setInterval(() => setNow(Date.now() / 1000), 1000); return () => clearInterval(t); }, []);
+  const left = Math.max(0, Math.round(at - now));
+  if (!left) return <span style={{ fontWeight: 700 }}>Finishing…</span>;
+  const h = Math.floor(left / 3600); const m = Math.floor((left % 3600) / 60); const sec = left % 60;
+  const pad = (x) => String(x).padStart(2, '0');
+  return <span style={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{`Ready in ${h ? `${h}:${pad(m)}` : m}:${pad(sec)}`}</span>;
 }
 
 /** What needs attention on G2 itself (executive decision 4 Nov), under her name: a recovery waiting out the union's
@@ -605,7 +615,7 @@ function PhoneStatus({ address, onScan, onCancel }) {
   const hasPhoneKey = signer.data === 'P256';
   // Recover on this phone (plan 054 §5): this leader's app recovers only after scanning the new phone's QR.
   const scan = r === 'needed' && wantsRecoverScan(k.id) && !!k.signer;
-  if (r === 'pending') return <Row k="Phone" v={`Phone recovery · works from ${when(k.recovery.at)}`} />;
+  if (r === 'pending') return <Row k="Recovery" v={<RecoveryTimer at={k.recovery.at} />} />;
   // Plan 054: after Recover on this phone's SMS, the same two buttons as Join: the new phone's QR, or the code.
   if (k && wantsRecoverScan(k.id) && (waiting || r === 'needed')) return <RecoverChoice k={k} onScan={onScan} onCancel={onCancel} />;
   // 6 Dec: not when her account already has a phone key and no recovery is under way (the link was never needed).
@@ -701,7 +711,8 @@ function Account({ m, inv, go, onSync, onScan }) {
   if (!rcv.applies && !titleId && !m.recordHash && !gone) return null;
   const close = () => setCard();
   // 27 Nov: while a recovery waits for the new phone's QR or code, the Account section shows only that step.
-  const choosing = !!rcv.k && wantsRecoverScan(rcv.k.id) && (rcv.waiting || rcv.r === 'needed');
+  // 11 Dec: and while the recovery waits (its timer), no account buttons at all.
+  const choosing = rcv.r === 'pending' || (!!rcv.k && wantsRecoverScan(rcv.k.id) && (rcv.waiting || rcv.r === 'needed'));
   return (
     <Section title="Account">
       {/* 27 Nov: a recovery under way (Recover on this phone's scan or code, its wait) in the Account group. */}
