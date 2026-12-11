@@ -240,11 +240,21 @@ const SubHead = ({ children }) => (
 
 const ahead = (x) => Math.max(Number(x.open || 0), x.sow ? Date.parse(`${String(x.sow).slice(0, 10)}T00:00:00Z`) / 1000 : 0);
 
-/** Cash needed in N weeks (11 Dec, executive decision): the cash part of every crop agreement not taken up whose draw
- *  window opens within N weeks (ready ones included); a tap on the weeks steps 1 → 6. Short of the cash at the office:
- *  Ask LPs to bring the rest (less what is asked already, at most what the union's USDC can serve), after a confirm. */
+// The day a period ends (11 Dec): today, tomorrow or the end of this week (Sunday), at local midnight after it.
+const PERIODS = [['today', 'today'], ['tomorrow', 'tomorrow'], ['week', 'end of week']];
+function periodEnd(k) {
+  const d = new Date(); d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() + (k === 'today' ? 1 : k === 'tomorrow' ? 2 : 8 - (d.getDay() || 7)));
+  return d.getTime() / 1000;
+}
+const dayOf = (t) => new Date((t - 1) * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
+/** Cash needed by today, tomorrow or the end of the week (11 Dec, executive decision; a tap steps them): the cash part
+ *  of every crop agreement not taken up whose draw window opens by then (ready ones included). Brings needed: what is
+ *  short of the cash at the office, less what LPs are asked already, at most what the union's USDC can pay LPs; its
+ *  Bring asks LPs after a confirm, as a cash count's Collect. */
 function CashNeeded({ cash, members, bring }) {
-  const [weeks, setWeeks] = useState(2);
+  const [period, setPeriod] = useState('week');
   const offers = useUnionOffers().data || [];
   const room = useBringRoom().data || 0;
   const { tx, post } = usePost();
@@ -252,36 +262,45 @@ function CashNeeded({ cash, members, bring }) {
   const here = useRef(null);
   useEffect(() => { if (bring != null) setTimeout(() => here.current?.scrollIntoView({ block: 'center' }), 450); }, [bring]);
   const now = Date.now() / 1000;
+  const end = periodEnd(period);
   const need = (members || []).reduce((t, m) => t + (m.shareList || []).filter((x) => ['ready', 'early'].includes(x.state) && x.cash > 0
-    && !(x.final && x.final < now) && ahead(x) < now + weeks * 7 * 86400).reduce((u, x) => u + x.cash, 0), 0);
+    && !(x.final && x.final < now) && ahead(x) < end).reduce((u, x) => u + x.cash, 0), 0);
   const asked = offers.filter((o) => o.kind === BRING && o.state <= 1).reduce((t, o) => t + o.inr, 0);
   const short = Math.max(0, Math.ceil(need - cash.atHand));
   const a = Math.max(0, Math.min(short - asked, Math.floor(room) - asked));
+  const name = PERIODS.find(([k]) => k === period)[1];
   if (tx.status !== 'idle') return createPortal(<TxScreens tx={tx} onClose={() => tx.reset()} onRetry={() => tx.retry()} />, document.body);
   return (
-    <div ref={here} style={rows}>
-      <div style={rowS}>
-        <button type="button" onClick={() => setWeeks((w) => (w % 6) + 1)} aria-label={`Cash needed in ${weeks} weeks; tap for more weeks`}
-          style={{ border: 0, background: 'none', padding: 0, color: C.muted, fontFamily: FONT, fontSize: 'inherit', cursor: 'pointer', textAlign: 'left' }}>
-          Cash needed in <span style={{ color: C.text, fontWeight: 700, textDecoration: 'underline' }}>{weeks} week{weeks > 1 ? 's' : ''}</span>
-        </button>
-        <span style={{ fontWeight: 700 }}>{members ? inr(need) : '…'}</span>
+    <>
+      <div style={rows}>
+        <div style={rowS}>
+          <button type="button" onClick={() => setPeriod((p) => PERIODS[(PERIODS.findIndex(([k]) => k === p) + 1) % PERIODS.length][0])}
+            aria-label={`Cash needed by ${name}; tap for another day`}
+            style={{ border: 0, background: 'none', padding: 0, color: C.muted, fontFamily: FONT, fontSize: 'inherit', cursor: 'pointer', textAlign: 'left' }}>
+            Cash needed by <span style={{ color: C.text, fontWeight: 700, textDecoration: 'underline' }}>{name}</span>
+          </button>
+          <span style={{ fontWeight: 700 }}>{members ? inr(need) : '…'}</span>
+        </div>
       </div>
       {short > 0 && (
-        <div style={{ ...rowS, alignItems: 'center' }}>
-          <span style={{ color: C.coral, fontWeight: 700 }}>Short {inr(short)}</span>
-          {a > 0
-            ? <button type="button" disabled={!tx.ready} onClick={() => setAsk(true)} style={{ height: 36, padding: '0 14px', borderRadius: R.round, border: 0,
-                background: C.accent, color: C.ink, fontFamily: FONT, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>Ask LPs to bring {inr(a)}</button>
-            : <span style={{ color: C.muted }}>{asked > 0 ? `${inr(asked)} asked from LPs` : 'No USDC to serve a bring'}</span>}
-        </div>
+        <>
+          <SubHead>Brings needed</SubHead>
+          <div ref={here} style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 40 }}>
+            <span style={{ fontWeight: 700, flex: 1 }}>{a > 0 ? inr(a) : asked > 0 ? `${inr(asked)} asked` : '₹0'}</span>
+            <span style={{ color: C.muted }}>{dayOf(end)}</span>
+            {a > 0 && (
+              <button type="button" disabled={!tx.ready} onClick={() => setAsk(true)} style={{ height: 36, padding: '0 14px', borderRadius: R.round, border: 0,
+                background: C.raised, color: C.text, fontFamily: FONT, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>Bring</button>
+            )}
+          </div>
+        </>
       )}
       {ask && (
-        <ConfirmCard title={`Ask LPs to bring ${inr(a)}?`} ok="Ask LPs" onCancel={() => setAsk(false)} onOk={() => { setAsk(false); post(BRING, a); }}>
-          <span style={{ color: C.muted }}>An LP brings the cash to the office and gets USDC.</span>
+        <ConfirmCard title={`Ask an LP to bring ${inr(a)}?`} ok="Ask an LP" onCancel={() => setAsk(false)} onOk={() => { setAsk(false); post(BRING, a); }}>
+          <span style={{ color: C.muted }}>An LP brings the cash to the office and is paid in USDC.</span>
         </ConfirmCard>
       )}
-    </div>
+    </>
   );
 }
 
