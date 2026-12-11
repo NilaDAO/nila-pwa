@@ -9,7 +9,7 @@ import MapCard from '../shell/MapCard';
 import { useStellarConfig } from '../stellar/hooks';
 import { useLpStatus } from '../anchor/hooks';
 import { useState } from 'react';
-import { ContactBookCard, SignersCard, UnionKeyQr, UnionKeyScan, VoucherPrices } from '../union/UnionCards';
+import { ContactBookCard, SignersCard, UnionDecisions, UnionKeyQr, UnionKeyScan, VoucherPrices } from '../union/UnionCards';
 import { C, FONT, R } from '../shell/tokens';
 import { ChevronIcon } from '../shell/icons';
 import { AccountCard, Card, CardButton, NotificationsCard, ResetCard, SwitchRow, UnionCard } from '../shell/SettingsParts';
@@ -46,6 +46,7 @@ export default function LeaderSettings({ onBack, onIdCheck, onIdLeader, onOffers
 
       <SignersCard />
       <ContactBookCard onShow={() => setScreen('key')} onScan={() => setScreen('scan')} />
+      <UnionDecisions />
       <VoucherPrices />
 
       {cfg?.anchor_url && lp.data?.member && (
