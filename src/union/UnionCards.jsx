@@ -520,8 +520,9 @@ export function VoucherPrices() {
 }
 
 // ---------- Union decisions (11 Dec, plan 057) ----------
-// The union's own settings in roles (roles.set_union_settings), one row per decision in one card; the
-// recovery wait first (and for now the only one). A signer proposes, 2 of 3 sign, the node sends it (union_sign.ALLOWED).
+// The union's own settings in roles (roles.set_union_settings), one row per decision at the foot of Union signers:
+// the move wait (the union's wait; on accounts not updated yet also their recovery wait), then the recovery wait,
+// fixed at 5 minutes in the new smart account code (locked, 11 Dec). A signer proposes, 2 of 3 sign, the node sends it (union_sign.ALLOWED).
 // A proposal carries all of the union's settings, the changed one new, the others as read from the chain.
 const HOUR = 3_600;
 const WAIT_MIN_H = 1;            // roles WAIT_MIN (3,600 s)
@@ -541,9 +542,11 @@ const argsOf = (st, wait) => ({
 });
 
 const hrs = (h) => `${h} ${h === 1 ? 'hr' : 'hrs'}`;
-const WAIT_NOTE = "Recovery wait: how long a member's account stays locked after a recovery, before the new phone takes over. Also the wait before a member moves to another union.";
+const WAIT_NOTE = "Move wait: how long a member waits before their account moves to another union or new code. Also the recovery wait for members whose account is not updated yet.";
+// The smart account code's own recovery wait (nila-soroban RECOVERY_WAIT, 11 Dec): fixed, not a union setting.
+const RECOVERY_NOTE = 'Recovery wait: how long an account stays locked after a recovery, before the new phone takes over. Fixed for every union. Members whose account is not updated yet wait the move wait.';
 
-/** One decision on one line (11 Dec): "Recovery wait  4 hrs". A tap shows what it is in the info bar; a signer's tap
+/** One decision on one line (11 Dec): "Move wait  4 hrs" (the union's wait in roles). A tap shows what it is in the info bar; a signer's tap
  *  opens the new wait (whole hours) with Cancel / Propose under it; a leader who is not a signer sees a lock. An open
  *  proposal shows the old wait struck through and the new one, then "n of 2 signed" with Sign / Withdraw. */
 function WaitRow({ st, p, signers, me, act, onNote }) {
@@ -562,9 +565,9 @@ function WaitRow({ st, p, signers, me, act, onNote }) {
   };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <button type="button" onClick={tapRow} aria-expanded={draft !== null} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+      <button type="button" onClick={tapRow} aria-expanded={draft !== null} aria-label="Move wait" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
         minHeight: 44, border: 0, background: 'none', padding: 0, color: C.text, fontFamily: 'inherit', fontSize: 14, cursor: 'pointer', textAlign: 'left' }}>
-        <span style={{ color: C.muted, whiteSpace: 'nowrap' }}>Recovery wait</span>
+        <span style={{ color: C.muted, whiteSpace: 'nowrap' }}>Move wait</span>
         <span style={{ display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' }}>
           {!st ? '…' : to !== null && to !== was
             ? <><span style={{ color: C.muted, textDecoration: 'line-through' }}>{hrs(was)}</span><span style={{ fontWeight: 700 }}>{hrs(to)}</span></>
@@ -574,7 +577,7 @@ function WaitRow({ st, p, signers, me, act, onNote }) {
       </button>
       {draft !== null && !p && (
         <>
-          <input inputMode="numeric" aria-label="Recovery wait in hours" value={draft} autoFocus
+          <input inputMode="numeric" aria-label="Move wait in hours" value={draft} autoFocus
             onChange={(e) => setDraft(e.target.value.replace(/[^\d]/g, ''))}
             style={{ ...field, width: '100%', textAlign: 'right', boxShadow: ok ? `inset 0 0 0 1px ${C.text}` : 'none' }} />
           <div style={{ display: 'flex', gap: 8 }}>
@@ -614,6 +617,11 @@ function UnionDecisions({ signers }) {
       <span style={{ fontSize: 14, fontWeight: 700 }}>Union decisions</span>
       <Text>A change needs {signers?.threshold || UNION_THRESHOLD} signers of the union.</Text>
       <WaitRow st={settings.data} p={open} signers={signers} me={me} act={act} onNote={setNote} />
+      <button type="button" onClick={() => setNote(RECOVERY_NOTE)} aria-label="Recovery wait" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+        minHeight: 44, border: 0, background: 'none', padding: 0, color: C.text, fontFamily: 'inherit', fontSize: 14, cursor: 'pointer', textAlign: 'left' }}>
+        <span style={{ color: C.muted, whiteSpace: 'nowrap' }}>Recovery wait</span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' }}><span style={{ fontWeight: 700 }}>5 min</span><LockIcon size={14} color={C.muted} /></span>
+      </button>
       {msg && <NoteBar>{msg}</NoteBar>}
     </div>
   );
