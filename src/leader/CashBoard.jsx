@@ -438,12 +438,12 @@ function ReadyList({ members, api, cash }) {
             </span>
           );
           const rowSt = { display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, color: C.text, textDecoration: 'none',
-            background: TONE[r.tone], borderRadius: R.button, padding: '0 10px', margin: '0 -10px 4px' };
+            background: (order ? TONE[r.tone] : 'none'), borderRadius: R.button, padding: '0 10px', margin: '0 -10px 4px' };
           if (picking) {
             return (
               <button key={m.key} type="button" disabled={!can} onClick={() => setPicked((p) => ({ ...p, [m.key]: !p[m.key] }))}
                 aria-pressed={on} aria-label={`${m.label}${can ? '' : ': no number and no notifications'}`}
-                style={{ ...rowS, ...rowSt, border: 0, background: TONE[r.tone], padding: '0 10px', fontFamily: FONT, fontSize: 'inherit', cursor: can ? 'pointer' : 'default', textAlign: 'left', width: '100%' }}>
+                style={{ ...rowS, ...rowSt, border: 0, background: (order ? TONE[r.tone] : 'none'), padding: '0 10px', fontFamily: FONT, fontSize: 'inherit', cursor: can ? 'pointer' : 'default', textAlign: 'left', width: '100%' }}>
                 <span aria-hidden="true" style={{ width: 20, height: 20, borderRadius: R.round, flexShrink: 0, boxSizing: 'border-box',
                   border: `2px solid ${!reach ? C.raised : can ? (on ? C.accent : C.text) : C.raised}`, background: on ? C.accent : 'transparent' }} />
                 {name}
