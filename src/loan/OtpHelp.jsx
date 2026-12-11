@@ -107,5 +107,5 @@ const btn = { minHeight: 48, borderRadius: 9999, border: 0, background: C.accent
 // 11 Dec: the button looks off until the 6 digits are in (it was disabled, but looked the same).
 const off = { background: C.raised, color: C.muted, cursor: 'default' };
 const link = { minHeight: 44, border: 0, background: 'none', color: C.muted, fontSize: 14, width: '100%', textDecoration: 'underline' };
-const field = { minHeight: 48, borderRadius: 12, border: `1px solid ${C.raised}`, background: C.ink, color: C.text, fontSize: 24,
+const field = { minHeight: 48, borderRadius: 12, border: `1px solid ${C.muted}55`, background: C.raised, color: C.text, fontSize: 24,
   letterSpacing: 8, textAlign: 'center', width: '100%', boxSizing: 'border-box' };
