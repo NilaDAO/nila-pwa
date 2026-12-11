@@ -318,7 +318,8 @@ function ReadyList({ members, api }) {
   const catalogue = useCropCatalogue().data?.crops;
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState({});
-  const [reach, setReach] = useState(null);   // key → 'sms' | 'push' | ''
+  const [reach, setReach] = useState(null);   // key → { how: 'sms' | 'push' | '', text }
+  const [confirm, setConfirm] = useState(false);
   const [sending, setSending] = useState(false);
   const [note, setNote] = useState('');
   const now = Date.now() / 1000;
@@ -335,7 +336,8 @@ function ReadyList({ members, api }) {
     setPicking(true); setNote(''); setPicked({});
     try {
       const r = await api.readyNotice(list.map(item));
-      setReach(Object.fromEntries(r.items.map((x) => [keyOf(x), x.how])));
+      setReach(Object.fromEntries(r.items.map((x) => [keyOf(x), x])));
+      if (!r.items.some((x) => x.how)) setNote('No member here has a number on the node or notifications on.');
     } catch { setReach({}); setNote('Could not check how members can be reached. Try again.'); }
   };
   const send = async () => {
@@ -362,16 +364,30 @@ function ReadyList({ members, api }) {
       <span style={divider} />
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 32, marginTop: -2 }}>
         <span style={{ flex: 1, color: C.muted, fontSize: 14, fontWeight: 700 }}>Ready to pick up</span>
-        {picking && <button type="button" disabled={!count || sending} onClick={send} style={{ ...chip(true), opacity: !count || sending ? 0.5 : 1 }}>{sending ? 'Sending…' : 'Send'}</button>}
+        {picking && <button type="button" disabled={!count || sending} onClick={() => setConfirm(true)} style={{ ...chip(true), opacity: !count || sending ? 0.5 : 1 }}>{sending ? 'Sending…' : 'Confirm'}</button>}
       </div>
       <div style={{ display: 'flex', gap: 8 }}>
-        <button type="button" aria-pressed={picking} onClick={() => (picking ? setPicking(false) : openPick())} style={chip(picking)}>Send SMS</button>
+        <button type="button" aria-pressed={picking} onClick={() => (picking ? setPicking(false) : openPick())} style={chip(picking)}>Message members</button>
       </div>
+      {picking && !note && <InfoFooter text="Tick who to message: an SMS where the node has the member's number, else a notification on the phone. A grey circle: neither." />}
+      {confirm && (() => {
+        const sel = list.filter((r) => picked[r.m.key]).map((r) => reach?.[keyOf(item(r))] || {});
+        const sms = sel.filter((x) => x.how === 'sms').length;
+        const push = sel.filter((x) => x.how === 'push').length;
+        const example = sel.find((x) => x.text)?.text || '';
+        return (
+          <ConfirmCard title={`Message ${sel.length} member${sel.length > 1 ? 's' : ''}?`} ok="Send message" onCancel={() => setConfirm(false)}
+            onOk={() => { setConfirm(false); send(); }}>
+            <span style={{ color: C.muted }}>{[sms && `${sms} by SMS`, push && `${push} by notification (only shown if the phone has them on)`].filter(Boolean).join(', ')}. For example:</span>
+            <span style={{ background: C.raised, borderRadius: 12, padding: '10px 12px', lineHeight: 1.4 }}>{example}</span>
+          </ConfirmCard>
+        );
+      })()}
       {note && <InfoFooter tone={/not|Could/.test(note) ? 'warn' : undefined} text={note} onClose={() => setNote('')} />}
       <div style={{ display: 'flex', flexDirection: 'column' }}>
         {list.map((r) => {
           const { m, xs, total } = r;
-          const how = reach?.[keyOf(item(r))];
+          const how = reach?.[keyOf(item(r))]?.how;
           const can = !!how;
           const on = !!picked[m.key];
           const dots = (
