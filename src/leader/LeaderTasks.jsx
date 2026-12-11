@@ -28,6 +28,7 @@ import StartHelp from '../loan/StartHelp';
 import { OtpByPick } from '../loan/OtpHelp';
 import { sessionUntil, useSessionUntil } from '../stellar/session';
 import { HandBack } from '../machine/Machinery';
+import ClearButton from '../shell/ClearButton';
 
 const inr = (v) => `₹${Math.round(v).toLocaleString('en-IN')}`;
 const short = (a) => (a ? `${a.slice(0, 4)}…${a.slice(-4)}` : '');
@@ -169,11 +170,14 @@ export default function LeaderTasks({ go }) {
   return (
     <MapCard style={{ padding: '0 8px', fontFamily: FONT, color: C.text, display: 'flex', flexDirection: 'column', gap: 24 }}
       header={{ title: 'Tasks', onBack: () => go('assets'), onSettings: () => go('settings') }}>
-      <label style={{ display: 'flex', alignItems: 'center', gap: 10, height: 44, borderRadius: 12, background: C.raised, padding: '0 14px', boxSizing: 'border-box', marginTop: -12 }}>
+      <div style={{ display: 'flex', gap: 8, marginTop: -12 }}>
+      <label style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 10, height: 44, borderRadius: 12, background: C.raised, padding: '0 14px', boxSizing: 'border-box' }}>
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={C.muted} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
         <input type="search" aria-label="Search a task" placeholder="Search a task" value={q} onChange={(e) => setQ(e.target.value)}
           style={{ flex: 1, minWidth: 0, border: 0, background: 'transparent', color: C.text, fontFamily: 'inherit', fontSize: 16, outline: 'none' }} />
       </label>
+      {q && <ClearButton label="Clear the search" onClick={() => setQ('')} />}
+      </div>
       <ListSection title="To do">
         {todo.isLoading && <li style={{ color: C.muted, padding: '12px 0' }}>…</li>}
         {shown.map(row)}

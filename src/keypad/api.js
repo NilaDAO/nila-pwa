@@ -23,7 +23,10 @@ export function keypadClient(signer) {
     recoverAsk: (id) => call('POST', `/keypad/members/${id}/recover`, {}),
     recoverSign: (id, signature) => call('POST', `/keypad/members/${id}/recover/sign`, { signature }),
     // Plan 054: Recover on this phone by the code the member read out: the public key of a one-time key this app made.
-    recoverKey: (id, code, key) => call('POST', `/keypad/members/${id}/recover/key`, { code, key }),
+    // Plan 057: `upgrade`, the one-time key's signed update of her smart account to the new code ('' = none).
+    // selfMode (plan 057, back to self mode): `key` is the member's new phone's Privy key, scanned at Join.
+    recoverKey: (id, code, key, upgrade, selfMode) => call('POST', `/keypad/members/${id}/recover/key`,
+      { code, key, ...(upgrade ? { upgrade } : {}), ...(selfMode ? { self_mode: true } : {}) }),
     points: (id, points) => call('POST', `/keypad/members/${id}/points`, { points }),
     // Leader OTP (24 Nov): a code to her number on record opens the help QR's session (start_session_by_sms).
     // SMS-only members (25 Nov): the number check's code, its resend, and the account the leader's app made.

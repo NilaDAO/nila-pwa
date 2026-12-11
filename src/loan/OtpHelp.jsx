@@ -13,6 +13,8 @@ import { setSession } from '../stellar/session';
 import { useUnionInfo } from '../shell/SettingsParts';
 import { usePlanClient } from '../plan/hooks';
 import { useUnionMembers } from '../leader/unionMembers';
+import CodeBoxes from '../shell/CodeBoxes';
+import { InfoFooter } from '../plan/ActivePlan';
 
 const hex = (h) => Uint8Array.from(h.match(/../g), (x) => parseInt(x, 16));
 const b64 = (sig) => btoa(String.fromCharCode(...new Uint8Array(sig)));
@@ -26,7 +28,8 @@ export function useOtpMember(member) {
   const byAccount = useQuery({ queryKey: ['oracle', 'otpTarget', member], enabled: !!api && !!member && list.isFetched && !row,
     queryFn: () => api.otpTarget(member).catch(() => null), staleTime: 60_000 });
   if (!member) return null;
-  if (row) return { id: row.id, last4: String(row.phone || '').slice(-4) };
+  // 11 Dec: an SMS-only member has no QR at all: her code is the only way (`sms`).
+  if (row) return { id: row.id, last4: String(row.phone || '').slice(-4), sms: row.phone_type === 'sms' };
   if (!list.isFetched || byAccount.isLoading) return undefined;   // still asking
   return byAccount.data ? { id: member, last4: byAccount.data.last4 } : null;
 }
@@ -39,7 +42,7 @@ export function PickMember({ onBack, onPick }) {
   const list = (members.data || []).filter((m) => m.address && (!q || m.label.toLowerCase().includes(q.toLowerCase())));
   return (
     <DeskCard title="Pick the member" onBack={onBack}>
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or land" aria-label="Name or land" style={{ ...field, fontSize: 16, letterSpacing: 0, textAlign: 'left', padding: '0 14px' }} />
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or land" aria-label="Name or land" style={search} />
       {members.isLoading && <p style={muted}>…</p>}
       {list.map((m) => (
         <button key={m.key} type="button" onClick={() => onPick(m)} style={{ ...link, textDecoration: 'none', color: C.text, textAlign: 'left', fontSize: 16 }}>{m.label}</button>
@@ -62,13 +65,26 @@ export function OtpByPick({ onBack, onStarted }) {
 const sentFor = new Map();   // member id → time of the automatic send (React may mount twice; one SMS a tap)
 
 export default function OtpHelp({ row, member, onBack, onStarted }) {
+  if (!row) return <DeskCard title="Code from the member" onBack={onBack}><p style={{ color: C.coral }}>The member's phone is not set up yet: use the member's QR.</p></DeskCard>;
+  return <DeskCard title="Code from the member" onBack={onBack}><OtpFields row={row} member={member} onStarted={onStarted} /></DeskCard>;
+}
+
+/** The code's line, field and button, without a card (11 Dec: also inline on the crop agreement screen). The code goes
+ *  out when it shows. */
+// 11 Dec: its messages (wrong code, expired) go to the info bar above the bottom bar, never into the card: `onError`
+// hands them to the screen's own bar (the crop agreement screen's notes); without it this shows its own bar.
+export function OtpFields({ row, member, onStarted, action = 'Act for the member', onError }) {
   const api = useKeypadClient();
   const leaderName = useUnionInfo()?.rep;
   const s = useNilaSigner();
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState();
-  const run = async (f) => { setBusy(true); setError(undefined); try { await f(); } catch (e) { setError(e.message); } finally { setBusy(false); } };
+  // Plan 057: the node writes a time as <t:unix>; shown in this phone's clock.
+  const local = (m) => (typeof m === 'string' ? m.replace(/<t:(\d+)>/g, (_x, t) => new Date(Number(t) * 1000)
+    .toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })) : m);
+  const say = (m) => (onError ? onError(local(m)) : setError(local(m)));
+  const run = async (f) => { setBusy(true); say(undefined); try { await f(); } catch (e) { say(e.message); } finally { setBusy(false); } };
   const send = () => run(async () => { await api.otpSend(row.id, leaderName); setCode(''); });
   useEffect(() => {
     if (!row || !api) return;
@@ -82,21 +98,22 @@ export default function OtpHelp({ row, member, onBack, onStarted }) {
     setSession(member, Math.floor(Date.now() / 1000) + 300);
     onStarted(member);
   });
-  if (!row) return <DeskCard title="Code from the member" onBack={onBack}><p style={{ color: C.coral }}>The member's phone is not set up yet: use the member's QR.</p></DeskCard>;
   const { last4 } = row;
   return (
-    <DeskCard title="Code from the member" onBack={onBack}>
+    <>
       <p style={muted}>Nila sent a 6-digit code to the number ending {last4}.</p>
-      <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} aria-label="Code"
-        onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} style={field} />
-      <button type="button" disabled={busy || code.length !== 6} onClick={open} style={btn}>{busy ? 'One moment…' : 'Act for the member'}</button>
+      <CodeBoxes value={code} onChange={setCode} />
+      <button type="button" disabled={busy || code.length !== 6} onClick={open} style={{ ...btn, ...(busy || code.length !== 6 ? off : {}) }}>{busy ? 'One moment…' : action}</button>
       <button type="button" disabled={busy} onClick={send} style={link}>Send a new code</button>
-      {error && <p style={{ color: C.coral }}>{error}</p>}
-    </DeskCard>
+      {error && <InfoFooter tone="warn" text={error} onClose={() => setError(undefined)} />}
+    </>
   );
 }
 
 const btn = { minHeight: 48, borderRadius: 9999, border: 0, background: C.accent, color: C.ink, fontWeight: 700, fontSize: 16, width: '100%' };
+// 11 Dec: the button looks off until the 6 digits are in (it was disabled, but looked the same).
+const off = { background: C.raised, color: C.muted, cursor: 'default' };
+// The design book's text input (Comp11): 44 high, radius 12, raised, no border.
+const search = { height: 44, borderRadius: 12, border: 0, background: C.raised, color: C.text, fontSize: 16, padding: '0 14px',
+  width: '100%', boxSizing: 'border-box', outline: 'none' };
 const link = { minHeight: 44, border: 0, background: 'none', color: C.muted, fontSize: 14, width: '100%', textDecoration: 'underline' };
-const field = { minHeight: 48, borderRadius: 12, border: `1px solid ${C.raised}`, background: C.ink, color: C.text, fontSize: 24,
-  letterSpacing: 8, textAlign: 'center', width: '100%', boxSizing: 'border-box' };

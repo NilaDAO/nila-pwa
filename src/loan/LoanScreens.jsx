@@ -12,18 +12,19 @@ import { useStellarConfig } from '../stellar/hooks';
 import { readFoodTokens, sv, tokenHex } from '../stellar/soroban';
 import { SkeletonRows } from '../shell/Skeleton';
 import { TxScreens, useSorobanTx } from '../stellar/TxStatus';
-import { usePlanClient } from '../plan/hooks';
+import { useCropCatalogue, usePlanClient } from '../plan/hooks';
 import { Primary, inr, muted } from '../plan/ui';
 import { C, FONT, R } from '../shell/tokens';
 import MapCard from '../shell/MapCard';
 import AreaMap from '../plan/AreaMap';
 import { useFieldRecord } from '../plan/record';
 import { markDrawn, useUnionMembers } from '../leader/unionMembers';
-import { Card, CardTitle, KV } from './AssetParts';
+import { Card, CardTitle, KV, Line } from './AssetParts';
 import { NIN } from './request';
 import StartHelp from './StartHelp';
+import { OtpFields, useOtpMember } from './OtpHelp';
 import { useSessionUntil } from '../stellar/session';
-import { capsFor, checkRows, repayAbout, useUnionChecks } from './unionChecks';
+import { OK, capsFor, checkRows, repayAbout, useUnionChecks } from './unionChecks';
 import { usePost } from '../anchor/LeaderLp';
 import { useBringRoom } from '../anchor/hooks';
 import { BRING } from '../anchor/sep';
@@ -178,6 +179,7 @@ export function LeaderLoan({ initial }) {
   const helpUntil = useSessionUntil(shares.data?.find((x) => x.token_id === pick)?.ft?.member);
   // Invest in the flow (18 Nov): when the member is below the union's gate, the leader counts the cash here.
   const desk = useDeskRoom();
+  const catalogue = useCropCatalogue().data?.crops;
   const investTx = useSorobanTx();
   const [invest, setInvest] = useState(null);   // rupees to invest, null: not started
   const [counting, setCounting] = useState(false);
@@ -207,7 +209,9 @@ export function LeaderLoan({ initial }) {
   const member = sel?.ft?.member;
   const zones = sel ? (sel.share.zones || [sel.share.zone]).filter(Boolean) : [];
   // Its areas filled in the crop's colour (green manure: its own), the others faded.
-  const colour = row?.colour || (sel?.share.green_manure === true ? (plan.plan.soil_cover || []).find((c) => zones.includes(c.zone) && c.colour)?.colour : null) || C.accent;
+  const colour = row?.colour || (sel?.share.green_manure === true ? (plan.plan.soil_cover || []).find((c) => zones.includes(c.zone) && c.colour)?.colour : null)
+    // 11 Dec: no matching row in her current plan (re-planned since): the crop's own colour from the catalogue, not yellow.
+    || catalogue?.find((c) => c.key === (sel?.share.crop || sel?.crop))?.colour || C.accent;
   // No chips on these areas: the card's title names the crop (a chip per area repeated it four times).
   // 20 Nov: the accent line around each of its areas (a dark crop colour such as black gram blended them into one) and
   // a fuller fill (lab.solid), so its areas stand out.
@@ -217,7 +221,8 @@ export function LeaderLoan({ initial }) {
     colour, edge: C.accent, solid: true }]));
   // 20 Nov: which of its areas get a manure before the crop: the manure's lines and its name under the area's.
   for (const b of plan?.plan?.bio_manure || []) {
-    if (sel && b.agreement === sel.share.key && mapLabels[b.zone]) mapLabels[b.zone] = { ...mapLabels[b.zone], sub: b.name, cross: b.colour };
+    // 11 Dec: the manure and the crop it goes before ("Cow manure + Paddy"), so the area says what it grows.
+    if (sel && b.agreement === sel.share.key && mapLabels[b.zone]) mapLabels[b.zone] = { ...mapLabels[b.zone], sub: `${b.name} + ${row?.name || words(sel.share.crop || sel.crop)}`, cross: b.colour };
   }
   for (const c of plan?.plan?.soil_cover || []) {
     if (sel && c.agreement === sel.share.key && mapLabels[c.zone] && !mapLabels[c.zone].sub) {
@@ -321,10 +326,14 @@ export function LeaderLoan({ initial }) {
   const notes = [
     // Texts approved 18 Nov.
     ...(needsInvest ? [`Invest ${inr(gateShort)} first, then take up the crop agreement.`] : []),
-    ...(notCovered > 0 ? ['Your union lacks investment to cover the full amount.'] : []),
+    // 11 Dec: with a Bring to ask for, the two are one sentence (below).
+    ...(notCovered > 0 && !(rows[0]?.[2] && cfg?.anchor_url && gap > 0) ? ['Your union lacks investment to cover the full amount.'] : []),
     ...blockedNoGate,
     // A bring is only promised when the LPs can bring something (18 Nov: it said "bring ₹0").
-    ...(rows[0]?.[2] ? [cfg?.anchor_url && gap > 0 ? `Not enough cash at the office: your LPs are asked to bring ${inr(gap)} when you ${mine ? 'get the cash' : 'show the QR'}.` : 'Not enough cash at the office for this crop agreement yet.'] : []),
+    // 11 Dec: the leader asks the LPs from the Cash screen (here a link to it with the amount filled in).
+    ...(rows[0]?.[2] ? [cfg?.anchor_url && gap > 0
+      ? <>{notCovered > 0 ? 'Your union lacks investment to cover the full amount: create' : 'Create'} a 'Bring cash' request on the Cash screen, <a href={`#/cash/bring/${gap}`} style={{ color: C.text, textDecoration: 'underline' }}>tap here</a>.</>
+      : 'Not enough cash at the office for this crop agreement yet.'] : []),
     ...(checks.isError ? ['Could not read the union. Try again.'] : []),
     ...(noPhotos ? ['The photos were not saved, so the cash was not recorded. Count again.'] : []),
     ...(error ? [error] : []),
@@ -398,8 +407,8 @@ export function LeaderLoan({ initial }) {
             })}
             {checks.data && listed.length > 0 && (
               <select aria-label="Add a voucher" value="" onChange={(e) => { const t = Number(e.target.value); if (t) setMach((m) => ({ ...m, [t]: 0 })); }}
-                style={{ height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: FONT, fontSize: 14, fontWeight: 700, padding: '0 20px 0 12px' }}>
-                <option value="">+ Add a voucher</option>
+                style={{ height: 44, borderRadius: R.button, border: 0, backgroundColor: C.raised, color: C.text, fontFamily: FONT, fontSize: 14, fontWeight: 700, padding: '0 44px 0 12px', ...chevron }}>
+                <option value="">Add a voucher</option>
                 {listed.map((t) => <option key={t} value={t} disabled={!owned.includes(t)}>{typeName(t)}{owned.includes(t) && rateOf(t) ? ` · ${inr(rateOf(t))}/ac` : !owned.includes(t) ? ' · not in your union' : ''}</option>)}
               </select>
             )}
@@ -409,7 +418,7 @@ export function LeaderLoan({ initial }) {
             {rateBp != null && <KV k="Interest" v={`${rateBp / 100}% a year`} />}
             {repay != null && !more && <KV k="Repay" v={`${inr(repay)} · about end of ${monthYear(row.finance.due)}`} />}
             <div style={line} />
-            {rows.map(([k, v, bad]) => <KV key={k} k={k} v={v} color={bad ? C.coral : C.text} />)}
+            {rows.map(([k, v, bad]) => <KV key={k} k={k} v={v === OK ? <Tick /> : v?.cross ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>{v.cross}<Cross /></span> : v} color={bad ? C.coral : C.text} />)}
             {/* 18 Nov: invest here when the member is below the gate: the amount, then the photo count of the cash. */}
             {needsInvest && member && (
               <>
@@ -433,16 +442,50 @@ export function LeaderLoan({ initial }) {
               </label>
             )}
             {!needsInvest && (
-              <Primary disabled={(sel.share?.permit && !dropped.manure && !more && !permitSeen) || !checks.data || checks.data.unknown || blocked.length > 0 || (!cash && !hours) || (more && !hours) || cash > caps.cash || hours > caps.hours} onClick={mine || helping ? async () => { if (await askBring()) setOwn(true); } : go}>{more ? (mine ? 'Add the machine work' : helping ? 'Add the machine work for the member' : "Scan the member's QR") : mine ? 'Get cash and vouchers' : helping ? 'Use it for the member' : "Scan the member's QR"}</Primary>
+              <SmsCode member={mine || helping ? null : sel?.ft?.member} off={(sel.share?.permit && !dropped.manure && !more && !permitSeen) || !checks.data || checks.data.unknown || blocked.length > 0 || (!cash && !hours) || (more && !hours) || cash > caps.cash || hours > caps.hours} onStart={askBring} onStarted={() => setOwn(true)} onError={setError}>
+                <Primary disabled={(sel.share?.permit && !dropped.manure && !more && !permitSeen) || !checks.data || checks.data.unknown || blocked.length > 0 || (!cash && !hours) || (more && !hours) || cash > caps.cash || hours > caps.hours} onClick={mine || helping ? async () => { if (await askBring()) setOwn(true); } : go}>{more ? (mine ? 'Add the machine work' : helping ? 'Add the machine work for the member' : "Scan the member's QR") : mine ? 'Get cash and vouchers' : helping ? 'Use it for the member' : "Scan the member's QR"}</Primary>
+              </SmsCode>
             )}
           </>
         )}
       </Card>
       {/* 18 Nov: the notes in the info panel above the bar, which slides out while the card is lowered (as registration). */}
-      {notes.length > 0 && <InfoFooter text={notes.map((n) => <span key={n} style={{ display: 'block' }}>{n}</span>)} onClose={() => { setError(undefined); setNoPhotos(false); }} />}
+      {notes.length > 0 && <InfoFooter text={notes.map((n, i) => <span key={i} style={{ display: 'block' }}>{n}</span>)} onClose={() => { setError(undefined); setNoPhotos(false); }} />}
     </MapCard>
   );
 }
 
 /** A1b in assist mode (26 Oct, A2): the member's help QR; the member's phone reads no QR. */
 export { default as MemberScan } from './HelpQr';
+
+/** 11 Dec: an SMS-only member has no QR: on this same screen the button sends her a code, then the code's field and
+ *  button take its place. Any other member: the button given (her QR). */
+function SmsCode({ member, off, onStart, onStarted, onError, children }) {
+  const row = useOtpMember(member);
+  const [open, setOpen] = useState(false);
+  if (!row?.sms) return children;
+  if (open) return <><Line /><OtpFields row={row} member={member} onStarted={onStarted} onError={onError} action="Sign the agreement" /></>;
+  return <Primary disabled={off} onClick={async () => { if (await onStart()) setOpen(true); }}>Send a code to the member</Primary>;
+}
+
+/** A check that passes (11 Dec): the app's line-icon checkmark. */
+function Tick() {
+  return (
+    <svg role="img" aria-label="OK" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={C.text} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ display: 'block' }}>
+      <path d="M20 6 9 17l-5-5" />
+    </svg>
+  );
+}
+
+/** A check that fails with an amount (11 Dec): the amount, then the line-icon cross, in the check's red. */
+function Cross() {
+  return (
+    <svg role="img" aria-label="Short" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ display: 'block' }}>
+      <path d="M18 6 6 18M6 6l12 12" />
+    </svg>
+  );
+}
+
+// 11 Dec: the select's own arrow, drawn so it sits in the middle of the last 44 px (under the steppers' + button).
+const chevron = { appearance: 'none', WebkitAppearance: 'none', backgroundRepeat: 'no-repeat', backgroundPosition: 'right 13px center', backgroundSize: '18px 18px',
+  backgroundImage: `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='${C.text}' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='m6 9 6 6 6-6'/></svg>`)}")` };

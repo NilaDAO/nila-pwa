@@ -23,6 +23,7 @@ import { LpCodeScreen, LpTaskRows } from '../anchor/LpOffers';
 import MapStage from './MapStage';
 import { halfFrom, resetLegend } from '../leader/MapLegend';
 import { ShellLookCtx } from './stageCtx';
+import keepFocusInView from './keepFocusInView';
 import { firstTab, screenToOpen } from './start';
 import { HarvestGroup, HarvestList } from '../leader/Harvests';
 import MapCard from './MapCard';
@@ -54,6 +55,7 @@ import { CropIcon } from './icons';
 import { assisted } from '../loan/MyShares';
 import { usePlanClient } from '../plan/hooks';
 import { useUnionMembers } from '../leader/unionMembers';
+import { useSignsHere } from '../wallet/signsHere';
 
 const readTab = () => (window.location.hash.match(/^#\/(\w+)/) || [])[1];
 const readArg = () => (window.location.hash.match(/^#\/\w+\/(\w+)/) || [])[1];
@@ -142,6 +144,7 @@ function AssetStep({ view, children }) {
 function TitleWait({ titleCount, s }) {
   const [late, setLate] = useState(false);
   useEffect(() => { const t = setTimeout(() => setLate(true), 20_000); return () => clearTimeout(t); }, []);
+  useEffect(keepFocusInView, []);   // 11 Dec: a field under the keyboard comes into view
   useEffect(() => {
     if (!late) return;
     console.warn('[start] still waiting for the titles:', {
@@ -164,7 +167,7 @@ export default function Shell({ leader }) {
     add: (id, l) => setLooks((m) => new Map(m).set(id, l)),
     remove: (id) => setLooks((m) => { const n = new Map(m); n.delete(id); return n; }),
   }), []);
-  const look = [...looks.values()].reduce((a, l) => ({ flush: a.flush || l.flush, clear: a.clear || l.clear, through: a.through || l.through }), {});
+  const look = [...looks.values()].reduce((a, l) => ({ flush: a.flush || l.flush, clear: a.clear || l.clear, through: a.through || l.through, noBar: a.noBar || l.noBar }), {});
   useEffect(loadInter, []);
   // The page behind the app is the gradient's top colour, so a scroll past either end never shows a white bar.
   useEffect(() => {
@@ -177,18 +180,20 @@ export default function Shell({ leader }) {
   // fx_pool.id_checked is true for her account she is switched to self, once per account ('nila.mode.k1.<address>'),
   // so the Settings toggle back to assist still holds afterwards.
   const idCheck = useLpStatus();
+  // Plan 057: self mode only while this phone's key signs for her smart account (the chain decides, not the flag).
+  const signsHere = useSignsHere();
   const me = s?.stellarAddress;
   useEffect(() => {
     // Plan 053: a phone-key member stays in assist mode (the switch to a Privy key is not built yet).
-    if (leader || !me || !idCheck.data?.idChecked || s?.kind === 'P256') return;
+    if (leader || !me || !idCheck.data?.idChecked || s?.kind === 'P256' || signsHere === false) return;
     try {
       const k = `nila.mode.k1.${me}`;
       if (localStorage.getItem(k)) return;
       localStorage.setItem(k, '1');
       if (localStorage.getItem('nila.mode') !== 'self') { localStorage.setItem('nila.mode', 'self'); window.location.reload(); }
     } catch { /* private mode: stays in assist mode */ }
-  }, [leader, me, idCheck.data?.idChecked, s?.kind]);
-  const tabs = leader ? LEADER_TABS : assisted() ? ASSISTED_TABS : MEMBER_TABS;
+  }, [leader, me, idCheck.data?.idChecked, s?.kind, signsHere]);
+  const tabs = leader ? LEADER_TABS : assisted() || signsHere === false ? ASSISTED_TABS : MEMBER_TABS;
   const [view, setView] = useState(() => readTab() || 'assets');
   const [, setHash] = useState(window.location.hash);
   useEffect(() => {
@@ -288,7 +293,7 @@ export default function Shell({ leader }) {
         <Fragment key={view}>{body}</Fragment>
         {leader && <KeypadAccounts />}
         {!leader && <KeepMyNumber />}
-        <BottomTabBar tabs={tabs} active={active} onSelect={(v) => { keepLowOnTab(); resetA1Scroll(); resetLegend(v); if (v === 'members') halfFrom(active); go(v); }} />
+        {!look.noBar && <BottomTabBar tabs={tabs} active={active} onSelect={(v) => { keepLowOnTab(); resetA1Scroll(); resetLegend(v); if (v === 'members') halfFrom(active); go(v); }} />}
       </div>
     </MapStage>
     </ShellLookCtx.Provider>

@@ -230,10 +230,10 @@ function JobGrids({ plan, areaNo, areaName, shares, onTile, filter }) {
  *  corners, behind the bar (in the bar's own layer, zIndex 9 under its 10) and down to the screen's bottom edge, outside
  *  the card. 18 Nov (executive decision, every info area): like the registration footer it slides down out of sight
  *  (450 ms) while the card is lowered — dragged down, or half way — and slides back up when the card is all the way up.
- *  A tap closes it. tone 'warn': coral. */
+ *  A tap closes it. tone: kept for callers; since 11 Dec every note is white. */
 const REG_EASE = 'cubic-bezier(0.2,0.8,0.2,1)';
 export function InfoFooter({ text, onClose, tone }) {
-  const ink = tone === 'warn' ? C.coral : '#94A3B8';
+  const ink = C.text;   // 11 Dec (executive decision): every info bar white, warnings too
   const [down, setDown] = useState(true);
   const [, setTick] = useState(0);
   const box = useRef(null);

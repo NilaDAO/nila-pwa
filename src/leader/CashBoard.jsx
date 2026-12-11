@@ -6,14 +6,15 @@
 // DESIGN GAPs: "Member contributions" and the fund total have no formula in the design (see useUnionBook); no
 // waiting cash-outs list (executive decision 20 Oct: the leader scans her code when she comes); LP names are
 // short addresses; "Take a tour" is not built; the cash tasks the board leaves to L1 are listed below the cards.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNilaSigner } from '../wallet/signer';
 import { useStellarConfig } from '../stellar/hooks';
 import { readContract, sv } from '../stellar/soroban';
 import { TxScreens, useSorobanTx } from '../stellar/TxStatus';
-import { usePlanClient } from '../plan/hooks';
-import { useBringRoom, useLpStatus, useOfferQuote, useUnionOffers, usdcOf } from '../anchor/hooks';
+import { useCropCatalogue, usePlanClient } from '../plan/hooks';
+import { CheckRow } from '../plan/ui';
+import { useBringRoom, useLpStatus, useUnionOffers } from '../anchor/hooks';
 import { useFxRate } from '../shell/UsdcAsset';
 import { useQuery } from '@tanstack/react-query';
 import { usePost } from '../anchor/LeaderLp';
@@ -28,11 +29,12 @@ import { HistoryIcon } from '../shell/icons';
 import { LeaderTasksButton } from '../shell/A1';
 import Segmented from '../shell/Segmented';
 import { SEARCH_WINDOWS, useUnionBook, useUnionCash } from './hooks';
-import CashAhead from './CashAhead';
 import { useUnionMembers } from './unionMembers';
 import { timeLeft } from '../shell/timeLeft';
-import { useDeskRoom } from '../loan/deskRoom';
 import { InfoFooter } from '../plan/ActivePlan';
+import { LANGS, useCropLang } from '../plan/cropNames';
+import { useContactBook } from '../union/hooks';
+import { ConfirmCard } from '../shell/SettingsParts';
 
 const U = 10_000_000n;
 const inr = (v) => `₹${Math.round(v).toLocaleString('en-IN')}`;
@@ -56,13 +58,14 @@ function Row({ k, v, accent, coral }) {
   return <div style={rowS}><span style={{ color: C.muted }}>{k}</span><span style={{ fontWeight: 700, textAlign: 'right', color: coral ? C.coral : accent ? C.accent : C.text }}>{v}</span></div>;
 }
 
-function Stepper({ value, set, max, step = 100, label = 'Amount in rupees', unit = '₹' }) {
+// free (11 Dec): a typed amount is kept as typed (not cut to max); the screen greys its button and says why.
+function Stepper({ value, set, max, step = 100, label = 'Amount in rupees', unit = '₹', free = false }) {
   const b = { width: 44, height: 44, flexShrink: 0, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: FONT, fontSize: 18, fontWeight: 700, lineHeight: 1, cursor: 'pointer' };
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       <button type="button" aria-label="Less" style={b} onClick={() => set(Math.max(0, value - step))}>−</button>
       <label style={{ flex: 1, minWidth: 0, height: 44, borderRadius: R.button, background: C.raised, display: 'flex', alignItems: 'center', gap: 8, padding: '0 14px', boxSizing: 'border-box' }}>
-        <input aria-label={label} inputMode="numeric" value={value.toLocaleString('en-IN')} onChange={(e) => set(Math.min(max, Number(e.target.value.replace(/\D/g, '')) || 0))}
+        <input aria-label={label} inputMode="numeric" value={value.toLocaleString('en-IN')} onChange={(e) => { const v = Number(e.target.value.replace(/\D/g, '')) || 0; set(free ? v : Math.min(max, v)); }}
           style={{ flex: 1, minWidth: 0, width: '100%', border: 0, background: 'transparent', color: C.text, fontFamily: FONT, fontSize: 16, fontWeight: 700, padding: 0, outline: 'none' }} />
         <span style={{ fontSize: 14, color: C.muted }}>{unit}</span>
       </label>
@@ -164,16 +167,23 @@ function Adjust({ cash, dir, onClose }) {
   const usdcCap = maxScan.data != null && rate ? Math.floor(Number(BigInt(maxScan.data) / U) / rate) : 0;
   const fromRainy = dir === 'withdraw' && rainy;
   const max = usdc ? Math.min(myUsdc, usdcCap) : dir === 'deposit' ? mine : fromRainy ? Math.floor(cash.rainy) : Math.floor(cash.free);
-  const a = Math.min(amount, max);
+  // 11 Dec: the amount as typed; above what may move the button greys and the info bar says why.
+  const a = amount;
+  const over = a > max;
   const inrOf = (x) => (usdc ? Math.floor(x * (rate || 0)) : x);
   // 8 Dec: an amount held at 0 says why, in the info panel above the bottom bar (the stepper alone looked unresponsive).
   const [noteShut, setNoteShut] = useState(null);
-  const zeroNote = max > 0 ? null
+  const overNote = !over || max <= 0 ? null
+    : usdc ? (myUsdc < usdcCap ? `You hold ${myUsdc} USDC.` : `At most ${usdcCap} USDC a deposit.`)
+    : dir === 'deposit' ? `You hold ${mine.toLocaleString('en-IN')} nIN. Counted cash never goes into the treasury.`
+    : fromRainy ? `The rainy day fund holds ${inr(cash.rainy)}.`
+    : `At most ${inr(max)}: the treasury is ${inr(cash.treasury)} and ${inr(cash.atHand)} of it is cash at the office.`;
+  const zeroNote = overNote || (max > 0 ? null
     : usdc ? (myUsdc <= 0 ? 'You hold no USDC to deposit.' : null)
     : dir === 'deposit' ? (s?.stellarAccount?.nin?.balanceFailed ? null : 'You hold no nIN to deposit. Counted cash never goes into the treasury.')
     : fromRainy ? 'The rainy day fund is empty.'
     : cash.treasury <= 0 ? 'The union treasury is empty.'
-    : `Nothing to withdraw: the cash at the office (${inr(cash.atHand)}) is more than the union treasury (${inr(cash.treasury)}).`;
+    : `Nothing to withdraw: the cash at the office (${inr(cash.atHand)}) is more than the union treasury (${inr(cash.treasury)}).`);
   if (tx.status !== 'idle') return <Over><TxScreens tx={tx} onClose={() => { tx.reset(); onClose(); }} onRetry={() => tx.retry()} /></Over>;
   const goUsdc = () => tx.run({
     label: `Deposit ${a} USDC`,
@@ -202,12 +212,9 @@ function Adjust({ cash, dir, onClose }) {
       {usdc && !rate && <span style={{ color: C.coral }}>No price today: a USDC deposit waits for the day's rate.</span>}
       {usdc && rate && <span style={{ color: C.muted }}>₹{rate.toFixed(2)} per USDC · at most {usdcCap} USDC a deposit</span>}
       {dir === 'withdraw' && (
-        <label style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-          <input type="checkbox" checked={rainy} onChange={(e) => setRainy(e.target.checked)} aria-label="From the rainy day fund" />
-          From the rainy day fund ({inr(cash.rainy)})
-        </label>
+        <CheckRow on={rainy} onClick={() => setRainy(!rainy)}>From the rainy day fund ({inr(cash.rainy)})</CheckRow>
       )}
-      {usdc ? <Stepper value={a} set={setAmount} max={max} step={10} label="Amount in USDC" unit="USDC" /> : <Stepper value={a} set={setAmount} max={max} />}
+      {usdc ? <Stepper value={a} set={setAmount} max={max} step={10} label="Amount in USDC" unit="USDC" free /> : <Stepper value={a} set={setAmount} max={max} free />}
       <div style={rows}>
         {usdc ? (
           <>
@@ -217,96 +224,326 @@ function Adjust({ cash, dir, onClose }) {
         ) : fromRainy ? <Row k="Rainy day fund after" v={inr(cash.rainy - a)} /> : <Row k="Union treasury after" v={inr(cash.treasury + (dir === 'deposit' ? a : -a))} />}
         {!usdc && <Row k="Your nIN after" v={s?.stellarAccount?.nin?.balanceFailed ? 'Not loaded' : `${(mine + (dir === 'deposit' ? -a : a)).toLocaleString('en-IN')} nIN`} />}
       </div>
-      <button type="button" disabled={!a || !tx.ready || (usdc && !rate)} style={{ ...primary, opacity: !a || !tx.ready || (usdc && !rate) ? 0.5 : 1 }} onClick={go}>
+      <button type="button" disabled={!a || over || !tx.ready || (usdc && !rate)} style={{ ...primary, opacity: !a || over || !tx.ready || (usdc && !rate) ? 0.5 : 1 }} onClick={go}>
         {usdc ? `Deposit ${a} USDC` : dir === 'deposit' ? `Deposit ${inr(a)}` : `Withdraw ${inr(a)}`}</button>
       {zeroNote && noteShut !== zeroNote && <InfoFooter tone="warn" text={zeroNote} onClose={() => setNoteShut(zeroNote)} />}
     </>
   );
 }
 
-function useCountdown(ts) {
-  const [now, setNow] = useState(() => Date.now() / 1000);
-  useEffect(() => { const t = setInterval(() => setNow(Date.now() / 1000), 1000); return () => clearInterval(t); }, []);
-  if (!ts) return null;
-  return timeLeft(ts - now);
-}
+// A part of the Cash card (11 Dec): a divider with its name.
+// 11 Dec: a full-width line above it, the name under it.
+const SubHead = ({ children }) => (
+  <div style={{ display: 'flex', flexDirection: 'column', gap: 14, color: C.muted, fontSize: 14, fontWeight: 700 }}>
+    <span style={divider} />
+    <span style={{ whiteSpace: 'nowrap' }}>{children}</span>
+  </div>
+);
 
-/** Ask LPs to bring cash (31 Oct): a union that sees it will be short posts a Bring itself, at most what the union's USDC
- *  can serve (less the Bring already open), merged into an open Bring by the contract. */
-function AskBring() {
+// 11 Dec: Bring and Collect one width, so the dates of both tables line up.
+const tableBtn = { width: 84, height: 36, padding: 0, borderRadius: R.round, border: 0, background: C.raised, color: C.text, fontFamily: FONT,
+  fontSize: 14, fontWeight: 700, cursor: 'pointer', flexShrink: 0 };
+
+const ahead = (x) => Math.max(Number(x.open || 0), x.sow ? Date.parse(`${String(x.sow).slice(0, 10)}T00:00:00Z`) / 1000 : 0);
+
+// The day a period ends (11 Dec): today, tomorrow or the end of this week (Sunday), at local midnight after it.
+const PERIODS = [['today', 'today'], ['tomorrow', 'tomorrow'], ['week', 'end of week']];
+function periodEnd(k) {
+  const d = new Date(); d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() + (k === 'today' ? 1 : k === 'tomorrow' ? 2 : 8 - (d.getDay() || 7)));
+  return d.getTime() / 1000;
+}
+const dayOf = (t) => new Date((t - 1) * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
+/** Cash needed by today, tomorrow or the end of the week (11 Dec, executive decision; a tap steps them): the cash part
+ *  of every crop agreement not taken up whose draw window opens by then (ready ones included). Brings needed: what is
+ *  short of the cash at the office, less what LPs are asked already, at most what the union's USDC can pay LPs; its
+ *  Bring asks LPs after a confirm, as a cash count's Collect. */
+function CashNeeded({ cash, members, bring }) {
+  const [period, setPeriod] = useState('week');
   const offers = useUnionOffers().data || [];
   const room = useBringRoom().data || 0;
   const { tx, post } = usePost();
-  const asked = offers.filter((o) => o.kind === BRING && o.state <= 1).reduce((t, o) => t + o.inr, 0);
-  const max = Math.max(0, Math.floor(room) - asked);
-  const [amount, setAmount] = useState(0);
-  const a = Math.min(amount, max);
-  // Over the whole app (a fixed screen inside the map card stays inside it).
-  if (tx.status !== 'idle') return createPortal(<TxScreens tx={tx} onClose={() => { tx.reset(); setAmount(0); }} onRetry={() => tx.retry()} />, document.body);
-  return (
-    <>
-      <span style={{ fontWeight: 700 }}>Ask LPs to bring cash</span>
-      <Stepper value={a} set={setAmount} max={max} />
-      {asked > 0 && <span style={{ color: C.muted }}>{inr(asked)} is asked from LPs already.</span>}
-      <button type="button" disabled={!a || !tx.ready} style={{ ...primary, opacity: !a || !tx.ready ? 0.5 : 1 }} onClick={() => post(BRING, a)}>Ask LPs to bring {inr(a)}</button>
-    </>
-  );
-}
-
-/** C4: the Cash card (time left, let an LP take it). No LP offer cards (31 Oct): an accepted offer is a task to scan
- *  (Tasks and A1's slider). */
-function CashCard({ cash }) {
-  const offers = useUnionOffers().data || [];
-  const { tx, post } = usePost();
-  const promised = offers.filter((o) => o.kind === COLLECT && o.state <= 1).reduce((t, o) => t + o.inr, 0);
-  const max = Math.max(0, Math.floor(cash.atHand) - promised);
-  const [amount, setAmount] = useState(0);
-  const a = Math.min(amount, max);
-  const first = cash.escrows.find((e) => e.remaining > 0);
-  const left = useCountdown(first?.expires);
-  const q = useOfferQuote(COLLECT, a);
-  if (tx.status !== 'idle') return createPortal(<TxScreens tx={tx} onClose={() => tx.reset()} onRetry={() => tx.retry()} />, document.body);
+  const [ask, setAsk] = useState(false);
+  const here = useRef(null);
+  useEffect(() => { if (bring != null) setTimeout(() => here.current?.scrollIntoView({ block: 'center' }), 450); }, [bring]);
   const now = Date.now() / 1000;
+  const end = periodEnd(period);
+  const need = (members || []).reduce((t, m) => t + (m.shareList || []).filter((x) => ['ready', 'early'].includes(x.state) && x.cash > 0
+    && !(x.final && x.final < now) && ahead(x) < end).reduce((u, x) => u + x.cash, 0), 0);
+  const asked = offers.filter((o) => o.kind === BRING && o.state <= 1).reduce((t, o) => t + o.inr, 0);
+  const short = Math.max(0, Math.ceil(need - cash.atHand));
+  const a = Math.max(0, Math.min(short - asked, Math.floor(room) - asked));
+  const name = PERIODS.find(([k]) => k === period)[1];
+  if (tx.status !== 'idle') return createPortal(<TxScreens tx={tx} onClose={() => tx.reset()} onRetry={() => tx.retry()} />, document.body);
   return (
     <>
-      {/* C4 (22 Oct): the amount beside the title; the details and the primary action only while there is cash at hand. */}
-      <section style={card} aria-label="Cash">
-        <div style={head}>
-          <h2 style={title}>Cash</h2>
-          <span style={{ fontSize: 16, fontWeight: 700 }}>{inr(cash.atHand)}</span>
+      <div style={rows}>
+        <div style={rowS}>
+          <button type="button" onClick={() => setPeriod((p) => PERIODS[(PERIODS.findIndex(([k]) => k === p) + 1) % PERIODS.length][0])}
+            aria-label={`Cash needed by ${name}; tap for another day`}
+            style={{ border: 0, background: 'none', padding: 0, color: C.muted, fontFamily: FONT, fontSize: 'inherit', cursor: 'pointer', textAlign: 'left' }}>
+            Cash needed by <span style={{ color: C.text, fontWeight: 700, textDecoration: 'underline' }}>{name}</span>
+          </button>
+          <span style={{ fontWeight: 700 }}>{members ? inr(need) : '…'}</span>
         </div>
-        {cash.atHand > 0 && (
-          <>
-            <div style={rows}>
-              {left && <Row k="Time left" v={left} coral={first.expires - now < 86400} />}
-              <Row k="After the deadline" v="Treasury covers it" />
-            </div>
-            <span style={{ fontWeight: 700 }}>Cash for an LP to take</span>
-            <Stepper value={a} set={setAmount} max={max} />
-            <div style={rows}>
-              <Row k="At today's rate" v={a && q.data ? `${usdcOf(q.data.usdc)} USDC` : '—'} />
-            </div>
-            {promised > 0 && <span style={{ color: C.muted }}>{inr(promised)} is offered to LPs already.</span>}
-            <button type="button" disabled={!a || !tx.ready} style={{ ...primary, opacity: !a || !tx.ready ? 0.5 : 1 }} onClick={() => post(COLLECT, a)}>Let an LP take {inr(a)}</button>
-          </>
-        )}
-      </section>
+      </div>
+      {short > 0 && (
+        <>
+          <SubHead>Brings needed</SubHead>
+          <div ref={here} style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 40 }}>
+            <span style={{ fontWeight: 700, flex: 1 }}>{a > 0 ? inr(a) : asked > 0 ? `${inr(asked)} asked` : '₹0'}</span>
+            <span style={{ color: C.muted }}>{dayOf(end)}</span>
+            {a > 0 && (
+              <button type="button" disabled={!tx.ready} onClick={() => setAsk(true)} style={tableBtn}>Bring</button>
+            )}
+          </div>
+        </>
+      )}
+      {ask && (
+        <ConfirmCard title={`Ask an LP to bring ${inr(a)}?`} ok="Ask an LP" onCancel={() => setAsk(false)} onOk={() => { setAsk(false); post(BRING, a); }}>
+          <span style={{ color: C.muted }}>An LP brings the cash to the office and is paid in USDC.</span>
+        </ConfirmCard>
+      )}
     </>
   );
 }
 
-export default function CashBoard({ settle, onScanLp, tasks }) {
+// Ready to pick up row backgrounds (11 Dec): covered by the cash at the office / by the brings asked / not covered.
+// Nila tokens (nila-design tokens.json): accent, gold, coral, as a tint.
+const TONE = { ok: `${C.accent}59`, soon: `${C.gold}66`, short: `${C.coral}66` };
+
+// When each member was last messaged from this phone (11 Dec): key → { at, how }, kept on the phone only.
+const SENT_KEY = 'nila.readyNotice.sent';
+const readSent = () => { try { return JSON.parse(localStorage.getItem(SENT_KEY)) || {}; } catch { return {}; } };
+
+/** Ready to pick up (11 Dec): every crop agreement whose draw window is open and not taken up, one row per member
+ *  (her agreements added up), a dot per agreement in its crop's colour; a tap opens the member (G2). The Send SMS chip
+ *  gives each row a circle to tick and a Send at the top right: the node texts a member whose number it holds, else
+ *  sends a notification to her phone if she has them on (it cannot see whether it shows); a member it can reach
+ *  neither way has a grey circle. */
+function ReadyList({ members, api, cash }) {
+  const book = useContactBook().data;
+  const [order, setOrder] = useState('');   // '': as the members list; 'most': small amounts first; 'first': earliest window first
+  const offers = useUnionOffers().data || [];
+  const asked = offers.filter((o) => o.kind === BRING && o.state <= 1).reduce((t, o) => t + o.inr, 0);
+  const catalogue = useCropCatalogue().data?.crops;
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState({});
+  const [reach, setReach] = useState(null);   // key → { how: 'sms' | 'push' | '', text }
+  const [confirm, setConfirm] = useState(false);
+  // The pick-up day and time (11 Dec, executive decision): set on the confirm, tomorrow 10:00 to start.
+  const [when, setWhen] = useState(() => { const d = new Date(Date.now() + 86400e3); d.setHours(10, 0, 0, 0);
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16); });
+  // The message's language (11 Dec): the phone's second language (Settings → Crop names) to start, or English.
+  const [cropLang] = useCropLang();
+  const second = LANGS.find(([k]) => k === cropLang && k !== 'off');
+  const [lang, setLang] = useState(second ? second[0] : 'en');
+  const whenText = lang === 'ta' && when ? new Date(when).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : when ? new Date(when).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+  const [sentAt, setSentAt] = useState(readSent);
+  const [sending, setSending] = useState(false);
+  const [note, setNote] = useState('');
+  const now = Date.now() / 1000;
+  const colourOf = (x) => x.colour || catalogue?.find((c) => c.key === x.crop || c.name?.toLowerCase() === String(x.name || x.crop).toLowerCase())?.colour || C.accent;
+  const list = (members || []).map((m) => ({ m, xs: (m.shareList || []).filter((x) => x.state === 'ready' && x.cash > 0 && !(x.final && x.final < now)) }))
+    .filter((r) => r.xs.length)
+    .map((r) => ({ ...r, total: r.xs.reduce((t, x) => t + x.cash, 0), first: Math.min(...r.xs.map(ahead)),
+      last: Math.min(...r.xs.map((x) => Number(x.final) || Infinity)) }))
+    .sort((p, q) => (order === 'most' ? p.total - q.total : order === 'first' ? p.first - q.first : 0));
+  // 11 Dec (executive decision): added up from the top, green while the cash at the office covers it, orange while
+  // the brings asked from LPs cover the rest, red beyond.
+  let run = 0;
+  for (const r of list) { run += r.total; r.tone = run <= cash.atHand ? 'ok' : run <= cash.atHand + asked ? 'soon' : 'short'; }
+  // 11 Dec (executive decision): the number in the leader's contact book goes with the request, so a member the node
+  // has no number for still gets an SMS; the node uses it for this message only and stores nothing.
+  const item = (r) => ({ phone: (r.m.address && book?.names.get(r.m.address)?.phone) || '', account: r.m.address || '', title_id: r.m.titleId != null ? Number(r.m.titleId) : null, amount: Math.floor(r.total),
+    by: Number.isFinite(r.last) ? new Date(r.last * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '' });
+  const keyOf = (it) => `${it.account}|${it.title_id}`;
+  const openPick = async () => {
+    setPicking(true); setNote(''); setPicked({});
+    try {
+      const r = await api.readyNotice(list.map(item));
+      setReach(Object.fromEntries(r.items.map((x) => [keyOf(x), x])));
+      if (!r.items.some((x) => x.how)) setNote('None of these members can get an SMS or an app notification.');
+    } catch { setReach({}); setNote('Could not check who can get a message. Try again.'); }
+  };
+  const send = async () => {
+    const items = list.filter((r) => picked[r.m.key]).map(item);
+    setSending(true); setNote('');
+    try {
+      const r = await api.readyNotice(items, true, whenText, lang);
+      const byKey = Object.fromEntries(list.map((x) => [keyOf(item(x)), x.m.key]));
+      const next = { ...readSent() };
+      for (const x of r.items) if (x.sent && byKey[keyOf(x)]) next[byKey[keyOf(x)]] = { at: Date.now(), how: x.how };
+      try { localStorage.setItem(SENT_KEY, JSON.stringify(next)); } catch { /* shown this time only */ }
+      setSentAt(next);
+      const sms = r.items.filter((x) => x.sent && x.how === 'sms').length;
+      const push = r.items.filter((x) => x.sent && x.how === 'push').length;
+      const failed = r.items.length - sms - push;
+      setNote([sms && `${sms} SMS sent`, push && `${push} notification${push > 1 ? 's' : ''} sent`, failed && `${failed} not sent`].filter(Boolean).join(', ') + '.');
+      setPicking(false); setPicked({});
+    } catch { setNote('Not sent. Try again.'); }
+    setSending(false);
+  };
+  if (!list.length) return null;
+  // The dots, last column (11 Dec): a grid two wide, so four dots show as two over two; one width for every row.
+  const dotsW = Math.min(2, Math.max(...list.map((r) => r.xs.length))) * 14 - 4;
+  const count = Object.values(picked).filter(Boolean).length;
+  const chip = (on) => ({ height: 32, padding: '0 14px', borderRadius: R.round, border: 0, background: on ? C.accent : C.raised, color: on ? C.ink : C.text,
+    fontFamily: FONT, fontSize: 14, fontWeight: 700, cursor: 'pointer' });
+  return (
+    <>
+      <span style={divider} />
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 32, marginTop: -2 }}>
+        <span style={{ flex: 1, color: C.muted, fontSize: 14, fontWeight: 700 }}>Ready to pick up</span>
+        {picking ? (
+          <>
+            <button type="button" disabled={!count || sending} onClick={() => setConfirm(true)} style={{ ...chip(true), opacity: !count || sending ? 0.5 : 1 }}>{sending ? 'Sending…' : 'Confirm'}</button>
+            <button type="button" aria-label="Close" onClick={() => { setPicking(false); setPicked({}); setNote(''); }}
+              style={{ ...chip(false), width: 32, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+            </button>
+          </>
+        ) : <button type="button" onClick={openPick} style={chip(false)}>Message members</button>}
+      </div>
+      {picking && !note && <InfoFooter text="Tick who to message. We send an SMS or an app notification to each member you select." />}
+      {confirm && (() => {
+        const sel = list.filter((r) => picked[r.m.key]).map((r) => reach?.[keyOf(item(r))] || {});
+        const sms = sel.filter((x) => x.how === 'sms').length;
+        const push = sel.filter((x) => x.how === 'push').length;
+        // The example as the node writes it (union_loans._ready_text), for the first member ticked.
+        const amt = list.find((r) => picked[r.m.key])?.total || 0;
+        const rs = Math.floor(amt).toLocaleString('en-IN');
+        const example = lang === 'ta'
+          ? `Nila: உங்கள் பயிர் பணம் ₹${rs} மற்றும் வவுச்சர்கள் தயாராக உள்ளன. ${whenText} அன்று சங்க அலுவலகத்தில் பெற்றுக்கொள்ளுங்கள்.`
+          : `Nila: your crop cash Rs ${rs} and your vouchers are ready. Pick them up at the union office on ${whenText}.`;
+        return (
+          <ConfirmCard title={`Message ${sel.length} member${sel.length > 1 ? 's' : ''}?`} ok="Send message" okDisabled={!when} onCancel={() => setConfirm(false)}
+            onOk={() => { setConfirm(false); send(); }}>
+            {second && (
+              <div style={{ display: 'flex', gap: 6 }}>
+                {[['en', 'English'], second].map(([k, t]) => (
+                  <button key={k} type="button" aria-pressed={lang === k} onClick={() => setLang(k)}
+                    style={{ height: 30, padding: '0 12px', borderRadius: R.round, fontFamily: FONT, fontSize: 14, fontWeight: 600, cursor: 'pointer',
+                      border: `1px solid ${lang === k ? C.muted : C.raised}`, background: lang === k ? C.raised : 'transparent', color: lang === k ? C.text : C.muted }}>{t}</button>
+                ))}
+              </div>
+            )}
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 6, color: C.muted }}>
+              <span>Pick up on</span>
+              <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)}
+                style={{ height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, colorScheme: 'dark', fontFamily: FONT, fontSize: 16, padding: '0 12px' }} />
+            </label>
+            <span style={{ color: C.muted }}>{[sms && `${sms} by SMS`, push && `${push} by notification (only shown if the phone has them on)`].filter(Boolean).join(', ')}. For example:</span>
+            <span style={{ background: C.raised, borderRadius: 12, padding: '10px 12px', lineHeight: 1.4 }}>{example}</span>
+          </ConfirmCard>
+        );
+      })()}
+      {note && <InfoFooter tone={/not|Could/.test(note) ? 'warn' : undefined} text={note} onClose={() => setNote('')} />}
+      {/* 11 Dec: a quiet sort line: small outlined chips, the chosen one filled grey. */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: C.muted, fontSize: 13 }}>
+        <span style={{ marginRight: 4 }}>Sort by</span>
+        {[['most', 'Most members'], ['first', 'Soonest']].map(([k, t]) => (
+          <button key={k} type="button" aria-pressed={order === k} onClick={() => setOrder((o) => (o === k ? '' : k))}
+            style={{ height: 26, padding: '0 10px', borderRadius: R.round, fontFamily: FONT, fontSize: 13, fontWeight: 600, cursor: 'pointer',
+              border: `1px solid ${order === k ? C.muted : C.raised}`, background: order === k ? C.raised : 'transparent', color: order === k ? C.text : C.muted }}>{t}</button>
+        ))}
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column' }}>
+        {list.map((r) => {
+          const { m, xs, total } = r;
+          const how = reach?.[keyOf(item(r))]?.how;
+          const can = !!how;
+          const on = !!picked[m.key];
+          const dots = (
+            <span aria-label={xs.map((x) => x.name || x.crop).join(', ')} style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 10px)', gap: 4, width: dotsW, flexShrink: 0, justifyContent: 'end' }}>
+              {xs.map((x) => <span key={x.token} aria-hidden="true" style={{ width: 10, height: 10, borderRadius: R.round, background: colourOf(x), flexShrink: 0 }} />)}
+            </span>
+          );
+          const last = sentAt[m.key];
+          const name = (
+            <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.label}</span>
+              {last && <span style={{ color: C.muted, fontSize: 13 }}>{last.how === 'sms' ? 'SMS' : 'Notification'} sent {new Date(last.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>}
+            </span>
+          );
+          const rowSt = { display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, color: C.text, textDecoration: 'none',
+            background: (order ? TONE[r.tone] : 'none'), borderRadius: R.button, padding: '0 10px', margin: '0 -10px 4px' };
+          if (picking) {
+            return (
+              <button key={m.key} type="button" disabled={!can} onClick={() => setPicked((p) => ({ ...p, [m.key]: !p[m.key] }))}
+                aria-pressed={on} aria-label={`${m.label}${can ? '' : ': no number and no notifications'}`}
+                style={{ ...rowS, ...rowSt, border: 0, background: (order ? TONE[r.tone] : 'none'), padding: '0 10px', fontFamily: FONT, fontSize: 'inherit', cursor: can ? 'pointer' : 'default', textAlign: 'left', width: '100%' }}>
+                <span aria-hidden="true" style={{ width: 20, height: 20, borderRadius: R.round, flexShrink: 0, boxSizing: 'border-box',
+                  border: `2px solid ${!reach ? C.raised : can ? (on ? C.accent : C.text) : C.raised}`, background: on ? C.accent : 'transparent' }} />
+                {name}
+                <span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{inr(total)}</span>
+                {dots}
+              </button>
+            );
+          }
+          return (
+            <a key={m.key} href={m.route ? `#/members/${m.route}` : undefined} style={rowSt}>
+              {name}
+              <span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{inr(total)}</span>
+              {dots}
+            </a>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+/** 11 Dec (executive decision): under Cash at the office, each cash count the office holds: its amount, its settle day
+ *  (in hours on its last day) and Collect, which asks an LP to collect it after a confirm, then shows the request on
+ *  Assets (its slide). */
+function CashCounts({ cash }) {
+  const { tx, post } = usePost();
+  const [ask, setAsk] = useState(null);   // the count to collect, while its confirm shows
+  const open = cash.escrows.filter((e) => e.remaining > 0);
+  if (tx.status !== 'idle') {
+    return createPortal(<TxScreens tx={tx} onRetry={() => tx.retry()}
+      onClose={() => { const ok = tx.status === 'success'; tx.reset(); if (ok) window.location.hash = '#/assets'; }} />, document.body);
+  }
+  if (!open.length) return null;
+  const now = Date.now() / 1000;
+  const when = (t) => (t - now < 86400 ? `in ${Math.max(1, Math.ceil((t - now) / 3600))} h`
+    : new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }));
+  return (
+    <>
+      <SubHead>Collects pending</SubHead>
+      <div style={rows}>
+        {open.map((e) => (
+          <div key={e.id} style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 40 }}>
+            <span style={{ fontWeight: 700, flex: 1 }}>{inr(e.remaining)}</span>
+            <span style={{ color: e.expires - now < 86400 ? C.coral : C.muted }}>{e.expires > now ? when(e.expires) : 'Treasury covers it'}</span>
+            {e.expires > now && (
+              <button type="button" onClick={() => setAsk(e)} style={tableBtn}>Collect</button>
+            )}
+          </div>
+        ))}
+      </div>
+      {ask && (
+        <ConfirmCard title={`Ask an LP to collect ${inr(ask.remaining)}?`} ok="Ask an LP" onCancel={() => setAsk(null)}
+          onOk={() => { const a = ask.remaining; setAsk(null); post(COLLECT, Math.floor(a)); }}>
+          <span style={{ color: C.muted }}>An LP collects the cash at the office and pays the union in USDC.</span>
+        </ConfirmCard>
+      )}
+    </>
+  );
+}
+
+export default function CashBoard({ settle, bring, onScanLp, tasks }) {
   const api = usePlanClient();
   const cashQ = useUnionCash();
-  const roomQ = useDeskRoom();
-  const room = roomQ.data;
-  const roomWait = roomQ.isError ? 'Not loaded' : '…';
   const bookQ = useUnionBook(api);
   const [adjust, setAdjust] = useState(null);   // null (closed), 'deposit' or 'withdraw'
   const cash = cashQ.data;
   const book = bookQ.data;
   // Members from the members list kept on the phone (25 Oct), not the titles read on chain one by one.
   const members = useUnionMembers(api);
+  const dot = (on) => <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: R.round, background: on ? C.coral : C.accent, display: 'inline-block', marginRight: 8 }} />;
   // A map card on the union map, Cash filter (map-centred lane, 23 Oct): the properties with an active loan, by repayment.
   const [legend, setLegend] = useMapLegend('cash');   // 3 Dec: the Cash preset (agreements); the chips change it
   const { map } = useLeaderMap(legend, undefined, true, null, setLegend);
@@ -323,7 +560,6 @@ export default function CashBoard({ settle, onScanLp, tasks }) {
   );
   // No S1 inside the app (22 Oct): the header at once and grey rows until the union is read.
   if (!cash) return <MapCard head={buttons} map={map} tools={tools} toolsEnd={toolsEnd} style={{ padding: '0 8px', fontFamily: FONT, color: C.text }}><section style={card}><SkeletonRows rows={4} /></section></MapCard>;
-  const dot = (on) => <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: R.round, background: on ? C.coral : C.accent, display: 'inline-block', marginRight: 8 }} />;
   return (
     <MapCard head={buttons} map={map} tools={tools} toolsEnd={toolsEnd} style={{ padding: '0 8px', fontFamily: FONT, color: C.text }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
@@ -350,11 +586,13 @@ export default function CashBoard({ settle, onScanLp, tasks }) {
             {/* Members, not titles (23 Oct): one member can hold several land titles; G1 counts the same way. */}
             <Row k="Members" v={members.data ? members.data.filter((m) => m.lands.length).length : '—'} />
             <Row k="Cash working (on loans)" v={book ? inr(book.loans.reduce((t, l) => t + l.outstanding, 0)) : '…'} />
-            <Row k="Vouchers" v={book ? `${Math.round(book.loans.reduce((t, l) => t + (l.hours || 0), 0) * 10) / 10} tractor acres` : '…'} />
+            {/* 11 Dec: the vouchers' open value, as cash shows its value (machines, inputs, storage: one unit fits none). */}
+            <Row k="Vouchers" v={book ? inr(book.loans.reduce((t, l) => t + (l.voucherOut || 0), 0)) : '…'} />
             <Row k="Rainy day fund" v={inr(cash.rainy)} />
           </div>
           {adjust && <Adjust key={adjust} cash={cash} dir={adjust} onClose={() => setAdjust(null)} />}
         </section>
+        {/* 11 Dec (executive decision): one Cash card for Lending, Cash ahead and Cash. */}
         <section style={card} aria-label="Lending">
           <div style={head}>
             <h2 style={title}>Lending</h2>
@@ -368,18 +606,17 @@ export default function CashBoard({ settle, onScanLp, tasks }) {
               </a>
             )}
             <Row k="Member contributions" v={book ? inr(book.contributions) : '…'} />
-            <Row k="Cash at the office" v={`${inr(cash.atHand)} (${cash.treasury ? Math.round((100 * cash.atHand) / cash.treasury) : 0}%)`} />
-            {/* What the office may hold (fund_core.cash_room, on-chain since 31 Oct): the treasury plus the cash members
-                are due to take out again; a count above it is refused. */}
-            <Row k="The office may hold" v={room ? inr(room.limit) : roomWait} />
-            {room && (room.withdrawals > 0 || room.shares > 0) && (
-              <span style={{ color: C.muted, fontSize: 14, marginTop: -6 }}>Treasury {inr(room.treasury)}{room.withdrawals > 0 ? ` + withdrawals waiting ${inr(room.withdrawals)}` : ''}{room.shares > 0 ? ` + crop agreements within 9 weeks ${inr(room.shares)}` : ''}</span>
-            )}
-            <Row k="Room for more cash" v={room ? inr(room.room) : roomWait} accent />
           </div>
         </section>
-        <CashAhead api={api} cash={cash} style={card}><AskBring /></CashAhead>
-        <CashCard cash={cash} />
+        <section style={card} aria-label="Cash">
+          <h2 style={title}>Cash</h2>
+          <div style={rows}>
+            <Row k="Cash at the office" v={inr(cash.atHand)} />
+          </div>
+          <CashNeeded cash={cash} members={members.data} bring={bring} />
+          <CashCounts cash={cash} />
+          <ReadyList members={members.data} api={api} cash={cash} />
+        </section>
         {tasks}
       </div>
     </MapCard>

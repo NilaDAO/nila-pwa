@@ -19,7 +19,8 @@ import MapCard from '../shell/MapCard';
 import { Card, CardButton, Row, Text } from '../shell/SettingsParts';
 import { useUnionInfo } from '../shell/SettingsParts';
 import { Notice, Primary } from '../plan/ui';
-import { useInviteLink, useKeypadClient, useKeypadMember } from '../keypad/hooks';
+import { useInviteLink, useKeypadClient, useKeypadMember, useKeypadMembers, useRecoverPhone } from '../keypad/hooks';
+import { StrKey } from '@stellar/stellar-sdk';
 import { useBorderClient, useSendFieldPoints } from '../border/hooks';
 import { PointsStep, clearPoints, readPoints } from '../border/SendLocation';
 import { accountFromQr, addLocalMember, addressFromQr } from './unionMembers';
@@ -31,6 +32,7 @@ import CameraView from '../shell/CameraView';
 import { NoteBar } from '../loan/AssetParts';
 import StartHelp from '../loan/StartHelp';
 import { JOIN_TEXTS as T } from './joinTexts';
+import CodeBoxes from '../shell/CodeBoxes';
 
 const field = { height: 48, borderRadius: R.button, border: 0, background: C.raised, color: C.text, padding: '0 16px', boxSizing: 'border-box',
   width: '100%', fontFamily: FONT, fontSize: 14, fontWeight: 700, outline: 'none' };
@@ -155,7 +157,7 @@ export default function AddMember({ id, go }) {
   return (
     <MapCard style={{ padding: '0 8px 24px', fontFamily: FONT, color: C.text, display: 'flex', flexDirection: 'column', gap: 24 }}
       header={{ title: 'Add a member', onBack: () => go('tasks'), onSettings: () => go('settings') }}>
-      {id === 'qr' ? <NewSmartphone go={go} /> : id ? <Sent id={id} go={go} /> : (
+      {id === 'qr' ? <ScannedQr go={go} /> : id ? <Sent id={id} go={go} /> : (
         <>
           <Card title="Member">
             <label style={label} htmlFor="l14-name">Name</label>
@@ -211,14 +213,14 @@ function JoinCard({ m, go }) {
       ) : (
         <>
           <label style={label} htmlFor="l14-code">{T.code}</label>
-          <input id="l14-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} style={{ ...field, fontSize: 24, letterSpacing: 8, textAlign: 'center' }} />
+          <CodeBoxes id="l14-code" value={code} onChange={setCode} />
           <Primary disabled={busy || code.length !== 6 || !cfg} onClick={join}>{busy ? 'One moment…' : T.check}</Primary>
           <CardButton onClick={busy ? undefined : () => { setOpen(false); setCode(''); setError(undefined); }}>{T.cancel}</CardButton>
-          <NoteBar>{T.codeNote}</NoteBar>
+          <NoteBar>{error || T.codeNote}</NoteBar>
         </>
       )}
-      {error && <Text style={{ color: C.coral }}>{error}</Text>}
+      {/* 11 Dec: messages in the info bar above the bottom bar, not in the card. */}
+      {error && !open && <NoteBar>{error}</NoteBar>}
     </>
   );
 }
@@ -276,14 +278,13 @@ export function SmsMember({ id, go }) {
         ) : (
           <>
             <Text>Nila sent a 6-digit code to the number ending {last4}.</Text>
-            <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} aria-label="Code"
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} style={{ ...field, fontSize: 24, letterSpacing: 8, textAlign: 'center' }} />
+            <CodeBoxes value={code} onChange={setCode} />
             <Primary disabled={busy || code.length !== 6 || !cfg} onClick={confirm}>{busy ? 'One moment…' : 'Check the code'}</Primary>
             <button type="button" disabled={busy} onClick={() => run(() => api.smsResend(id, union.rep))}
               style={{ minHeight: 44, border: 0, background: 'none', color: C.muted, fontSize: 14, textDecoration: 'underline' }}>Send a new code</button>
           </>
         )}
-        {error && <Text style={{ color: C.coral }}>{error}</Text>}
+        {error && <NoteBar>{error}</NoteBar>}
       </Card>
     </MapCard>
   );
@@ -336,6 +337,68 @@ function useScannedAccount(m) {
       .catch((e) => { console.error('[L14] account not made or union not set', e); setState('failed'); });
   }, [m, cfg, s]);
   return state;
+}
+
+/** Plan 057, back to self mode: a phone's Join QR (its Privy key, kind 5) may be a member's new phone. Asked before
+ *  anything is made: "A member's new phone" never makes or joins the new smart account (it stays empty). */
+function ScannedQr({ go }) {
+  const [m, setM] = useState(readScanned);
+  const choose = (choice) => { const n = { ...m, choice }; writeScanned(n); setM(n); };
+  if (m?.join && !m.former && !m.choice) {
+    return (
+      <Card title={T.newOrMember}>
+        <CardButton onClick={() => choose('new')}>{T.newMember}</CardButton>
+        <CardButton onClick={() => choose('member')}>{T.memberNewPhone}</CardButton>
+      </Card>
+    );
+  }
+  if (m?.choice === 'member') return <MemberNewPhone m={m} go={go} />;
+  return <NewSmartphone go={go} />;
+}
+
+/** Plan 057: the member picked (an assist or SMS member, from the node's rows), the recovery SMS to the member's number,
+ *  the code read out; the member's smart account is then recovered to the scanned phone's Privy key (leader + SMS key,
+ *  the union's wait), and the row becomes a smartphone member's. The new phone finds its account by its key. */
+function MemberNewPhone({ m, go }) {
+  const list = useKeypadMembers();
+  const api = useKeypadClient();
+  const send = useInviteLink();
+  const [pick, setPick] = useState();
+  const rec = useRecoverPhone(pick?.id);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState();
+  const rows = (list.data || []).filter((x) => x.account && x.phone_type !== 'smartphone');
+  const key = StrKey.encodeEd25519PublicKey(Buffer.from(String(m.join.signer).replace(/^0x/, ''), 'hex'));
+  if (!pick) {
+    return (
+      <Card title={T.whichMember}>
+        {list.isLoading ? <Text>…</Text> : rows.length ? rows.map((r) => <CardButton key={r.id} onClick={() => setPick(r)}>{r.name}</CardButton>)
+          : <Text>{T.noOtherMembers}</Text>}
+      </Card>
+    );
+  }
+  const check = async () => {
+    setBusy(true); setError(undefined);
+    try {
+      await api.recoverKey(pick.id, code, key, '', true);
+      await rec.mutateAsync();
+      writeScanned(null);
+      go('members');
+    } catch (e) { setError(e.message); } finally { setBusy(false); }
+  };
+  return (
+    <Card title={pick.name}>
+      {!send.isSuccess ? <Primary disabled={send.isPending} onClick={() => send.mutate({ again: pick.id })}>{T.send}</Primary> : (
+        <>
+          <label htmlFor="l14-self-code" style={{ color: C.muted }}>{T.code}</label>
+          <CodeBoxes id="l14-self-code" value={code} onChange={setCode} />
+          <Primary disabled={busy || code.length !== 6} onClick={check}>{T.check}</Primary>
+        </>
+      )}
+      {(error || send.error) && <NoteBar>{error || send.error.message}</NoteBar>}
+    </Card>
+  );
 }
 
 /** tasks/member/qr (29 Oct): the scanned member's name and phone number, typed by the leader (nothing else knows

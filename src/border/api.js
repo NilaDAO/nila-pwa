@@ -25,6 +25,8 @@ export function borderClient(signer) {
     // 19 Nov: the node picks each None fit round's picture and point (no `sat` any more).
     noneFit: (id, field) => call('POST', `/border/job/${id}/decide`, { field, action: 'none_fit' }).then(jobOf),
     remove: (id, field) => call('POST', `/border/job/${id}/decide`, { field, action: 'delete' }).then(jobOf),   // 1 Nov
+    // 11 Dec: an accepted field in two of equal size; how 'v' (an up-down cut) or 'h' (across).
+    split: (id, field, how) => call('POST', `/border/job/${id}/decide`, { field, action: 'split', shape: how }).then(jobOf),
     retry: (id, field) => call('POST', `/border/job/${id}/decide`, { field, action: 'retry' }).then(jobOf),
     acceptPlan: (id, soil) => call('POST', `/border/job/${id}/decide`, { field: 0, action: 'accept_plan', ...(soil ? { soil } : {}) }).then(jobOf),
     addPlot: (id, field, plot) => call('POST', `/border/job/${id}/decide`, { field, action: 'add_plot', shape: plot }).then(jobOf),

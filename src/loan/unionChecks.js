@@ -8,7 +8,7 @@
 // - with the union's switch on, the attested amount and hours of her token (AboveFoodToken);
 // - blockers: lending on hold (LendingOnHold), her investment below the gate (BelowGate), too many open
 //   loans (TooManyLoans).
-// Cash on hand (the rupees at the office: cash at hand + the union treasury) is a warning when short.
+// Cash on hand (the rupees at the office: fx_pool's cash at hand; 11 Dec: not the union treasury) is a warning when short.
 // Until the checks are loaded, no request can be made (the screens disable their button).
 import { useQuery } from '@tanstack/react-query';
 import { useStellarConfig } from '../stellar/hooks';
@@ -28,11 +28,10 @@ export function useUnionChecks(member) {
     queryFn: async () => {
       const u = [sv.address(cfg.union)];
       const um = [...u, sv.address(member)];
-      const [uc, junior, earmark, treasury, atHand, perHour, hold, pos, loans] = await Promise.all([
+      const [uc, junior, earmark, atHand, perHour, hold, pos, loans] = await Promise.all([
         readContract(cfg, 'fund_core', 'get_union_config', u),
         readContract(cfg, 'fund_core', 'get_junior_market', u),
         readContract(cfg, 'fund_core', 'senior_earmark', u),
-        readContract(cfg, 'fund_core', 'union_treasury', u),
         // A failed read is unknown, not 0 (SCF T2 row 25): "Not loaded", and the request waits (`unknown`).
         readContract(cfg, 'fx_pool', 'cash_at_hand', u).catch(() => null),
         // A voucher hour is lent at the tractor hour's whole value (26 Oct), out of junior cash (23 Nov).
@@ -62,7 +61,7 @@ export function useUnionChecks(member) {
         hoursCap: ph === null ? null : ph > 0 ? Math.max(0, Math.floor((num(lendable) * 100) / ph)) : 0,
         valuePerHour: ph,
         enforceToken: !!uc.enforce_token_amount,
-        onHand: atHand === null ? null : num(atHand) + num(treasury),
+        onHand: atHand === null ? null : num(atHand),
         // Cash at hand or the machine price did not load: no request until they do.
         unknown: atHand === null || perHour === null,
         rateBp: Number(uc.rate_bp),
@@ -88,13 +87,17 @@ export function repayAbout(cash, rateBp, from, due) {
   return Math.round(cash * (1 + (rateBp / 10_000) * (days / 365)));
 }
 
+/** 11 Dec: a check that passes shows a checkmark (`OK`), not "Enough" / "Within"; cash short shows the cash on hand with a
+ *  cross (`{ cross }`), not "… short"; the other failing checks keep their red text. */
+export const OK = 'ok';
+
 /** The three rows, as the board words them. */
 export function checkRows(c, cash, hours, caps = capsFor(c)) {
   if (!c) return [];
   const short = c.onHand === null ? 0 : cash - c.onHand;
   return [
-    ['Cash on hand', c.onHand === null ? 'Not loaded' : short > 0 ? `₹${Math.round(c.onHand).toLocaleString('en-IN')} · ₹${Math.round(short).toLocaleString('en-IN')} short` : `₹${Math.round(c.onHand).toLocaleString('en-IN')} · enough`, short > 0],
-    ['Seed and machine stock', c.hoursCap === null ? 'Not loaded' : hours <= caps.hours ? 'Enough' : `${(Math.floor(caps.hours / 10) / 10).toFixed(1)} tractor acres at most`, c.hoursCap !== null && hours > caps.hours],
-    ['Loan limit of the union', cash <= caps.cash ? 'Within' : `₹${Math.round(caps.cash).toLocaleString('en-IN')} at most`, cash > caps.cash],
+    ['Cash on hand', c.onHand === null ? 'Not loaded' : short > 0 ? { cross: `₹${Math.round(c.onHand).toLocaleString('en-IN')}` } : OK, short > 0],
+    ['Seed and machine stock', c.hoursCap === null ? 'Not loaded' : hours <= caps.hours ? OK : `${(Math.floor(caps.hours / 10) / 10).toFixed(1)} tractor acres`, c.hoursCap !== null && hours > caps.hours],
+    ['Loan limit of the union', cash <= caps.cash ? OK : `₹${Math.round(caps.cash).toLocaleString('en-IN')}`, cash > caps.cash],
   ];
 }

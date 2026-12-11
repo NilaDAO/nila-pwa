@@ -260,5 +260,7 @@ export default function CashDesk({ initial }) {
   if (view === 'machine') return <RegisterMachine onBack={back} initialOwner={member || ''} />;
   if (view === 'lpscan') return <ScanLp onBack={back} />;
   // The Cash tab is the C1–C4 board (P10): the union's money only; the cash tasks are on the Tasks tab (L1).
-  return <CashBoard settle={initial === 'settle'} onScanLp={() => setView('lpscan')} />;
+  // 11 Dec: #/cash/bring/<rupees> (the crop agreement's 'tap here'): the board with 'Ask LPs to bring cash' filled in.
+  const bring = initial === 'bring' ? Number((window.location.hash.match(/^#\/cash\/bring\/(\d+)/) || [])[1]) || 0 : undefined;
+  return <CashBoard settle={initial === 'settle'} bring={bring} onScanLp={() => setView('lpscan')} />;
 }
