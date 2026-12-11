@@ -94,8 +94,15 @@ export function OtpFields({ row, member, onStarted }) {
   return (
     <>
       <p style={muted}>Nila sent a 6-digit code to the number ending {last4}.</p>
-      <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} aria-label="Code"
-        onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} style={field} />
+      {/* 11 Dec: the design book's code input (six 44 × 44 boxes, as R3), the real field invisible on top. */}
+      <div style={{ position: 'relative' }}>
+        <div aria-hidden="true" style={{ display: 'flex', justifyContent: 'center', gap: 8 }}>
+          {[0, 1, 2, 3, 4, 5].map((i) => <span key={i} style={{ ...box, outline: i === code.length ? `2px solid ${C.accent}` : 'none' }}>{code[i] || ''}</span>)}
+        </div>
+        <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} aria-label="Code"
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+          style={{ position: 'absolute', inset: 0, opacity: 0, width: '100%', height: '100%', border: 0 }} />
+      </div>
       <button type="button" disabled={busy || code.length !== 6} onClick={open} style={{ ...btn, ...(busy || code.length !== 6 ? off : {}) }}>{busy ? 'One moment…' : 'Act for the member'}</button>
       <button type="button" disabled={busy} onClick={send} style={link}>Send a new code</button>
       {error && <p style={{ color: C.coral }}>{error}</p>}
@@ -107,5 +114,5 @@ const btn = { minHeight: 48, borderRadius: 9999, border: 0, background: C.accent
 // 11 Dec: the button looks off until the 6 digits are in (it was disabled, but looked the same).
 const off = { background: C.raised, color: C.muted, cursor: 'default' };
 const link = { minHeight: 44, border: 0, background: 'none', color: C.muted, fontSize: 14, width: '100%', textDecoration: 'underline' };
-const field = { minHeight: 48, borderRadius: 12, border: `1px solid ${C.muted}55`, background: C.raised, color: C.text, fontSize: 24,
-  letterSpacing: 8, textAlign: 'center', width: '100%', boxSizing: 'border-box' };
+const box = { width: 44, height: 44, borderRadius: 12, background: C.raised, color: C.text, display: 'flex', alignItems: 'center',
+  justifyContent: 'center', fontSize: 16, fontWeight: 700 };
