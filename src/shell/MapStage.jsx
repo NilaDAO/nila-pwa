@@ -21,7 +21,7 @@ import { useUnionOffice } from '../union/office';
 export { useStage } from './stageCtx';
 
 const same = (a, b) => (a === b) || (!!a && !!b && a.record === b.record && a.selected === b.selected && a.onSelect === b.onSelect
-  && a.fitBottom === b.fitBottom && a.chip === b.chip && !!a.onChip === !!b.onChip && !!a.onChipClose === !!b.onChipClose && !!a.names === !!b.names && !!a.plain === !!b.plain && JSON.stringify(a.fitTo || null) === JSON.stringify(b.fitTo || null)
+  && a.fitBottom === b.fitBottom && a.chip === b.chip && !!a.onChip === !!b.onChip && !!a.names === !!b.names && !!a.plain === !!b.plain && JSON.stringify(a.fitTo || null) === JSON.stringify(b.fitTo || null)
   // 18 Nov: focus too; without it every highlight (a tapped tile or area, a crop agreement's areas) was dropped as the same map.
   && JSON.stringify(a.focus || null) === JSON.stringify(b.focus || null) && JSON.stringify(a.scale || null) === JSON.stringify(b.scale || null) && JSON.stringify(a.center || null) === JSON.stringify(b.center || null) && JSON.stringify(a.labels || {}) === JSON.stringify(b.labels || {}));
 
@@ -29,19 +29,10 @@ const LOGO = `${process.env.PUBLIC_URL || ''}/images/reg-logo.png`;
 
 /** The leader's tab filter (23 Oct): a chip naming it and its count, on the map at any card position. */
 // onClick (4 Dec): the Agreements chip switches Ready ⇄ Taken up.
-// onClose (11 Dec, G2): the member's name and an X; only the X takes the tap.
-const Chip = ({ text, onClick, onClose }) => (
+const Chip = ({ text, onClick }) => (
   <div role={onClick ? 'button' : undefined} onClick={onClick} style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 16px)', left: '50%', transform: 'translateX(-50%)', zIndex: 2,
-    pointerEvents: onClick ? 'auto' : 'none', cursor: onClick ? 'pointer' : undefined, background: 'rgba(18,18,18,0.85)', color: '#F1F5F9', borderRadius: 9999, padding: onClose ? '0 0 0 14px' : '4px 12px',
-    fontFamily: 'Inter, system-ui, sans-serif', fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 2 }}>
-    {text}
-    {onClose && (
-      <button type="button" aria-label={`Close ${text}`} onClick={onClose} style={{ pointerEvents: 'auto', width: 36, height: 32, border: 0, padding: 0,
-        background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
-        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F1F5F9" strokeWidth="2.6" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
-      </button>
-    )}
-  </div>
+    pointerEvents: onClick ? 'auto' : 'none', cursor: onClick ? 'pointer' : undefined, background: 'rgba(18,18,18,0.85)', color: '#F1F5F9', borderRadius: 9999, padding: '4px 12px',
+    fontFamily: 'Inter, system-ui, sans-serif', fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap' }}>{text}</div>
 );
 
 // Short amounts (4 Dec): 1k … 99k, then 1L, 1.5L, 12L (lakh); below 1,000 as is.
@@ -103,7 +94,7 @@ export default function MapStage({ children }) {
         // Clipped: the map's tiles reach past its box and would otherwise make the page taller than the card.
         <div style={{ position: 'fixed', inset: 0, zIndex: 0, overflow: 'hidden' }} data-testid={props?.record || props?.center ? 'map-stage' : undefined}>
           <AreaMap {...last.current} labels={props?.record || props?.center ? shownLabels : last.current.labels} chipsOff={off} height="100%" />
-          {(props?.record || props?.center) && props.chip && <Chip text={props.chip} onClick={props.onChip} onClose={props.onChipClose} />}
+          {(props?.record || props?.center) && props.chip && <Chip text={props.chip} onClick={props.onChip} />}
           {(props?.record || props?.center) && props.scale && <Scale {...props.scale} />}
         </div>
       )}
