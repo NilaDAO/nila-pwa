@@ -362,8 +362,8 @@ function ReadyList({ members, api, cash }) {
     try {
       const r = await api.readyNotice(list.map(item));
       setReach(Object.fromEntries(r.items.map((x) => [keyOf(x), x])));
-      if (!r.items.some((x) => x.how)) setNote('No member here has a number on the node or notifications on.');
-    } catch { setReach({}); setNote('Could not check how members can be reached. Try again.'); }
+      if (!r.items.some((x) => x.how)) setNote('None of these members can get an SMS or an app notification.');
+    } catch { setReach({}); setNote('Could not check who can get a message. Try again.'); }
   };
   const send = async () => {
     const items = list.filter((r) => picked[r.m.key]).map(item);
@@ -404,7 +404,7 @@ function ReadyList({ members, api, cash }) {
           </>
         ) : <button type="button" onClick={openPick} style={chip(false)}>Message members</button>}
       </div>
-      {picking && !note && <InfoFooter text="Tick who to message: an SMS where the node has the member's number, else a notification on the phone. A grey circle: neither." />}
+      {picking && !note && <InfoFooter text="Tick who to message. We send an SMS or an app notification to each member you select." />}
       {confirm && (() => {
         const sel = list.filter((r) => picked[r.m.key]).map((r) => reach?.[keyOf(item(r))] || {});
         const sms = sel.filter((x) => x.how === 'sms').length;
