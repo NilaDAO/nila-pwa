@@ -11,6 +11,11 @@ const KEEP = 72;   // px of the card that stay on screen when lowered
 let lastLow = false;
 let tabLow = false;
 export const keepLowOnTab = () => { tabLow = lastLow; };
+// 11 Dec: where the last card was left ('up', 'mid' or 'low'), so a screen can open its card there again (Members back
+// from G2); openNextLow: the next card opens all the way down.
+let lastMid = false;
+export const lastStop = () => (lastLow ? 'low' : lastMid ? 'mid' : 'up');
+export const openNextLow = () => { tabLow = true; };
 
 /** resetKey: when it changes the card comes back up (CP10: a picked area). startLow: the card opens lowered (A1 coming
  *  back to the state it was left in, map-central trial). want: true/false moves the card down/up from the screen. */
@@ -52,7 +57,7 @@ export default function useSheetDrag(onLowered, resetKey, startLow, want, wantKe
     // Lowering starts from the top of the page, so the card's floor is measured where it will rest.
     if (v && window.scrollY > 0) window.scrollTo(0, 0);
     if (v) loweredAt.current = Date.now();
-    lastLow = v;
+    lastLow = v; lastMid = false;
     setOff(v ? maxOff() : 0); onLowered?.(v); tell(v);
   };
   // Any scroll while the card is down brings it back up with its content (map-central trial, 22 Oct): a lowered card
@@ -76,7 +81,7 @@ export default function useSheetDrag(onLowered, resetKey, startLow, want, wantKe
       const m = midOff();
       if (m == null) return;
       atMid.current = true;
-      lastLow = false;
+      lastLow = false; lastMid = true;
       setOff(m); onLowered?.(false); tell(false);
     };
     window.addEventListener('nila-sheet-mid', on);
@@ -115,7 +120,7 @@ export default function useSheetDrag(onLowered, resetKey, startLow, want, wantKe
   const [startedLow] = useState(() => { const v = !!(startLow || tabLow); tabLow = false; return v; });
   const [instant, setInstant] = useState(startedLow);   // no transition while it is placed down
   useLayoutEffect(() => {
-    if (!startedLow) { lastLow = false; return; }
+    if (!startedLow) { lastLow = false; lastMid = false; return; }
     lastLow = true;
     loweredAt.current = Date.now();   // the scroll reset of the tab change does not raise it
     setOff(maxOff()); onLowered?.(true); tell(true);
@@ -140,7 +145,7 @@ export default function useSheetDrag(onLowered, resetKey, startLow, want, wantKe
     const m = midOff();
     const stops = m == null ? [0, d.max] : [0, m, d.max];
     const to = stops.reduce((a, b) => (Math.abs(b - off) < Math.abs(a - off) ? b : a));
-    if (to === m && m != null) { atMid.current = true; lastLow = false; setOff(m); onLowered?.(false); tell(false); return; }
+    if (to === m && m != null) { atMid.current = true; lastLow = false; lastMid = true; setOff(m); onLowered?.(false); tell(false); return; }
     setLow(to === d.max);
   };
   const style = { transform: `translateY(${off}px)`, transition: moving || instant ? 'none' : `transform 300ms ${EASE}` };
