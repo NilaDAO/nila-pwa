@@ -87,7 +87,8 @@ export function repayAbout(cash, rateBp, from, due) {
   return Math.round(cash * (1 + (rateBp / 10_000) * (days / 365)));
 }
 
-/** 11 Dec: a check that passes shows a checkmark (`OK`), not "Enough" / "Within"; one that fails keeps its red text. */
+/** 11 Dec: a check that passes shows a checkmark (`OK`), not "Enough" / "Within"; cash short shows the cash on hand with a
+ *  cross (`{ cross }`), not "… short"; the other failing checks keep their red text. */
 export const OK = 'ok';
 
 /** The three rows, as the board words them. */
@@ -95,7 +96,7 @@ export function checkRows(c, cash, hours, caps = capsFor(c)) {
   if (!c) return [];
   const short = c.onHand === null ? 0 : cash - c.onHand;
   return [
-    ['Cash on hand', c.onHand === null ? 'Not loaded' : short > 0 ? `₹${Math.round(c.onHand).toLocaleString('en-IN')} · ₹${Math.round(short).toLocaleString('en-IN')} short` : OK, short > 0],
+    ['Cash on hand', c.onHand === null ? 'Not loaded' : short > 0 ? { cross: `₹${Math.round(c.onHand).toLocaleString('en-IN')}` } : OK, short > 0],
     ['Seed and machine stock', c.hoursCap === null ? 'Not loaded' : hours <= caps.hours ? OK : `${(Math.floor(caps.hours / 10) / 10).toFixed(1)} tractor acres at most`, c.hoursCap !== null && hours > caps.hours],
     ['Loan limit of the union', cash <= caps.cash ? OK : `₹${Math.round(caps.cash).toLocaleString('en-IN')} at most`, cash > caps.cash],
   ];
