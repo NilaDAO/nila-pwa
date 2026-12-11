@@ -20,13 +20,14 @@ import { LegendChips, StyleSwitch, useMapLegend } from './MapLegend';
 import { areasOf } from '../plan/record';
 import AreaMap from '../plan/AreaMap';
 import { useUnionMembers, useUnionShares } from './unionMembers';
-import { harvestGroups, unitOf, useCropPrices, useSetPrice } from './harvestData';
+import { harvestCrop, harvestGroups, unitOf, useCropPrices, useSetPrice } from './harvestData';
 
 const DAY = 86400;
 const card = { background: C.ink, borderRadius: R.card, boxShadow: SHADOW, padding: 22, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 14 };
 const chip = { flexShrink: 0, height: 24, borderRadius: R.round, padding: '0 10px', display: 'flex', alignItems: 'center', fontSize: 12, fontWeight: 700, background: C.raised, color: C.muted };
 const sub = { color: C.muted, fontSize: 14 };
 const qty = (kg, u) => `${Math.round((kg / u.per) * 10) / 10} ${u.short}`;
+const ALL = 'all_';   // the route of a whole crop (H2 for all its harvests)
 const day = (t) => new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 /** H2's map (25 Oct): only this group's crop agreements, each by the areas it grows on (from the member's field record),
@@ -199,7 +200,7 @@ export function HarvestList({ go }) {
             <section key={c.crop} style={card} aria-label={c.name}>
               <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
                 <span aria-hidden="true" style={{ width: 22, height: 22, borderRadius: R.round, border: `3px solid ${c.colour || C.accent}`, boxSizing: 'border-box', background: `${c.colour || C.accent}55` }} />
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1 }}>
                   <span style={{ fontSize: 16, fontWeight: 700 }}>{c.name}</span>
                   <span style={sub}>
                     {p.inrPerKg ? `${inr(p.inrPerKg * u.per)} /${u.name}` : 'No price yet'}{!p.set && p.inrPerKg ? ' (catalogue)' : ''} ·{' '}
@@ -208,6 +209,11 @@ export function HarvestList({ go }) {
                     </button>
                   </span>
                 </div>
+                {/* 11 Dec: every crop agreement of this crop on the map (only the arrow takes the tap). */}
+                <button type="button" aria-label={`${c.name} on the map`} onClick={() => go(`harvests/${ALL}${harvestCrop(c.crop)}`)}
+                  style={{ width: 40, height: 40, marginRight: -8, border: 0, background: 'none', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+                  <ChevronIcon color={C.text} />
+                </button>
               </div>
               {open && <PriceEditor crop={c} price={p} onClose={() => setEdit(undefined)} />}
               {c.groups.map((g) => {
@@ -263,8 +269,10 @@ export function HarvestList({ go }) {
 export function HarvestGroup({ id, go }) {
   const { groups, priceOf, loading, members } = useHarvests();
   const [open, setOpen] = useState(true);
-  const c = groups.find((x) => x.groups.some((g) => g.key === id));
-  const g = c?.groups.find((x) => x.key === id);
+  // 11 Dec: `all_<crop>`: every harvest of the crop as one group (the crop's arrow on H1).
+  const whole = id.startsWith(ALL) ? groups.find((x) => harvestCrop(x.crop) === id.slice(ALL.length)) : null;
+  const c = whole || groups.find((x) => x.groups.some((g) => g.key === id));
+  const g = whole ? { key: id, label: 'All harvests', shares: whole.groups.flatMap((x) => x.shares) } : c?.groups.find((x) => x.key === id);
   const back = () => go('harvests');
   const map = groupMap(g, members);
   if (loading || !g) {

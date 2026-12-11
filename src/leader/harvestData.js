@@ -60,6 +60,12 @@ const half = (d) => (d.getUTCDate() <= 10 ? 0 : d.getUTCDate() <= 20 ? 1 : 2);
 // early / mid / late (25 Oct): "Harvest start of May 2027" read as a date ("starts on May 27").
 const PART = ['early', 'mid', 'late'];
 
+// 11 Dec (executive decision): a crop's kinds are one crop on Harvests (sugarcane, its ratoon, a long crop): the key
+// without its kind. The plant crop names the group and carries the price; a ratoon or long crop alone keeps its own.
+const KIND = /_(plant|ratoon|long|short)$/;
+export const harvestCrop = (key) => String(key || '').replace(KIND, '');
+const plainName = (name) => String(name || '').replace(/\s+(ratoon|\(long\)|long)$/i, '');
+
 /** The union's crop agreements by crop, then by harvest (start, mid or end of a month): the H1 rows and an H2 group. */
 /** `fodder` (15 Nov): the catalogue's fodder crops, not sold, so not on H1. */
 export function harvestGroups(members, shares, now = Date.now() / 1000, fodder = new Set()) {
@@ -72,9 +78,11 @@ export function harvestGroups(members, shares, now = Date.now() / 1000, fodder =
       if (t / 1000 < now - 60 * 86400 && !x.loan) continue;        // a harvest long past and settled
       const d = new Date(t);
       // Letters, digits and _ only: the id is a route argument (#/harvests/<id>).
-      const key = `${x.crop_key}_${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${half(d)}`;
-      const c = (crops[x.crop_key] ||= { crop: x.crop_key, name: x.crop, colour: x.colour, groups: {} });
-      const g = (c.groups[key] ||= { key, crop: x.crop_key, at: Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), [1, 11, 21][half(d)]) / 1000,
+      const base = harvestCrop(x.crop_key);
+      const key = `${base}_${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${half(d)}`;
+      const c = (crops[base] ||= { crop: x.crop_key, name: plainName(x.crop), colour: x.colour, groups: {} });
+      if (/_plant$/.test(x.crop_key) && c.crop !== x.crop_key) Object.assign(c, { crop: x.crop_key, colour: x.colour || c.colour });
+      const g = (c.groups[key] ||= { key, crop: c.crop, at: Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), [1, 11, 21][half(d)]) / 1000,
         // No "Harvest" before it (25 Oct): the tab and the card say so already.
         label: `${PART[half(d)][0].toUpperCase()}${PART[half(d)].slice(1)} ${d.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })}${d.getUTCFullYear() !== new Date().getUTCFullYear() ? ` ${d.getUTCFullYear()}` : ''}`,
         short: `${PART[half(d)]} ${d.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })}`,
