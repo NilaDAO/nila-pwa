@@ -24,7 +24,7 @@ import { NIN } from './request';
 import StartHelp from './StartHelp';
 import { OtpFields, useOtpMember } from './OtpHelp';
 import { useSessionUntil } from '../stellar/session';
-import { capsFor, checkRows, repayAbout, useUnionChecks } from './unionChecks';
+import { OK, capsFor, checkRows, repayAbout, useUnionChecks } from './unionChecks';
 import { usePost } from '../anchor/LeaderLp';
 import { useBringRoom } from '../anchor/hooks';
 import { BRING } from '../anchor/sep';
@@ -410,7 +410,7 @@ export function LeaderLoan({ initial }) {
             {rateBp != null && <KV k="Interest" v={`${rateBp / 100}% a year`} />}
             {repay != null && !more && <KV k="Repay" v={`${inr(repay)} · about end of ${monthYear(row.finance.due)}`} />}
             <div style={line} />
-            {rows.map(([k, v, bad]) => <KV key={k} k={k} v={v} color={bad ? C.coral : C.text} />)}
+            {rows.map(([k, v, bad]) => <KV key={k} k={k} v={v === OK ? <Tick /> : v} color={bad ? C.coral : C.text} />)}
             {/* 18 Nov: invest here when the member is below the gate: the amount, then the photo count of the cash. */}
             {needsInvest && member && (
               <>
@@ -458,4 +458,13 @@ function SmsCode({ member, off, onStart, onStarted, children }) {
   if (!row?.sms) return children;
   if (open) return <><Line /><OtpFields row={row} member={member} onStarted={onStarted} /></>;
   return <Primary disabled={off} onClick={async () => { if (await onStart()) setOpen(true); }}>Send a code to the member</Primary>;
+}
+
+/** A check that passes (11 Dec): the app's line-icon checkmark. */
+function Tick() {
+  return (
+    <svg role="img" aria-label="OK" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={C.text} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ display: 'block' }}>
+      <path d="M20 6 9 17l-5-5" />
+    </svg>
+  );
 }
