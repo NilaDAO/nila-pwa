@@ -309,6 +309,9 @@ function CashNeeded({ cash, members, bring }) {
   );
 }
 
+// Ready to pick up row backgrounds (11 Dec): covered by the cash at the office / by the brings asked / not covered.
+const TONE = { ok: 'rgba(74, 222, 128, 0.14)', soon: 'rgba(212, 166, 52, 0.18)', short: 'rgba(230, 146, 131, 0.18)' };
+
 // When each member was last messaged from this phone (11 Dec): key → { at, how }, kept on the phone only.
 const SENT_KEY = 'nila.readyNotice.sent';
 const readSent = () => { try { return JSON.parse(localStorage.getItem(SENT_KEY)) || {}; } catch { return {}; } };
@@ -318,7 +321,10 @@ const readSent = () => { try { return JSON.parse(localStorage.getItem(SENT_KEY))
  *  gives each row a circle to tick and a Send at the top right: the node texts a member whose number it holds, else
  *  sends a notification to her phone if she has them on (it cannot see whether it shows); a member it can reach
  *  neither way has a grey circle. */
-function ReadyList({ members, api }) {
+function ReadyList({ members, api, cash }) {
+  const [order, setOrder] = useState('most');   // 'most': small amounts first; 'first': earliest window first
+  const offers = useUnionOffers().data || [];
+  const asked = offers.filter((o) => o.kind === BRING && o.state <= 1).reduce((t, o) => t + o.inr, 0);
   const catalogue = useCropCatalogue().data?.crops;
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState({});
@@ -333,7 +339,11 @@ function ReadyList({ members, api }) {
     .filter((r) => r.xs.length)
     .map((r) => ({ ...r, total: r.xs.reduce((t, x) => t + x.cash, 0), first: Math.min(...r.xs.map(ahead)),
       last: Math.min(...r.xs.map((x) => Number(x.final) || Infinity)) }))
-    .sort((p, q) => p.first - q.first);
+    .sort((p, q) => (order === 'most' ? p.total - q.total : p.first - q.first));
+  // 11 Dec (executive decision): added up from the top, green while the cash at the office covers it, orange while
+  // the brings asked from LPs cover the rest, red beyond.
+  let run = 0;
+  for (const r of list) { run += r.total; r.tone = run <= cash.atHand ? 'ok' : run <= cash.atHand + asked ? 'soon' : 'short'; }
   const item = (r) => ({ account: r.m.address || '', title_id: r.m.titleId != null ? Number(r.m.titleId) : null, amount: Math.floor(r.total),
     by: Number.isFinite(r.last) ? new Date(r.last * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '' });
   const keyOf = (it) => `${it.account}|${it.title_id}`;
@@ -399,6 +409,11 @@ function ReadyList({ members, api }) {
         );
       })()}
       {note && <InfoFooter tone={/not|Could/.test(note) ? 'warn' : undefined} text={note} onClose={() => setNote('')} />}
+      <div style={{ display: 'flex', gap: 8 }}>
+        {[['most', 'Most members'], ['first', 'Soonest']].map(([k, t]) => (
+          <button key={k} type="button" aria-pressed={order === k} onClick={() => setOrder(k)} style={chip(order === k)}>{t}</button>
+        ))}
+      </div>
       <div style={{ display: 'flex', flexDirection: 'column' }}>
         {list.map((r) => {
           const { m, xs, total } = r;
@@ -417,7 +432,8 @@ function ReadyList({ members, api }) {
               {last && <span style={{ color: C.muted, fontSize: 13 }}>{last.how === 'sms' ? 'SMS' : 'Notification'} sent {new Date(last.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>}
             </span>
           );
-          const rowSt = { display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, color: C.text, textDecoration: 'none' };
+          const rowSt = { display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, color: C.text, textDecoration: 'none',
+            background: TONE[r.tone], borderRadius: R.button, padding: '0 10px', margin: '0 -10px 4px' };
           if (picking) {
             return (
               <button key={m.key} type="button" disabled={!can} onClick={() => setPicked((p) => ({ ...p, [m.key]: !p[m.key] }))}
@@ -564,7 +580,7 @@ export default function CashBoard({ settle, bring, onScanLp, tasks }) {
           </div>
           <CashNeeded cash={cash} members={members.data} bring={bring} />
           <CashCounts cash={cash} />
-          <ReadyList members={members.data} api={api} />
+          <ReadyList members={members.data} api={api} cash={cash} />
         </section>
         {tasks}
       </div>
