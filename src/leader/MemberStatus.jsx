@@ -609,17 +609,35 @@ function RecoveryTimer({ at }) {
   return <span style={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{`Ready in ${h ? `${h}:${pad(m)}` : m}:${pad(sec)}`}</span>;
 }
 
-/** 11 Dec: G2 while her recovery waits: the time left as a timer and one sentence (hours and minutes). */
+/** 11 Dec: G2 while her recovery waits: a ring in the primary colour that fills over the wait (open, rounded ends, as
+ *  the bridge timer on nila.land /invest), the time left inside, and one sentence (hours and minutes). The ring's span
+ *  is the union's wait (roles, read once); the end time comes from the node's recovery state. */
 function RecoveryWait({ at }) {
+  const { data: cfg } = useStellarConfig();
+  const settings = useQuery({ queryKey: ['stellar', 'unionSettings', cfg?.union], enabled: !!cfg?.union, staleTime: 300_000,
+    queryFn: async () => readContract(cfg, 'roles', 'union_settings', [sv.address(cfg.union)]) });
   const [now, setNow] = useState(() => Date.now() / 1000);
   useEffect(() => { const t = setInterval(() => setNow(Date.now() / 1000), 1000); return () => clearInterval(t); }, []);
   const left = Math.max(0, Math.round(at - now));
+  const span = Math.max(Number(settings.data?.wait || 0), left, 1);
+  // The path stops short of closing so its rounded ends stay apart.
+  const f = Math.min(0.97, Math.max(0.03, 1 - left / span));
+  const D = 220, W = 10, r = (D - W) / 2, c = 2 * Math.PI * r;
   const h = Math.floor(left / 3600); const m = Math.floor((left % 3600) / 60); const sec = left % 60;
   const pad = (x) => String(x).padStart(2, '0');
   const inWords = h ? `${h} h ${m} min` : `${Math.max(1, m)} min`;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: '24px 0 8px' }}>
-      <span style={{ fontSize: 32, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{left ? `${h}:${pad(m)}:${pad(sec)}` : '0:00:00'}</span>
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, padding: '24px 0 8px' }}>
+      <div style={{ position: 'relative', width: D, height: D }}>
+        <svg width={D} height={D} viewBox={`0 0 ${D} ${D}`} style={{ position: 'absolute', inset: 0 }} aria-hidden="true">
+          <circle cx={D / 2} cy={D / 2} r={r} fill="none" stroke={C.raised} strokeWidth={W} />
+          <circle cx={D / 2} cy={D / 2} r={r} fill="none" stroke={C.accent} strokeWidth={W} strokeLinecap="round"
+            strokeDasharray={c} strokeDashoffset={c * (1 - f)} transform={`rotate(-90 ${D / 2} ${D / 2})`} style={{ transition: 'stroke-dashoffset 1s linear' }} />
+        </svg>
+        <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <span style={{ fontSize: 32, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{`${h}:${pad(m)}:${pad(sec)}`}</span>
+        </div>
+      </div>
       <span style={{ fontSize: 14, color: C.muted, textAlign: 'center' }}>{left ? `You can use this account again in ${inWords}.` : 'Finishing the recovery…'}</span>
     </div>
   );
