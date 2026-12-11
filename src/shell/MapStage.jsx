@@ -21,7 +21,7 @@ import { useUnionOffice } from '../union/office';
 export { useStage } from './stageCtx';
 
 const same = (a, b) => (a === b) || (!!a && !!b && a.record === b.record && a.selected === b.selected && a.onSelect === b.onSelect
-  && a.fitBottom === b.fitBottom && a.chip === b.chip && !!a.onChip === !!b.onChip && !!a.onClose === !!b.onClose && !!a.names === !!b.names && !!a.plain === !!b.plain && JSON.stringify(a.fitTo || null) === JSON.stringify(b.fitTo || null)
+  && a.fitBottom === b.fitBottom && a.chip === b.chip && !!a.onChip === !!b.onChip && !!a.names === !!b.names && !!a.plain === !!b.plain && JSON.stringify(a.fitTo || null) === JSON.stringify(b.fitTo || null)
   // 18 Nov: focus too; without it every highlight (a tapped tile or area, a crop agreement's areas) was dropped as the same map.
   && JSON.stringify(a.focus || null) === JSON.stringify(b.focus || null) && JSON.stringify(a.scale || null) === JSON.stringify(b.scale || null) && JSON.stringify(a.center || null) === JSON.stringify(b.center || null) && JSON.stringify(a.labels || {}) === JSON.stringify(b.labels || {}));
 
@@ -33,14 +33,6 @@ const Chip = ({ text, onClick }) => (
   <div role={onClick ? 'button' : undefined} onClick={onClick} style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 16px)', left: '50%', transform: 'translateX(-50%)', zIndex: 2,
     pointerEvents: onClick ? 'auto' : 'none', cursor: onClick ? 'pointer' : undefined, background: 'rgba(18,18,18,0.85)', color: '#F1F5F9', borderRadius: 9999, padding: '4px 12px',
     fontFamily: 'Inter, system-ui, sans-serif', fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap' }}>{text}</div>
-);
-
-// 11 Dec (G2): a round X at the top of the map, back to Members with the card down.
-const CloseX = ({ onClick }) => (
-  <button type="button" aria-label="Close" onClick={onClick} style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 16px)', left: '50%', transform: 'translateX(-50%)',
-    zIndex: 2, width: 40, height: 40, borderRadius: 9999, border: 0, padding: 0, background: 'rgba(18,18,18,0.85)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
-    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F1F5F9" strokeWidth="2.6" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
-  </button>
 );
 
 // Short amounts (4 Dec): 1k … 99k, then 1L, 1.5L, 12L (lakh); below 1,000 as is.
@@ -103,7 +95,6 @@ export default function MapStage({ children }) {
         <div style={{ position: 'fixed', inset: 0, zIndex: 0, overflow: 'hidden' }} data-testid={props?.record || props?.center ? 'map-stage' : undefined}>
           <AreaMap {...last.current} labels={props?.record || props?.center ? shownLabels : last.current.labels} chipsOff={off} height="100%" />
           {(props?.record || props?.center) && props.chip && <Chip text={props.chip} onClick={props.onChip} />}
-          {(props?.record || props?.center) && !props.chip && props.onClose && <CloseX onClick={props.onClose} />}
           {(props?.record || props?.center) && props.scale && <Scale {...props.scale} />}
         </div>
       )}
