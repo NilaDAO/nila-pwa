@@ -339,7 +339,7 @@ export default function MemberStatus({ id, go }) {
               {/* Invest (7 Nov): the amount first, as on her A7 Invest; the count then needs at least this much. */}
               <span style={{ color: C.muted }}>Bring cash to the office</span>
               <Stepper value={bring} set={setBring} min={0} unit="₹" label="Rupees to invest" />
-              {desk.data && bring > desk.data.room && <span style={{ color: C.coral }}>{overRoom(desk.data, bring)}</span>}
+              {desk.data && bring > desk.data.room && <NoteBar>{overRoom(desk.data, bring)}</NoteBar>}
               {/* 4 Dec: above the room, the count buttons are hidden; the line above says why. */}
               {!(desk.data && bring > desk.data.room) && (
                 <div style={{ display: 'flex', gap: 8 }}>
@@ -472,7 +472,7 @@ export default function MemberStatus({ id, go }) {
         // The member's crop plan (26 Oct): made with the member without a session; the member's QR accepts it at the end.
         <Section title="Crop plan" right={helpUntil ? `QR scanned · until ${new Date(helpUntil * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : ''}>
           {planBtn}
-          {helpError && <span style={{ color: C.coral }}>{helpError}</span>}
+          {helpError && <NoteBar>{helpError}</NoteBar>}
         </Section>
       )}
       {m.loans.length > 0 && (
@@ -525,7 +525,7 @@ export default function MemberStatus({ id, go }) {
           </ul>
           {/* With crop agreements the plan is reached below them (26 Oct). */}
           {m.recordHash && planBtn}
-          {helpError && <span style={{ color: C.coral }}>{helpError}</span>}
+          {helpError && <NoteBar>{helpError}</NoteBar>}
         </Section>
       )}
       <Account m={m} inv={inv} go={go} onSync={() => setSyncing(true)} onScan={setRecoverScan} />
@@ -551,7 +551,7 @@ function JoinBySms({ m, go, onScan }) {
       <PhoneField id="g2-join-phone" value={num} onChange={setNum} />
       <button type="button" style={{ ...btn(phoneOk(num) && !send.isPending), flex: 'none', width: '100%' }} disabled={!phoneOk(num) || send.isPending} onClick={sms}>
         {send.isPending ? 'Sending…' : JOIN_TEXTS.send}</button>
-      {send.error && <span style={{ color: C.coral }}>{send.error.message}</span>}
+      {send.error && <NoteBar>{send.error.message}</NoteBar>}
       <button type="button" style={stepBtn} onClick={onScan}>Scan the QR</button>
     </Section>
   );
@@ -671,7 +671,7 @@ function PhoneStatus({ address, onScan, onCancel }) {
         <span style={{ flexGrow: 1, fontWeight: 700 }}>{rec.isPending ? 'Recovering…' : 'Recover the member\'s account'}</span>
         <ChevronIcon color={C.text} />
       </button>
-      {rec.error && <Text style={{ color: C.coral }}>{rec.error.message}</Text>}
+      {rec.error && <NoteBar>{rec.error.message}</NoteBar>}
     </>
   );
 }
@@ -909,7 +909,7 @@ function RecoverCard({ address, name, rcv, onClose }) {
       onCancel={onClose} onOk={go}
       warn={`Send a link by SMS to this number? Once the member opens it on the new phone${keypad ? '' : ' and signs up there with this number'}, the member's account is recovered to it after the union's wait.`}>
       <PhoneField id="g2-recover-phone" value={num} onChange={setNum} />
-      {send.error && <Text style={{ color: C.coral }}>{send.error.message}</Text>}
+      {send.error && <NoteBar>{send.error.message}</NoteBar>}
     </ConfirmCard>
   );
 }
@@ -936,7 +936,7 @@ function RecoverHere({ address, name, k, onClose, move }) {
       okDisabled={send.isPending || (field && !phoneOk(value))}
       onCancel={onClose} onOk={go} warn={move ? PHONE_KEY_TEXTS.moveWarn : PHONE_KEY_TEXTS.recoverHereWarn}>
       {field && <PhoneField id="g2-recover-here-phone" value={value} onChange={setNum} />}
-      {send.error && <Text style={{ color: C.coral }}>{send.error.message}</Text>}
+      {send.error && <NoteBar>{send.error.message}</NoteBar>}
     </ConfirmCard>
   );
 }
@@ -967,7 +967,7 @@ function RecoverScan({ k: asked, address, onDone }) {
   return (
     <DeskCard title={PHONE_KEY_TEXTS.recoverHereScan} onBack={onDone}>
       <CameraView key={tries} mode="qr" onText={read} />
-      {error && <p style={{ color: C.coral }}>{error}</p>}
+      {error && <NoteBar>{error}</NoteBar>}
     </DeskCard>
   );
 }
@@ -995,7 +995,7 @@ function DeleteMember({ m, why, go, onClose }) {
     <ConfirmCard title="Delete member" ok={del.isPending ? 'Deleting…' : 'Delete'} okStyle={{ background: C.coral }} okDisabled={del.isPending}
       onCancel={onClose} onOk={() => del.mutate()}
       warn={`Delete ${m.label} from the union's list for good? This cannot be undone. The number can be added again as a new member.`}>
-      {del.error && <Text style={{ color: C.coral }}>{del.error.message}</Text>}
+      {del.error && <NoteBar>{del.error.message}</NoteBar>}
     </ConfirmCard>
   );
 }
@@ -1016,7 +1016,7 @@ function RemoveMember({ m, why, titleId, go, onClose }) {
       onCancel={onClose} onOk={() => rm.mutate()}
       warn={`Remove ${m.label} from the union? The land title ${titleId} is burned; this cannot be undone. The member stays in the members list and can get a new land title. nIN, USDC and vouchers stay in the member's wallet.${after}`}>
       {/* The node's refusal (a 409's detail, 4 Nov) on the card itself. */}
-      {rm.error && <Text style={{ color: C.coral }}>{rm.error.message}</Text>}
+      {rm.error && <NoteBar>{rm.error.message}</NoteBar>}
     </ConfirmCard>
   );
 }
