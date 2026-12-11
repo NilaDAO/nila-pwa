@@ -119,6 +119,9 @@ export default function MemberStatus({ id, go }) {
   const desk = useDeskRoom();
   const { data: cfg } = useStellarConfig();
   const found = (members.data || []).find((x) => x.route === id);
+  // 11 Dec: while her recovery waits, G2 shows only her name rows and the wait (no other sections or buttons).
+  const recovering = useRecovery(found?.address);
+  const locked = recovering.r === 'pending' && !!recovering.k?.recovery?.at;
   // No land title yet, a border job open (14 Nov): the job's fields (as on the field-borders screen) on G2's map.
   const pendingJob = found && !found.titleId && !found.lands?.length ? found.job : null;
   const border = useBorderJob(pendingJob);
@@ -390,6 +393,8 @@ export default function MemberStatus({ id, go }) {
         {m.address && <TenureRow address={m.address} farm={m.label} />}
         {/* The leaders' contact book (1 Nov): the member's full name, beside the public farm name in the header. */}
         {m.address && <PersonalName address={m.address} phone={m.phone} />}
+        {locked && <RecoveryWait at={recovering.k.recovery.at} />}
+        {!locked && (<>
         {/* Moved by the operator (7 Nov): her account holds her title and investment but does not name the union yet; one
             scan of her help QR sends her signed set_union (StartHelp), which also turns on her recovery. */}
         {m.joined === false && !holder && investedSection}
@@ -454,7 +459,9 @@ export default function MemberStatus({ id, go }) {
               return go('tasks/member');
             }}>Make a new land title</button>
         )}
+        </>)}
       </div>
+      {!locked && (<>
       {waiting && (
         // Her plan waits for a leader's approval (L12): here as in the task list, also for a self-mode member (5 Nov).
         <Section title="Crop plan" right="Waiting for approval">
@@ -522,6 +529,7 @@ export default function MemberStatus({ id, go }) {
         </Section>
       )}
       <Account m={m} inv={inv} go={go} onSync={() => setSyncing(true)} onScan={setRecoverScan} />
+      </>)}
       </div>
     </MapCard>
   );
@@ -599,6 +607,22 @@ function RecoveryTimer({ at }) {
   const h = Math.floor(left / 3600); const m = Math.floor((left % 3600) / 60); const sec = left % 60;
   const pad = (x) => String(x).padStart(2, '0');
   return <span style={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{`Ready in ${h ? `${h}:${pad(m)}` : m}:${pad(sec)}`}</span>;
+}
+
+/** 11 Dec: G2 while her recovery waits: the time left as a timer and one sentence (hours and minutes). */
+function RecoveryWait({ at }) {
+  const [now, setNow] = useState(() => Date.now() / 1000);
+  useEffect(() => { const t = setInterval(() => setNow(Date.now() / 1000), 1000); return () => clearInterval(t); }, []);
+  const left = Math.max(0, Math.round(at - now));
+  const h = Math.floor(left / 3600); const m = Math.floor((left % 3600) / 60); const sec = left % 60;
+  const pad = (x) => String(x).padStart(2, '0');
+  const inWords = h ? `${h} h ${m} min` : `${Math.max(1, m)} min`;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: '24px 0 8px' }}>
+      <span style={{ fontSize: 32, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{left ? `${h}:${pad(m)}:${pad(sec)}` : '0:00:00'}</span>
+      <span style={{ fontSize: 14, color: C.muted, textAlign: 'center' }}>{left ? `You can use this account again in ${inWords}.` : 'Finishing the recovery…'}</span>
+    </div>
+  );
 }
 
 /** What needs attention on G2 itself (executive decision 4 Nov), under her name: a recovery waiting out the union's
