@@ -12,6 +12,8 @@
 // Kind 5 (4 Nov, a smartphone whose account is not made yet or names no union): kind 3 followed by her join, so the
 // leader's scan makes her account and names its union (she holds no XLM for the fee since the node fee-bump went):
 // Privy key 32 (Ed25519) | union 32 | nonce 8 | expiry ledger 4 | her signed set_union 64.
+// 11 Dec: kinds 4 and 5 may end with her signed upgrade 64 (to the node's `account_code`), which the leader's app sends
+// between create and set_union, so a new member starts on the new code. Older QRs without it still read.
 // `not_after` (unix seconds, the phone's clock, about 5 minutes ahead) ends the QR; the nonce makes it one use. The
 // leader's app sends start_session with it, then does the member's task: every entry of the member's account is
 // signed `Leader(<the leader's account>)`, and the leader's account approves it inside the member's check.
@@ -19,7 +21,7 @@ import { useEffect, useState } from 'react';
 import { Address, Keypair, StrKey, authorizeEntry, nativeToScVal, xdr } from '@stellar/stellar-sdk';
 import { fromB32, toB32 } from '../loan/deskCode';
 import { server } from './soroban';
-import { accountOf, signatureVal, unionEntry } from './account';
+import { accountOf, signatureVal, unionEntry, upgradeEntry } from './account';
 
 const PREFIX = 'NILA:S:';
 const LEN = 1 + 32 + 8 + 8 + 4 + 64;
@@ -27,15 +29,17 @@ const KINDS = { 1: 'Ed25519', 2: 'P256', 3: 'Ed25519', 4: 'P256', 5: 'Ed25519' }
 const POLY = 20;
 const JOIN = 65 + 32 + 8 + 4 + 64;
 const SJOIN = 32 + 32 + 8 + 4 + 64;  // kind 5's join: a Privy key instead of a device key
-const sizeOk = (b) => !!b && !!KINDS[b[0]] && b.length === LEN + ({ 3: POLY, 4: JOIN, 5: POLY + SJOIN }[b[0]] || 0);
+const UPG = 64;                      // her signed upgrade at the end of a join (11 Dec), optional
+const sizeOk = (b) => !!b && !!KINDS[b[0]] && [0, UPG].some((u) => b.length === LEN + ({ 3: POLY, 4: JOIN + u, 5: POLY + SJOIN + u }[b[0]] ?? (u ? NaN : 0)));
 const plainHex = (u8) => [...u8].map((x) => x.toString(16).padStart(2, '0')).join('');
-/** Kind 4's or 5's join: { signer, union, nonce, exp, sig } (hex), as the node kept it (ensureKeypadAccount,
- *  unionEntry). */
+/** Kind 4's or 5's join: { signer, union, nonce, exp, sig, upgrade? } (hex), as the node kept it (ensureKeypadAccount,
+ *  unionEntry; `upgrade` her signed upgrade, 11 Dec). */
 function joinOf(b) {
   const j = b[0] === 5 ? b.slice(LEN + POLY) : b.slice(LEN); const k = b[0] === 5 ? 32 : 65;
   const d = new DataView(j.buffer, j.byteOffset);
   return { signer: plainHex(j.slice(0, k)), union: StrKey.encodeEd25519PublicKey(Buffer.from(j.slice(k, k + 32))),
-    nonce: plainHex(j.slice(k + 32, k + 40)), exp: d.getUint32(k + 40), sig: plainHex(j.slice(k + 44, k + 108)) };
+    nonce: plainHex(j.slice(k + 32, k + 40)), exp: d.getUint32(k + 40), sig: plainHex(j.slice(k + 44, k + 108)),
+    ...(j.length >= k + 108 + UPG ? { upgrade: plainHex(j.slice(k + 108, k + 108 + UPG)) } : {}) };
 }
 const hex = (u8) => '0x' + [...u8].map((x) => x.toString(16).padStart(2, '0')).join('');
 export const QR_LIFE = 300;          // seconds a session QR can be used
@@ -53,6 +57,19 @@ const entryOf = (account, notAfter, nonce, exp, signature = xdr.ScVal.scvVoid())
   rootInvocation: startInvocation(account, notAfter),
 });
 
+/** 11 Dec: her signature of `account.upgrade(cfg.account_code)` for a join's parts (`parts` { nonce, exp }), or null
+ *  while the node names no new code. */
+async function signUpgrade(cfg, account, parts, sign, kind) {
+  if (!cfg?.account_code) return null;
+  let sig;
+  await authorizeEntry(xdr.SorobanAuthorizationEntry.fromXDR(upgradeEntry(account, cfg.account_code, { ...parts, sig: '00'.repeat(64) }, kind), 'base64'),
+    async (_p, payload) => {
+      sig = Uint8Array.from(await sign(payload));
+      return { signatureScVal: signatureVal(kind, sig), address: account };
+    }, parts.exp, cfg.passphrase, account);
+  return sig;
+}
+
 /** A smartphone's join for its help QR (kind 5, 4 Nov): her Privy key (G…) signs `set_union(union)` on her account,
  *  for the leader's app to send after making the account. Valid until ledger `exp`. Plan 053: a phone key (kind 4,
  *  `kind` 'P256', `key` its 65 bytes) the same way, as Nila lite's join. */
@@ -64,10 +81,12 @@ async function signJoin(cfg, account, key, union, sign, exp, kind = 'Ed25519') {
     sig = Uint8Array.from(await sign(payload));
     return { signatureScVal: signatureVal(kind, sig), address: account };
   }, exp, cfg.passphrase, account);
+  const up = await signUpgrade(cfg, account, blank, (p) => sign(p), kind);
   const k = kind === 'P256' ? Uint8Array.from(key) : StrKey.decodeEd25519PublicKey(key);
-  const out = new Uint8Array(k.length + 32 + 8 + 4 + 64);
+  const out = new Uint8Array(k.length + 32 + 8 + 4 + 64 + (up ? UPG : 0));
   out.set(k, 0); out.set(StrKey.decodeEd25519PublicKey(union), k.length); out.set(nonce, k.length + 32);
   new DataView(out.buffer).setUint32(k.length + 40, exp); out.set(sig, k.length + 44);
+  if (up) out.set(up, k.length + 108);
   return out;
 }
 
@@ -85,7 +104,9 @@ export async function oneTimeJoin(cfg) {
     sig = Uint8Array.from(kp.sign(Buffer.from(payload)));
     return { signatureScVal: signatureVal('Ed25519', sig), address: account };
   }, exp, cfg.passphrase, account);
-  return { account, first_signer: plainHex(kp.rawPublicKey()), set_union: { union: cfg.union, nonce: blank.nonce, exp, sig: plainHex(sig) } };
+  const up = await signUpgrade(cfg, account, blank, (p) => kp.sign(Buffer.from(p)), 'Ed25519');
+  return { account, first_signer: plainHex(kp.rawPublicKey()),
+    set_union: { union: cfg.union, nonce: blank.nonce, exp, sig: plainHex(sig), ...(up ? { upgrade: plainHex(up) } : {}) } };
 }
 
 /** The member's phone: a fresh session QR for `account`, signed by `sign(payload)` (64 bytes) of key `kind`;
