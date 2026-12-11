@@ -308,30 +308,94 @@ function CashNeeded({ cash, members, bring }) {
 }
 
 /** Ready to pick up (11 Dec): every crop agreement whose draw window is open and not taken up, one row per member
- *  (her agreements added up), a dot per agreement in its crop's colour; a tap opens the member (G2). */
-function ReadyList({ members }) {
+ *  (her agreements added up), a dot per agreement in its crop's colour; a tap opens the member (G2). The Send SMS chip
+ *  gives each row a circle to tick and a Send at the top right: the node texts a member whose number it holds, else
+ *  sends a notification to her phone if she has them on (it cannot see whether it shows); a member it can reach
+ *  neither way has a grey circle. */
+function ReadyList({ members, api }) {
   const catalogue = useCropCatalogue().data?.crops;
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState({});
+  const [reach, setReach] = useState(null);   // key → 'sms' | 'push' | ''
+  const [sending, setSending] = useState(false);
+  const [note, setNote] = useState('');
   const now = Date.now() / 1000;
   const colourOf = (x) => x.colour || catalogue?.find((c) => c.key === x.crop || c.name?.toLowerCase() === String(x.name || x.crop).toLowerCase())?.colour || C.accent;
   const list = (members || []).map((m) => ({ m, xs: (m.shareList || []).filter((x) => x.state === 'ready' && x.cash > 0 && !(x.final && x.final < now)) }))
     .filter((r) => r.xs.length)
-    .map((r) => ({ ...r, total: r.xs.reduce((t, x) => t + x.cash, 0), first: Math.min(...r.xs.map(ahead)) }))
+    .map((r) => ({ ...r, total: r.xs.reduce((t, x) => t + x.cash, 0), first: Math.min(...r.xs.map(ahead)),
+      last: Math.min(...r.xs.map((x) => Number(x.final) || Infinity)) }))
     .sort((p, q) => p.first - q.first);
+  const item = (r) => ({ account: r.m.address || '', title_id: r.m.titleId != null ? Number(r.m.titleId) : null, amount: Math.floor(r.total),
+    by: Number.isFinite(r.last) ? new Date(r.last * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '' });
+  const keyOf = (it) => `${it.account}|${it.title_id}`;
+  const openPick = async () => {
+    setPicking(true); setNote(''); setPicked({});
+    try {
+      const r = await api.readyNotice(list.map(item));
+      setReach(Object.fromEntries(r.items.map((x) => [keyOf(x), x.how])));
+    } catch { setReach({}); setNote('Could not check how members can be reached. Try again.'); }
+  };
+  const send = async () => {
+    const items = list.filter((r) => picked[r.m.key]).map(item);
+    setSending(true); setNote('');
+    try {
+      const r = await api.readyNotice(items, true);
+      const sms = r.items.filter((x) => x.sent && x.how === 'sms').length;
+      const push = r.items.filter((x) => x.sent && x.how === 'push').length;
+      const failed = r.items.length - sms - push;
+      setNote([sms && `${sms} SMS sent`, push && `${push} notification${push > 1 ? 's' : ''} sent`, failed && `${failed} not sent`].filter(Boolean).join(', ') + '.');
+      setPicking(false); setPicked({});
+    } catch { setNote('Not sent. Try again.'); }
+    setSending(false);
+  };
   if (!list.length) return null;
+  const dotsW = Math.max(...list.map((r) => r.xs.length)) * 14 - 4;   // one column: the names line up
+  const count = Object.values(picked).filter(Boolean).length;
+  const chip = (on) => ({ height: 32, padding: '0 14px', borderRadius: R.round, border: 0, background: on ? C.accent : C.raised, color: on ? C.ink : C.text,
+    fontFamily: FONT, fontSize: 14, fontWeight: 700, cursor: 'pointer' });
   return (
     <>
-      <SubHead>Ready to pick up</SubHead>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ flex: 1 }}><SubHead>Ready to pick up</SubHead></div>
+        {picking && <button type="button" disabled={!count || sending} onClick={send} style={{ ...chip(true), opacity: !count || sending ? 0.5 : 1 }}>{sending ? 'Sending…' : 'Send'}</button>}
+      </div>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button type="button" aria-pressed={picking} onClick={() => (picking ? setPicking(false) : openPick())} style={chip(picking)}>Send SMS</button>
+      </div>
+      {note && <InfoFooter tone={/not|Could/.test(note) ? 'warn' : undefined} text={note} onClose={() => setNote('')} />}
       <div style={{ display: 'flex', flexDirection: 'column' }}>
-        {list.map(({ m, xs, total }) => (
-          <a key={m.key} href={m.route ? `#/members/${m.route}` : undefined}
-            style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, color: C.text, textDecoration: 'none' }}>
-            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.label}</span>
-            <span aria-label={xs.map((x) => x.name || x.crop).join(', ')} style={{ display: 'flex', gap: 4, flex: 1 }}>
+        {list.map((r) => {
+          const { m, xs, total } = r;
+          const how = reach?.[keyOf(item(r))];
+          const can = !!how;
+          const on = !!picked[m.key];
+          const dots = (
+            <span aria-label={xs.map((x) => x.name || x.crop).join(', ')} style={{ display: 'flex', gap: 4, width: dotsW, flexShrink: 0 }}>
               {xs.map((x) => <span key={x.token} aria-hidden="true" style={{ width: 10, height: 10, borderRadius: R.round, background: colourOf(x), flexShrink: 0 }} />)}
             </span>
-            <span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{inr(total)} ›</span>
-          </a>
-        ))}
+          );
+          const name = <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.label}</span>;
+          const rowSt = { display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, color: C.text, textDecoration: 'none' };
+          if (picking) {
+            return (
+              <button key={m.key} type="button" disabled={!can} onClick={() => setPicked((p) => ({ ...p, [m.key]: !p[m.key] }))}
+                aria-pressed={on} aria-label={`${m.label}${can ? '' : ': no number and no notifications'}`}
+                style={{ ...rowS, ...rowSt, border: 0, background: 'none', padding: 0, fontFamily: FONT, fontSize: 'inherit', cursor: can ? 'pointer' : 'default', textAlign: 'left', width: '100%' }}>
+                {dots}{name}
+                <span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{inr(total)}</span>
+                <span aria-hidden="true" style={{ width: 20, height: 20, borderRadius: R.round, flexShrink: 0, boxSizing: 'border-box',
+                  border: `2px solid ${!reach ? C.raised : can ? (on ? C.accent : C.text) : C.raised}`, background: on ? C.accent : 'transparent' }} />
+              </button>
+            );
+          }
+          return (
+            <a key={m.key} href={m.route ? `#/members/${m.route}` : undefined} style={rowSt}>
+              {dots}{name}
+              <span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{inr(total)} ›</span>
+            </a>
+          );
+        })}
       </div>
     </>
   );
@@ -457,7 +521,7 @@ export default function CashBoard({ settle, bring, onScanLp, tasks }) {
           </div>
           <CashNeeded cash={cash} members={members.data} bring={bring} />
           <CashCounts cash={cash} />
-          <ReadyList members={members.data} />
+          <ReadyList members={members.data} api={api} />
         </section>
         {tasks}
       </div>

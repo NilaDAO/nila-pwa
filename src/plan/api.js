@@ -87,6 +87,7 @@ export function planClient(signer) {
     // P10 / O15: the union's loan list (the async list) and C2's event search, one window per tap.
     unionLoans: () => call('GET', '/stellar/union/loans'),
     unionTitles: () => call('GET', '/stellar/union/titles'),
+    readyNotice: (items, send = false) => call('POST', '/stellar/union/ready-notice', { items, send }),
     // G2 Remove member (28 Oct): the node burns the member's Stellar title (no crop agreements, no investment).
     removeMember: (titleId) => call('POST', '/stellar/union/remove', { title_id: Number(titleId) }),
     // 13 Nov: a member whose title was burned (smartphone or keypad) leaves the members list for good.
