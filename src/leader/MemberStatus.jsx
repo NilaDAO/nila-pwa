@@ -78,11 +78,14 @@ function stateOf(x, loans) {
   return { label: fromLabel(x.from), bg: C.ink, fg: C.muted };
 }
 
-/** Land (3 Dec): Rented (the contact book's tenant tick) or Own, once a leader saved her contact book entry. */
-function TenureRow({ address }) {
+/** Land (3 Dec; 11 Dec: the farm name first): "<farm> (owned)" or "(tenant)" from the contact book's tenant tick, once a
+ *  leader saved her entry; the farm name alone before that. */
+function TenureRow({ address, farm }) {
   const book = useContactBook();
   const e = book.data?.state === 'ok' ? book.data.names.get(address) : null;
-  return e ? <Row k="Land" v={e.tenant ? 'Rented' : 'Own'} /> : null;
+  const tenure = e ? (e.tenant ? 'tenant' : 'owned') : null;
+  if (!farm && !tenure) return null;
+  return <Row k="Land" v={farm ? (tenure ? `${farm} (${tenure})` : farm) : tenure === 'tenant' ? 'Tenant' : 'Owned'} />;
 }
 
 // 3 Dec: one height for every row (32, as the Route row's button), its text centred.
@@ -384,7 +387,7 @@ export default function MemberStatus({ id, go }) {
         )}
         {m.address && <AccountKind address={m.address} />}
         {/* 3 Dec: rented or own land, from the contact book (leaders only); no entry for her yet, no row. */}
-        {m.address && <TenureRow address={m.address} />}
+        {m.address && <TenureRow address={m.address} farm={m.label} />}
         {/* The leaders' contact book (1 Nov): the member's full name, beside the public farm name in the header. */}
         {m.address && <PersonalName address={m.address} phone={m.phone} />}
         {/* Moved by the operator (7 Nov): her account holds her title and investment but does not name the union yet; one
