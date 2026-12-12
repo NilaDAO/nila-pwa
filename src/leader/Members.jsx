@@ -76,7 +76,7 @@ export default function Members({ go }) {
   const membersAll = all.filter((m) => m.lands.length);
   // Ready to pick up (12 Dec, from the Cash tab): a sort chip puts the members with cash ready first, in that order;
   // while messaging only they are listed (members still joining hold no title, so no cash is ready for them).
-  const [order, setOrder] = useState('');
+  const [order, setOrder] = useState('abc');   // 12 Dec: ABC by default
   const [sub, setSub] = useState('');   // the filter's option for the main sort (ReadyPickup SUBS)
   const ready = useReadyPickup(all, api, book.data, order, sub);
   const cashSort = order === 'new';
