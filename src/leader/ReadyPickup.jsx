@@ -34,6 +34,7 @@ export function useReadyPickup(members, api, book, order, sub) {
   const [sentAt, setSentAt] = useState(readSent);
   const [sending, setSending] = useState(false);
   const [note, setNote] = useState('');
+  const [more, setMore] = useState(false);   // the sort's options in the info bar (12 Dec: the newest bar replaces the other)
   const now = Date.now() / 1000;
   const colourOf = (x) => x.colour || catalogue?.find((c) => c.key === x.crop || c.name?.toLowerCase() === String(x.name || x.crop).toLowerCase())?.colour || C.accent;
   const list = (members || []).filter((m) => m.lands?.length)
@@ -55,7 +56,7 @@ export function useReadyPickup(members, api, book, order, sub) {
   const keyOf = (it) => `${it.account}|${it.title_id}`;
   const howOf = (r) => reach?.[keyOf(item(r))]?.how || '';
   const open = async () => {
-    setPicking(true); setNote(''); setPicked({}); setReach(null);
+    setPicking(true); setNote(''); setMore(false); setPicked({}); setReach(null);
     try {
       const r = await api.readyNotice(list.map(item));
       setReach(Object.fromEntries(r.items.map((x) => [keyOf(x), x])));
@@ -82,7 +83,7 @@ export function useReadyPickup(members, api, book, order, sub) {
     } catch { setNote('Not sent. Try again.'); }
     setSending(false);
   };
-  return { list, byKey, colourOf, picking, picked, reach, howOf, sentAt, sending, note, setNote, open, close, toggle, send,
+  return { more, setMore, list, byKey, colourOf, picking, picked, reach, howOf, sentAt, sending, note, setNote, open, close, toggle, send,
     count: Object.values(picked).filter(Boolean).length };
 }
 
@@ -117,7 +118,7 @@ const SUBS = {
 
 export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
   const [confirm, setConfirm] = useState(false);
-  const [more, setMore] = useState(false);
+  const { more, setMore } = ready;
   // The pick-up day and time (11 Dec, executive decision): set on the confirm, tomorrow 10:00 to start.
   const [when, setWhen] = useState(() => { const d = new Date(Date.now() + 86400e3); d.setHours(10, 0, 0, 0);
     return new Date(d.getTime() - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16); });
