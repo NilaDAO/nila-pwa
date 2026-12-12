@@ -76,6 +76,8 @@ function stateOf(x, loans) {
   // 18 Nov: held until her land is checked (open cash above ₹1 lakh): listed, no Get the cash.
   if (x.held === 'land_check') return { label: 'Land check first', bg: 'rgba(230,146,131,0.18)', fg: C.coral };
   if (x.ready) return { take: true };
+  // 12 Dec: on Polygon but not attested on Stellar yet: no opening date to show (was "From 1 Jan", the zero date).
+  if (!x.from) return { label: 'Not attested yet', bg: C.ink, fg: C.muted };
   return { label: fromLabel(x.from), bg: C.ink, fg: C.muted };
 }
 
@@ -275,7 +277,7 @@ export default function MemberStatus({ id, go }) {
   const zoneName = Object.fromEntries((m.record?.zones || []).filter((z) => z.name).map((z) => [z.zone_id, z.name]));
   const fieldsOf = (x) => {
     const nos = String(x.area ?? '').split(' + ');
-    return x.zones.length ? areaNames(x.zones.map((z, i) => zoneName[z] || `Area ${nos.length === x.zones.length ? nos[i] : (areas.findIndex((y) => y.zone_id === z) + 1 || '')}`.trim())) : `Area ${x.area}`;
+    return x.zones.length ? areaNames(x.zones.map((z, i) => zoneName[z] || `Area ${nos.length === x.zones.length ? nos[i] : (areas.findIndex((y) => y.zone_id === z) + 1 || '')}`.trim())) : x.area != null ? `Area ${x.area}` : '';   // 12 Dec: a crop agreement the node does not know has no area
   };
   // 17 Nov: what a crop agreement gives to collect: its attested cash (else the plan's) and its vouchers' value (the plan's).
   const collectLine = (x) => {
