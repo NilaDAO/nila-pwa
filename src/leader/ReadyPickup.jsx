@@ -156,9 +156,11 @@ export function ReadyBar({ ready, order, setOrder }) {
           <button key={k} type="button" aria-pressed={order === k} onClick={() => setOrder((o) => (o === k ? '' : k))} style={pill(order === k)}>{t}</button>
         ))}
         {/* 12 Dec: more sort options in a panel above the bottom bar. */}
+        {/* 12 Dec: right, a square with rounded corners as the search row's scan and refresh buttons. */}
         <button type="button" aria-label="More sort options" aria-pressed={more} onClick={() => setMore((x) => !x)}
-          style={{ ...pill(more || order === 'most' || order === 'first'), width: 26, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <FilterIcon size={14} color={more || order === 'most' || order === 'first' ? C.text : C.muted} />
+          style={{ marginLeft: 'auto', flexShrink: 0, width: 36, height: 36, border: 0, borderRadius: R.button, cursor: 'pointer',
+            background: more || order === 'most' || order === 'first' ? C.muted : C.raised, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <FilterIcon size={16} color={more || order === 'most' || order === 'first' ? C.ink : C.text} />
         </button>
         {picking && (
           <span style={{ display: 'flex', gap: 6, marginLeft: 'auto' }}>

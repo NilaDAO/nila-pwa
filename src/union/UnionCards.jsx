@@ -18,6 +18,7 @@ import MessageSlider, { big as slideBig, card as slideCard, head as slideHead } 
 import { ChevronIcon, LockIcon, MachineryTile } from '../shell/icons';
 import Segmented from '../shell/Segmented';
 import { NoteBar } from '../loan/AssetParts';
+import { InfoFooter } from '../plan/ActivePlan';
 import { Card, CardButton, ConfirmCard, Row, Text, btn } from '../shell/SettingsParts';
 import { MAX_UNION_TYPES, PARTS, TYPES, VOUCHER_CATEGORIES, useMachines, useRates, typeName } from '../machine/hooks';
 import { useStellarConfig } from '../stellar/hooks';
@@ -209,7 +210,7 @@ export function SignersCard() {
       <Err e={signers.error || act.sign.error || act.withdraw.error} />
       {!changing && !waiting && list.length === UNION_SIGNERS && <CardButton onClick={isSigner ? () => setChanging('replace') : undefined}>Change signers</CardButton>}
       {d && <UnionDecisions signers={signers.data} />}
-      {note && <NoteBar>{NOTE}</NoteBar>}
+      {note && <InfoFooter text={NOTE} onClose={() => setNote(false)} />}
     </Card>
   );
 }
@@ -622,7 +623,7 @@ function UnionDecisions({ signers }) {
         <span style={{ color: C.muted, whiteSpace: 'nowrap' }}>Recovery wait</span>
         <span style={{ display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' }}><span style={{ fontWeight: 700 }}>5 min</span><LockIcon size={14} color={C.muted} /></span>
       </button>
-      {msg && <NoteBar>{msg}</NoteBar>}
+      {msg && <InfoFooter text={msg} onClose={() => setNote('')} />}
     </div>
   );
 }
@@ -674,7 +675,7 @@ export function PersonalName({ address, phone: knownPhone }) {
         )}
       </div>
       {ed && <NameFields address={address} ed={ed} setEd={(v) => { setEd(v); if (!v) setShowEdit(false); }} withTenant />}
-      {note && <NoteBar>{NOTE}</NoteBar>}
+      {note && <InfoFooter text={NOTE} onClose={() => setNote(false)} />}
     </div>
   );
 }
