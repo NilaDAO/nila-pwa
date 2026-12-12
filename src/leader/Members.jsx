@@ -111,16 +111,17 @@ export default function Members({ go }) {
       tools={<LegendChips legend={legend} onChange={setLegend} />} toolsEnd={<StyleSwitch />}>
       <section aria-label="Members" style={{ background: C.ink, borderRadius: R.card, boxShadow: SHADOW, padding: '14px 22px 22px',
         display: 'flex', flexDirection: 'column', gap: 12, fontSize: 14, lineHeight: 1.5 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 8 }}>
+        {/* 12 Dec: when the buttons don't fit beside it, "N members" goes up a line; the buttons stay on one line. */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 8 }}>
           <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
             {waiting ? 'Members' : `${membersAll.length} member${membersAll.length === 1 ? '' : 's'}`}
             {members.isFetching && !waiting && <UpdatingDot />}
           </h2>
           {/* 12 Dec: Send message (members with cash ready) next to Add a member. */}
-          <span style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 }}>
+          <span style={{ display: 'flex', gap: 8, marginLeft: 'auto' }}>
             <ReadySend ready={ready} style={pillBtn} />
-            <button type="button" onClick={() => go('tasks/member')} style={pillBtn}>
-              <UserPlusIcon color={C.text} />Add a member
+            <button type="button" aria-label="Add a member" onClick={() => go('tasks/member')} style={pillBtn}>
+              <UserPlusIcon color={C.text} />Add
             </button>
           </span>
         </div>
