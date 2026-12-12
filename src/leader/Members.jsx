@@ -86,8 +86,11 @@ export default function Members({ go }) {
   const stepOf = (m) => (/^Fields sent/.test(m.note || '') ? 'fields' : m.note === 'Joined' ? 'joined' : !m.note || /^SMS sent/.test(m.note) ? 'sms' : '');
   const joiningAll = all.filter(joiningOf).sort((a, b) => (order === 'joining' && sub ? (stepOf(b) === sub) - (stepOf(a) === sub) : 0));
   const isJoining = new Set(joiningAll.map((m) => m.key));
+  // 12 Dec: ABC = every row by its title (the contact book's name, else the farm name), joining members among them.
+  const abc = (a, b) => personal(a).localeCompare(personal(b), undefined, { sensitivity: 'base' });
   const list = (ready.picking ? ready.list.map((r) => r.m)
-    : order === 'joining' ? [...joiningAll, ...sorted] : [...sorted, ...joiningAll]).filter(match);
+    : order === 'abc' ? [...sorted, ...joiningAll].sort(abc)
+      : order === 'joining' ? [...joiningAll, ...sorted] : [...sorted, ...joiningAll]).filter(match);
   const left = ready.picking ? 0 : list.length - n;
   const onQr = async (text) => {
     setScan(false);

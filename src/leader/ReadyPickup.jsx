@@ -160,8 +160,8 @@ export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
     <>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: C.muted, fontSize: 13, minHeight: 32 }}>
         <span style={{ marginRight: 4, whiteSpace: 'nowrap' }}>Sort by</span>
-        {[['new', 'Agreements'], ['joining', 'Joining']].map(([k, t]) => (
-          <button key={k} type="button" aria-pressed={order === k} onClick={() => { if (order !== k) { setOrder(k); setSub(''); } setMore(true); }} style={pill(order === k)}>{t}</button>
+        {[['abc', 'ABC'], ['new', 'Agreements'], ['joining', 'Joining']].map(([k, t]) => (
+          <button key={k} type="button" aria-pressed={order === k} onClick={() => { if (order !== k) { setOrder(k); setSub(''); } setMore(!!SUBS[k]); }} style={pill(order === k)}>{t}</button>
         ))}
         {/* 12 Dec: a main sort opens its options in the info bar (no filter icon); a tap on it again opens them again; another sort switches (no sort off). */}
       </div>
