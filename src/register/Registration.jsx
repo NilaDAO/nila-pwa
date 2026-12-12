@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { isDeployed } from '../stellar/soroban';
 import HelpQr from '../loan/HelpQr';
+import { GRADIENT } from '../shell/tokens';
 import { PHONE_KEY_TEXTS } from '../wallet/phoneKeyTexts';
 import { readAccountUnion, useStellarConfig } from '../stellar/hooks';
 import { checkLeader } from '../shell/leader';
