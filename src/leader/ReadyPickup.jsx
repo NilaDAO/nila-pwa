@@ -99,30 +99,13 @@ export function ReadyCircle({ on, can, known }) {
   );
 }
 
+const chip = { flexShrink: 0, whiteSpace: 'nowrap', height: 26, padding: '0 12px', borderRadius: R.round, border: 0, background: C.raised, color: C.text,
+  fontFamily: FONT, fontSize: 13, fontWeight: 700, cursor: 'pointer' };
 const pill = (on) => ({ flexShrink: 0, whiteSpace: 'nowrap', height: 26, padding: '0 10px', borderRadius: R.round, fontFamily: FONT, fontSize: 13, fontWeight: 600, cursor: 'pointer',
   border: `1px solid ${on ? C.muted : C.raised}`, background: on ? C.raised : 'transparent', color: on ? C.text : C.muted });
 
-/** The sort line and the notes. */
+/** The sort line; while messaging, Confirm and Close at its end (12 Dec); the confirm card and the notes. */
 export function ReadyBar({ ready, order, setOrder }) {
-  const { list, picking, note, setNote } = ready;
-  if (!list.length) return null;
-  return (
-    <>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, color: C.muted, fontSize: 13, minHeight: 32 }}>
-        <span style={{ marginRight: 4, whiteSpace: 'nowrap' }}>Sort by</span>
-        {[['most', 'Most members'], ['first', 'Soonest']].map(([k, t]) => (
-          <button key={k} type="button" aria-pressed={order === k} onClick={() => setOrder((o) => (o === k ? '' : k))} style={pill(order === k)}>{t}</button>
-        ))}
-      </div>
-      {picking && !note && <InfoFooter text="Tick who to message. We send an SMS or an app notification to each member you select." />}
-      {note && <InfoFooter tone={/not|Could/.test(note) ? 'warn' : undefined} text={note} onClose={() => setNote('')} />}
-    </>
-  );
-}
-
-/** Send message (12 Dec: next to Add a member, with an icon; style = that button's); while messaging, Confirm and
- *  Close in its place; the confirm card. */
-export function ReadySend({ ready, style }) {
   const [confirm, setConfirm] = useState(false);
   // The pick-up day and time (11 Dec, executive decision): set on the confirm, tomorrow 10:00 to start.
   const [when, setWhen] = useState(() => { const d = new Date(Date.now() + 86400e3); d.setHours(10, 0, 0, 0);
@@ -132,7 +115,7 @@ export function ReadySend({ ready, style }) {
   const second = LANGS.find(([k]) => k === cropLang && k !== 'off');
   const [lang, setLang] = useState(second ? second[0] : 'en');
   const whenText = lang === 'ta' && when ? new Date(when).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : when ? new Date(when).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
-  const { list, picking, picked, howOf, sending, open, close, send, count } = ready;
+  const { list, picking, picked, howOf, sending, note, setNote, close, send, count } = ready;
   if (!list.length) return null;
   const confirmCard = confirm && (() => {
     const sel = list.filter((r) => picked[r.m.key]).map(howOf);
@@ -165,15 +148,34 @@ export function ReadySend({ ready, style }) {
   })();
   return (
     <>
-      {picking ? (
-        <span style={{ display: 'flex', gap: 6 }}>
-          <button type="button" disabled={!count || sending} onClick={() => setConfirm(true)} style={{ ...style, background: C.accent, color: C.ink, opacity: !count || sending ? 0.5 : 1 }}>{sending ? 'Sending…' : 'Confirm'}</button>
-          <button type="button" aria-label="Close" onClick={close} style={{ ...style, width: 36, padding: 0, justifyContent: 'center' }}>
-            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
-          </button>
-        </span>
-      ) : <button type="button" aria-label="Message members" onClick={open} style={style}><MessageIcon color={C.text} />Message</button>}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: C.muted, fontSize: 13, minHeight: 32 }}>
+        <span style={{ marginRight: 4, whiteSpace: 'nowrap' }}>Sort by</span>
+        {[['most', 'Most members'], ['first', 'Soonest']].map(([k, t]) => (
+          <button key={k} type="button" aria-pressed={order === k} onClick={() => setOrder((o) => (o === k ? '' : k))} style={pill(order === k)}>{t}</button>
+        ))}
+        {picking && (
+          <span style={{ display: 'flex', gap: 6, marginLeft: 'auto' }}>
+            <button type="button" disabled={!count || sending} onClick={() => setConfirm(true)} style={{ ...chip, background: C.accent, color: C.ink, opacity: !count || sending ? 0.5 : 1 }}>{sending ? 'Sending…' : 'Confirm'}</button>
+            <button type="button" aria-label="Close" onClick={close} style={{ ...chip, width: 32, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+            </button>
+          </span>
+        )}
+      </div>
+      {picking && !note && <InfoFooter text="Tick who to message. We send an SMS or an app notification to each member you select." />}
       {confirmCard}
+      {note && <InfoFooter tone={/not|Could/.test(note) ? 'warn' : undefined} text={note} onClose={() => setNote('')} />}
     </>
+  );
+}
+
+/** Message (12 Dec: next to Add, with an icon; style = that button's): opens the circles, again closes them. */
+export function ReadySend({ ready, style }) {
+  if (!ready.list.length) return null;
+  return (
+    <button type="button" aria-label="Message members" aria-pressed={ready.picking} onClick={ready.picking ? ready.close : ready.open}
+      style={{ ...style, ...(ready.picking ? { background: C.accent, color: C.ink } : {}) }}>
+      <MessageIcon color={ready.picking ? C.ink : C.text} />Message
+    </button>
   );
 }

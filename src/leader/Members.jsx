@@ -183,8 +183,8 @@ export default function Members({ go }) {
               <ListRow key={m.key} first={i === 0} title={personal(m)}
                 sub={<span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><ReadyDots r={r} colourOf={ready.colourOf} />{owedText(m) && owed}</span>}
                 sub2={last && `${last.how === 'sms' ? 'SMS' : 'Notification'} sent ${new Date(last.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`}
-                trailing={<span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, fontWeight: 700, whiteSpace: 'nowrap' }}>{inr(r.total)}
-                  {ready.picking && <ReadyCircle on={on} can={!!how} known={!!ready.reach} />}</span>}
+                trailing={<span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, fontWeight: 700, whiteSpace: 'nowrap' }}>{inr(r.total)}</span>}
+                lead={ready.picking && <ReadyCircle on={on} can={!!how} known={!!ready.reach} />}
                 onClick={() => (ready.picking ? how && ready.toggle(m.key) : pick(m.key))}
                 style={order && r.tone ? { background: TONE[r.tone], borderTop: 0, borderRadius: R.button, padding: '12px 10px', margin: '0 -10px 4px', width: 'calc(100% + 20px)' } : undefined} />
             );
