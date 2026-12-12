@@ -56,7 +56,7 @@ export default function LeaderSettings({ onBack, onIdCheck, onIdLeader, onOffers
       )}
 
       <NotificationsCard />
-      <AccountCard />
+      <AccountCard leader />
       <ResetCard leader />
     </MapCard>
   );

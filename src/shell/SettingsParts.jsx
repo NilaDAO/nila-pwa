@@ -12,6 +12,9 @@ import { useTitleName } from '../plan/hooks';
 import { useMyLand } from '../loan/MyShares';
 import { C, FONT, R, SHADOW } from './tokens';
 import { LANGS, useCropLang } from '../plan/cropNames';
+import { InfoFooter } from '../plan/ActivePlan';
+import { borderClient } from '../border/api';
+import { setOwnLandOff, useOwnLandOff } from './ownLand';
 
 export const short = (a) => (a ? `${a.slice(0, 4)}...${a.slice(-4)}` : '…');
 
@@ -179,7 +182,39 @@ const checkUpdate = async () => {
 };
 
 /** "Account". DESIGN GAP: the app has one theme (dark), so Theme shows Dark and does not change. */
-export function AccountCard() {
+/** "I farm land myself" (12 Dec, executive decision; leaders only): off removes the Crop plan tab and deletes her
+ *  pending border job on the node, so she leaves every leader's Joining list; disabled once she holds a title. */
+function OwnLandRow({ hasTitle }) {
+  const s = useNilaSigner();
+  const off = useOwnLandOff(s?.stellarAddress);
+  const [ask, setAsk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const turnOff = async () => {
+    setAsk(false); setBusy(true); setNote('');
+    try {
+      const border = borderClient(s);
+      const job = await border.mine();
+      if (job?.id && !['minting', 'minted', 'failed', 'deleted'].includes(job.status)) await border.deleteJob(job.id);
+      setOwnLandOff(s?.stellarAddress, true);
+    } catch { setNote('Could not remove the pending land title. Try again.'); }
+    setBusy(false);
+  };
+  return (
+    <>
+      <SwitchRow title="I farm land myself" on={hasTitle || !off} disabled={hasTitle || busy}
+        onClick={hasTitle || busy ? undefined : off ? () => setOwnLandOff(s?.stellarAddress, false) : () => setAsk(true)} />
+      {ask && (
+        <ConfirmCard title="Stop farming land yourself?" ok="Accept" onCancel={() => setAsk(false)} onOk={turnOff}>
+          <span style={{ color: C.muted }}>Any pending land title will be removed.</span>
+        </ConfirmCard>
+      )}
+      {note && <InfoFooter tone="warn" text={note} onClose={() => setNote('')} />}
+    </>
+  );
+}
+
+export function AccountCard({ leader }) {
   const s = useNilaSigner();
   const { data: cfg } = useStellarConfig();
   const init = useInit();
@@ -187,6 +222,7 @@ export function AccountCard() {
   const farm = useTitleName(landId, onPolygon, stellarTitle);
   return (
     <Card title="Account">
+      {leader && <OwnLandRow hasTitle={landId != null} />}
       <Row k="Farm name" v={farm || '—'} />
       <Row k="Currency" v="INR" />
       <Row k="Theme" v={<Chip>Dark</Chip>} />
