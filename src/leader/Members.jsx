@@ -10,7 +10,7 @@ import { usePlanClient } from '../plan/hooks';
 import { C, FONT, R, SHADOW } from '../shell/tokens';
 import MapCard from '../shell/MapCard';
 import RoundButton, { SettingsButton } from '../shell/RoundButton';
-import { HistoryIcon, RefreshIcon, ScanIcon, UserPlusIcon } from '../shell/icons';
+import { ChevronIcon, HistoryIcon, RefreshIcon, ScanIcon, UserPlusIcon } from '../shell/icons';
 import { LeaderTasksButton } from '../shell/A1';
 import { SkeletonRows, UpdatingDot } from '../shell/Skeleton';
 import CameraView from '../shell/CameraView';
@@ -78,9 +78,13 @@ export default function Members({ go }) {
   // while messaging only they are listed (members still joining hold no title, so no cash is ready for them).
   const [order, setOrder] = useState('');
   const ready = useReadyPickup(all, api, book.data, order);
-  const sorted = order ? [...ready.list.map((r) => r.m), ...membersAll.filter((m) => !ready.byKey.has(m.key))] : membersAll;
-  const list = (ready.picking ? ready.list.map((r) => r.m) : sorted).filter(match);
-  const joining = all.filter(joiningOf).filter(match);
+  const cashSort = order === 'most' || order === 'first';
+  const sorted = cashSort ? [...ready.list.map((r) => r.m), ...membersAll.filter((m) => !ready.byKey.has(m.key))] : membersAll;
+  // 12 Dec: members joining in the one list, last; first with the Joining chip. A "Joining" label marks their rows.
+  const joiningAll = all.filter(joiningOf);
+  const isJoining = new Set(joiningAll.map((m) => m.key));
+  const list = (ready.picking ? ready.list.map((r) => r.m)
+    : order === 'joining' ? [...joiningAll, ...sorted] : [...sorted, ...joiningAll]).filter(match);
   const left = ready.picking ? 0 : list.length - n;
   const onQr = async (text) => {
     setScan(false);
@@ -149,25 +153,16 @@ export default function Members({ go }) {
           </div>
         )}
         {msg && <span style={{ color: C.coral, fontWeight: 700 }}>{msg}</span>}
-        {/* 12 Dec: the sort line above Joining. */}
         <ReadyBar ready={ready} order={order} setOrder={setOrder} />
-        {/* Joining first (13 Nov): the members who still need the leader (link, points, a new title) come before the rest.
-            1 Dec: by the contact book's name too, as the members below (a removed member's row showed the farm name). */}
-        {joining.length > 0 && !ready.picking && (
-          <>
-            <span style={{ color: C.muted, fontWeight: 700, paddingTop: 4 }}>Joining · {joining.length}</span>
-            <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', borderTop: `1px solid ${C.raised}` }}>
-              {joining.map((m, i) => (
-                <ListRow key={m.key} first={i === 0} title={personal(m)} sub={<span style={{ color: C.muted }}>{m.note || 'SMS sent'}</span>}
-                  onClick={() => pick(m.key)} />
-              ))}
-            </ul>
-            {/* 12 Dec: a line across the card between the members joining and the members with a title. */}
-            <span aria-hidden="true" style={{ height: 1, background: C.muted, opacity: 0.5, margin: '4px -22px' }} />
-          </>
-        )}
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', borderTop: `1px solid ${C.raised}` }}>
           {list.slice(0, ready.picking ? list.length : n).map((m, i) => {
+            if (isJoining.has(m.key)) {
+              return <ListRow key={m.key} first={i === 0} title={personal(m)} sub={<span style={{ color: C.muted }}>{m.note || 'SMS sent'}</span>}
+                trailing={<span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ height: 24, padding: '0 10px', borderRadius: R.round, border: `1px solid ${C.muted}`, color: C.muted, fontSize: 12, fontWeight: 600,
+                    display: 'flex', alignItems: 'center' }}>Joining</span><ChevronIcon color={C.muted} /></span>}
+                onClick={() => pick(m.key)} />;
+            }
             const r = ready.byKey.get(m.key);
             const owed = <span style={{ color: m.loans.some((x) => x.overdue) ? C.coral : C.muted }}>{owedText(m)}</span>;
             if (!r) {
@@ -186,7 +181,7 @@ export default function Members({ go }) {
                 trailing={<span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, fontWeight: 700, whiteSpace: 'nowrap' }}>{inr(r.total)}</span>}
                 lead={ready.picking && <ReadyCircle on={on} can={!!how} known={!!ready.reach} />}
                 onClick={() => (ready.picking ? how && ready.toggle(m.key) : pick(m.key))}
-                style={order && r.tone ? { background: TONE[r.tone], borderTop: 0, borderRadius: R.button, padding: '12px 10px', margin: '0 -10px 4px', width: 'calc(100% + 20px)' } : undefined} />
+                style={cashSort && r.tone ? { background: TONE[r.tone], borderTop: 0, borderRadius: R.button, padding: '12px 10px', margin: '0 -10px 4px', width: 'calc(100% + 20px)' } : undefined} />
             );
           })}
           {waiting && <li><SkeletonRows rows={5} /></li>}
