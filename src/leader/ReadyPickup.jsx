@@ -11,7 +11,7 @@ import { C, FONT, R } from '../shell/tokens';
 import { InfoFooter } from '../plan/ActivePlan';
 import { LANGS, useCropLang } from '../plan/cropNames';
 import { ConfirmCard } from '../shell/SettingsParts';
-import { FilterIcon, MessageIcon } from '../shell/icons';
+import { MessageIcon } from '../shell/icons';
 
 // Row backgrounds (11 Dec): covered by the cash at the office / by the brings asked / not covered (Nila tokens, a tint).
 export const TONE = { ok: `${C.accent}59`, soon: `${C.gold}66`, short: `${C.coral}66` };
@@ -161,17 +161,9 @@ export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: C.muted, fontSize: 13, minHeight: 32 }}>
         <span style={{ marginRight: 4, whiteSpace: 'nowrap' }}>Sort by</span>
         {[['new', 'Agreements'], ['joining', 'Joining']].map(([k, t]) => (
-          <button key={k} type="button" aria-pressed={order === k} onClick={() => { setOrder((o) => (o === k ? '' : k)); setSub(''); setMore(false); }} style={pill(order === k)}>{t}</button>
+          <button key={k} type="button" aria-pressed={order === k} onClick={() => { const off = order === k; setOrder(off ? '' : k); setSub(''); setMore(!off); }} style={pill(order === k)}>{t}</button>
         ))}
-        {/* 12 Dec: more sort options in a panel above the bottom bar. */}
-        {/* 12 Dec: right, a square with rounded corners as the search row's scan and refresh buttons. */}
-        {SUBS[order] && (
-          <button type="button" aria-label="More sort options" aria-pressed={more} onClick={() => setMore((x) => !x)}
-            style={{ marginLeft: 'auto', flexShrink: 0, width: 36, height: 36, border: 0, borderRadius: R.button, cursor: 'pointer',
-              background: more || sub ? C.muted : C.raised, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <FilterIcon size={16} color={more || sub ? C.ink : C.text} />
-          </button>
-        )}
+        {/* 12 Dec: a main sort opens its options in the info bar (no filter icon); a tap on it again closes both. */}
       </div>
       {/* 12 Dec: while messaging, on a line of their own under the sort line. */}
       {picking && (
