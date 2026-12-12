@@ -179,9 +179,6 @@ export function ReadyBar({ ready, order, setOrder }) {
                 style={{ ...pill(order === k), height: 32, padding: '0 14px', fontSize: 14 }}>{t}</button>
             ))}
           </span>
-          <button type="button" aria-label="Close" onClick={() => setMore(false)} style={{ ...pill(false), width: 32, height: 32, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', alignSelf: 'center' }}>
-            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
-          </button>
         </InfoFooter>
       )}
       {picking && !note && <InfoFooter text="Tick who to message. We send an SMS or an app notification to each member you select." />}
