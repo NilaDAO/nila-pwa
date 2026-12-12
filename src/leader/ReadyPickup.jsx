@@ -98,9 +98,9 @@ export function ReadyCircle({ on, can, known }) {
   );
 }
 
-const pill = (on) => ({ height: 26, padding: '0 10px', borderRadius: R.round, fontFamily: FONT, fontSize: 13, fontWeight: 600, cursor: 'pointer',
+const pill = (on) => ({ flexShrink: 0, whiteSpace: 'nowrap', height: 26, padding: '0 10px', borderRadius: R.round, fontFamily: FONT, fontSize: 13, fontWeight: 600, cursor: 'pointer',
   border: `1px solid ${on ? C.muted : C.raised}`, background: on ? C.raised : 'transparent', color: on ? C.text : C.muted });
-const chip = (on) => ({ height: 32, padding: '0 14px', borderRadius: R.round, border: 0, background: on ? C.accent : C.raised, color: on ? C.ink : C.text,
+const chip = (on) => ({ flexShrink: 0, whiteSpace: 'nowrap', height: 32, padding: '0 14px', borderRadius: R.round, border: 0, background: on ? C.accent : C.raised, color: on ? C.ink : C.text,
   fontFamily: FONT, fontSize: 14, fontWeight: 700, cursor: 'pointer' });
 
 /** The sort line with Message members at its end; while messaging, Confirm and Close; the confirm card and notes. */
@@ -147,21 +147,22 @@ export function ReadyBar({ ready, order, setOrder }) {
   })();
   return (
     <>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: C.muted, fontSize: 13, minHeight: 32 }}>
-        <span style={{ marginRight: 4 }}>Sort by</span>
+      {/* 12 Dec: one line, each chip on one line; on a narrow phone the message chips go to the next line, right. */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, color: C.muted, fontSize: 13, minHeight: 32 }}>
+        <span style={{ marginRight: 4, whiteSpace: 'nowrap' }}>Sort by</span>
         {[['most', 'Most members'], ['first', 'Soonest']].map(([k, t]) => (
           <button key={k} type="button" aria-pressed={order === k} onClick={() => setOrder((o) => (o === k ? '' : k))} style={pill(order === k)}>{t}</button>
         ))}
         <span style={{ flex: 1 }} />
         {picking ? (
-          <>
+          <span style={{ display: 'flex', gap: 6, marginLeft: 'auto' }}>
             <button type="button" disabled={!count || sending} onClick={() => setConfirm(true)} style={{ ...chip(true), opacity: !count || sending ? 0.5 : 1 }}>{sending ? 'Sending…' : 'Confirm'}</button>
             <button type="button" aria-label="Close" onClick={close}
               style={{ ...chip(false), width: 32, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
             </button>
-          </>
-        ) : <button type="button" onClick={open} style={chip(false)}>Message members</button>}
+          </span>
+        ) : <button type="button" onClick={open} style={{ ...chip(false), marginLeft: 'auto' }}>Message members</button>}
       </div>
       {picking && !note && <InfoFooter text="Tick who to message. We send an SMS or an app notification to each member you select." />}
       {confirmCard}

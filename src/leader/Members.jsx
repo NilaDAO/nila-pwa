@@ -143,6 +143,8 @@ export default function Members({ go }) {
           </div>
         )}
         {msg && <span style={{ color: C.coral, fontWeight: 700 }}>{msg}</span>}
+        {/* 12 Dec: the sort line above Joining. */}
+        <ReadyBar ready={ready} order={order} setOrder={setOrder} />
         {/* Joining first (13 Nov): the members who still need the leader (link, points, a new title) come before the rest.
             1 Dec: by the contact book's name too, as the members below (a removed member's row showed the farm name). */}
         {joining.length > 0 && !ready.picking && (
@@ -158,7 +160,6 @@ export default function Members({ go }) {
             <span aria-hidden="true" style={{ height: 1, background: C.muted, opacity: 0.5, margin: '4px -22px' }} />
           </>
         )}
-        <ReadyBar ready={ready} order={order} setOrder={setOrder} />
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', borderTop: `1px solid ${C.raised}` }}>
           {list.slice(0, ready.picking ? list.length : n).map((m, i) => {
             const r = ready.byKey.get(m.key);
