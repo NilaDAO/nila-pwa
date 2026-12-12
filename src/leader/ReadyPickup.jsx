@@ -21,7 +21,7 @@ const SENT_KEY = 'nila.readyNotice.sent';
 const readSent = () => { try { return JSON.parse(localStorage.getItem(SENT_KEY)) || {}; } catch { return {}; } };
 const ahead = (x) => Math.max(Number(x.open || 0), x.sow ? Date.parse(`${String(x.sow).slice(0, 10)}T00:00:00Z`) / 1000 : 0);
 
-/** members: the union members list; order: '' (as listed), 'most' (small amounts first), 'first' (earliest window). */
+/** members: the union members list; order: '' (as listed), 'most' (small amounts first), 'new' (newest agreement first). */
 export function useReadyPickup(members, api, book, order) {
   const cash = useUnionCash().data;
   const offers = useUnionOffers().data || [];
@@ -40,7 +40,9 @@ export function useReadyPickup(members, api, book, order) {
     .filter((r) => r.xs.length)
     .map((r) => ({ ...r, total: r.xs.reduce((t, x) => t + x.cash, 0), first: Math.min(...r.xs.map(ahead)),
       last: Math.min(...r.xs.map((x) => Number(x.final) || Infinity)) }))
-    .sort((p, q) => (order === 'most' ? p.total - q.total : order === 'first' ? p.first - q.first : 0));
+    // 12 Dec: 'new' = the agreement that became ready last first (its window's opening, or sowing: the node lists no
+    // attestation time); 'most' = smallest amounts first.
+    .sort((p, q) => (order === 'most' ? p.total - q.total : order === 'new' ? Math.max(...q.xs.map(ahead)) - Math.max(...p.xs.map(ahead)) : 0));
   // 11 Dec (executive decision): added up from the top, green while the cash at the office covers it, orange while
   // the brings asked from LPs cover the rest, red beyond.
   let run = 0;
@@ -149,7 +151,7 @@ export function ReadyBar({ ready, order, setOrder }) {
     <>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: C.muted, fontSize: 13, minHeight: 32 }}>
         <span style={{ marginRight: 4, whiteSpace: 'nowrap' }}>Sort by</span>
-        {[['most', 'Most members'], ['first', 'Soonest'], ['joining', 'Joining']].map(([k, t]) => (
+        {[['new', 'New agreements'], ['most', 'Smallest first'], ['joining', 'Joining']].map(([k, t]) => (
           <button key={k} type="button" aria-pressed={order === k} onClick={() => setOrder((o) => (o === k ? '' : k))} style={pill(order === k)}>{t}</button>
         ))}
         {picking && (
