@@ -6,6 +6,7 @@
 // vouchers for her, Withdraw her investment, Use machine acres / seeds for her, Register trees, Add field note,
 // Add a water source, Farm improvements; "Your own" tasks; crop not seen, price updates. P11: field border checks
 // (L1 "Check field borders" → L2a–L4) from the node's border jobs (O16). P8: Add a member (L14, O17).
+import { goBack } from '../shell/goBack';
 import { useState } from 'react';
 import { usePlanClient } from '../plan/hooks';
 import { LpOwnRows } from '../anchor/LpOffers';
@@ -169,7 +170,7 @@ export default function LeaderTasks({ go }) {
   };
   return (
     <MapCard style={{ padding: '0 8px', fontFamily: FONT, color: C.text, display: 'flex', flexDirection: 'column', gap: 24 }}
-      header={{ title: 'Tasks', onBack: () => go('assets'), onSettings: () => go('settings') }}>
+      header={{ title: 'Tasks', onBack: () => goBack('assets'), onSettings: () => go('settings') }}>
       <div style={{ display: 'flex', gap: 8, marginTop: -12 }}>
       <label style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 10, height: 44, borderRadius: 12, background: C.raised, padding: '0 14px', boxSizing: 'border-box' }}>
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={C.muted} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>

@@ -1,6 +1,7 @@
 // The new app shell (P1): the bottom tab bar instead of the cards. Shown in Stellar mode (a moved wallet)
 // and to leaders who chose "New Nila". Today's cards stay for Polygon wallets (StellarGate).
 // Tabs are kept in the URL hash (#/assets …) so the phone's back button works.
+import { goBack } from './goBack';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNilaSigner } from '../wallet/signer';
@@ -238,10 +239,10 @@ export default function Shell({ leader }) {
       onTreasury={() => go('cash')} onSettle={() => go('cash/settle')} onScanLp={() => go('cash/lpscan')} onRegisterMachine={() => go('cash/machine')} />;
   } else if (view === 'settings') {
     body = leader
-      ? <LeaderSettings onBack={() => go('assets')} onIdCheck={() => go('idcheck')} onIdLeader={() => go('idleader')} onOffers={() => go('assets')} />
-      : <Settings onBack={() => go('assets')} onIdCheck={() => go('idcheck')} onOffers={() => go('assets')} />;
+      ? <LeaderSettings onBack={() => goBack('assets')} onIdCheck={() => go('idcheck')} onIdLeader={() => go('idleader')} onOffers={() => go('assets')} />
+      : <Settings onBack={() => goBack('assets')} onIdCheck={() => go('idcheck')} onOffers={() => go('assets')} />;
   }
-  else if (view === 'history') body = <History onBack={() => go('assets')} />;
+  else if (view === 'history') body = <History onBack={() => goBack('assets')} />;
   else if (view === 'idcheck') body = <IdCheck onBack={() => go('settings')} onOffers={() => go('assets')} />;
   else if (view === 'idleader' && leader) body = <IdCheck kind="leader" onBack={() => go('settings')} onAccepted={() => go('assets')} />;
   // The leader app is the member app, extended (notes leader-missing): her Crop plan tab is her own plan (CP13 with

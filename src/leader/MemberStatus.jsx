@@ -5,6 +5,7 @@
 // more (→ the desk); Redeem from the plan (her crop agreements not drawn yet; Ready → L11); her record.
 // DESIGN GAPs (left out, no data or no call yet): crop health, Batches (the Harvests tab), the lending chart and the
 // repayment outlook, the rate on her investment, Plan next year, refreshing the record.
+import { goBack } from '../shell/goBack';
 import BorderMap from '../border/BorderMap';
 import { useBorderClient, useBorderJob } from '../border/hooks';
 import { useEffect, useMemo, useState } from 'react';
@@ -213,7 +214,7 @@ export default function MemberStatus({ id, go }) {
   // 23 Oct): the skeleton, never "not in your union's list".
   if (members.isLoading || (!found && (members.isFetching || members.isPlaceholderData))) {
     return (
-      <MapCard map={<span />} header={{ title: '', onBack: () => go('members'), onSettings: () => go('settings') }} style={{ padding: '0 8px', fontFamily: FONT, color: C.text }}>
+      <MapCard map={<span />} header={{ title: '', onBack: () => goBack('members'), onSettings: () => go('settings') }} style={{ padding: '0 8px', fontFamily: FONT, color: C.text }}>
         <SkeletonRows rows={4} />
       </MapCard>
     );
@@ -221,7 +222,7 @@ export default function MemberStatus({ id, go }) {
   const back = () => go('members');
   if (!m) {
     return (
-      <MapCard map={<span />} header={{ title: 'Member', onBack: back, onSettings: () => go('settings') }} style={{ padding: '0 8px', fontFamily: FONT, color: C.text }}>
+      <MapCard map={<span />} header={{ title: 'Member', onBack: () => goBack('members'), onSettings: () => go('settings') }} style={{ padding: '0 8px', fontFamily: FONT, color: C.text }}>
         <p style={{ color: C.muted, padding: '0 14px' }}>This member is not in your union's list.</p>
       </MapCard>
     );
@@ -374,7 +375,7 @@ export default function MemberStatus({ id, go }) {
     return <RouteToField fields={routeFields} office={office} onBack={() => setStep()} />;
   }
   return (
-    <MapCard full={false} map={map} tools={onUnionMap ? <LegendChips legend={legend} onChange={setLegend} /> : undefined} toolsEnd={onUnionMap ? <StyleSwitch /> : undefined} header={{ title: (m.address && book.data?.names.get(m.address)?.name) || m.label, onBack: back, onSettings: () => go('settings'), busy: refreshing,
+    <MapCard full={false} map={map} tools={onUnionMap ? <LegendChips legend={legend} onChange={setLegend} /> : undefined} toolsEnd={onUnionMap ? <StyleSwitch /> : undefined} header={{ title: (m.address && book.data?.names.get(m.address)?.name) || m.label, onBack: () => goBack('members'), onSettings: () => go('settings'), busy: refreshing,
       onRefresh: refresh }}
       style={{ fontFamily: FONT, color: C.text, fontSize: 14, lineHeight: 1.5 }}>
       {/* The card's 22 px side padding (MapCard takes the sheet's padding back for screens with cards of their own). */}
