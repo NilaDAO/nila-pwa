@@ -202,8 +202,9 @@ function OwnLandRow({ hasTitle }) {
   };
   return (
     <>
-      <SwitchRow title="I farm land myself" on={hasTitle || !off} disabled={hasTitle || busy}
-        onClick={hasTitle || busy ? undefined : off ? () => setOwnLandOff(s?.stellarAddress, false) : () => setAsk(true)} />
+      {/* 12 Dec: as the card's other rows (muted name, value right). */}
+      <Row k="I farm land myself" v={<Switch label="I farm land myself" on={hasTitle || !off} disabled={hasTitle || busy}
+        onClick={hasTitle || busy ? undefined : off ? () => setOwnLandOff(s?.stellarAddress, false) : () => setAsk(true)} />} />
       {ask && (
         <ConfirmCard title="Stop farming land yourself?" ok="Accept" onCancel={() => setAsk(false)} onOk={turnOff}>
           <span style={{ color: C.muted }}>Any pending land title will be removed.</span>
@@ -220,10 +221,11 @@ export function AccountCard({ leader }) {
   const init = useInit();
   const { landId, onPolygon, stellarTitle } = useMyLand();
   const farm = useTitleName(landId, onPolygon, stellarTitle);
+  const ownOff = useOwnLandOff(s?.stellarAddress) && !!leader && landId == null;   // 12 Dec: no farm name then
   return (
     <Card title="Account">
       {leader && <OwnLandRow hasTitle={landId != null} />}
-      <Row k="Farm name" v={farm || '—'} />
+      {!ownOff && <Row k="Farm name" v={farm || '—'} />}
       <Row k="Currency" v="INR" />
       <Row k="Theme" v={<Chip>Dark</Chip>} />
       <CropLangRow />
