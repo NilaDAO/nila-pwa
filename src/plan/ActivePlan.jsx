@@ -235,6 +235,21 @@ const REG_EASE = 'cubic-bezier(0.2,0.8,0.2,1)';
 export function InfoFooter({ text, onClose, tone, children }) {
   const ink = C.text;   // 11 Dec (executive decision): every info bar white, warnings too
   const Bar = children ? 'div' : 'button';
+  // 12 Dec: a bar that can be closed closes when the card's content is scrolled (more than 40 px from where it was).
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    const from = new Map();
+    const on = (e) => {
+      const t = e.target === document ? document.scrollingElement : e.target;
+      if (!closeRef.current || !t || t === box.current) return;
+      const y = t.scrollTop || 0;
+      if (!from.has(t)) { from.set(t, y); return; }
+      if (Math.abs(y - from.get(t)) > 40) closeRef.current();
+    };
+    window.addEventListener('scroll', on, { capture: true, passive: true });
+    return () => window.removeEventListener('scroll', on, { capture: true });
+  }, []);
   const [down, setDown] = useState(true);
   const [, setTick] = useState(0);
   const box = useRef(null);

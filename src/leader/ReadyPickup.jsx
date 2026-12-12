@@ -172,7 +172,7 @@ export function ReadyBar({ ready, order, setOrder }) {
         )}
       </div>
       {more && (
-        <InfoFooter>
+        <InfoFooter onClose={() => setMore(false)}>
           <span style={{ flex: 1, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, alignSelf: 'center' }}>
             {[['most', 'Smallest first'], ['first', 'Soonest window']].map(([k, t]) => (
               <button key={k} type="button" aria-pressed={order === k} onClick={() => { setOrder((o) => (o === k ? '' : k)); setMore(false); }}
