@@ -12,7 +12,7 @@ import { useNilaSigner } from '../wallet/signer';
 import { useStellarConfig } from '../stellar/hooks';
 import { readContract, sv } from '../stellar/soroban';
 import { TxScreens, useSorobanTx } from '../stellar/TxStatus';
-import { useCropCatalogue, usePlanClient } from '../plan/hooks';
+import { usePlanClient } from '../plan/hooks';
 import { CheckRow } from '../plan/ui';
 import { useBringRoom, useLpStatus, useUnionOffers } from '../anchor/hooks';
 import { useFxRate } from '../shell/UsdcAsset';
@@ -32,8 +32,6 @@ import { SEARCH_WINDOWS, useUnionBook, useUnionCash } from './hooks';
 import { useUnionMembers } from './unionMembers';
 import { timeLeft } from '../shell/timeLeft';
 import { InfoFooter } from '../plan/ActivePlan';
-import { LANGS, useCropLang } from '../plan/cropNames';
-import { useContactBook } from '../union/hooks';
 import { ConfirmCard } from '../shell/SettingsParts';
 
 const U = 10_000_000n;
@@ -309,192 +307,6 @@ function CashNeeded({ cash, members, bring }) {
   );
 }
 
-// Ready to pick up row backgrounds (11 Dec): covered by the cash at the office / by the brings asked / not covered.
-// Nila tokens (nila-design tokens.json): accent, gold, coral, as a tint.
-const TONE = { ok: `${C.accent}59`, soon: `${C.gold}66`, short: `${C.coral}66` };
-
-// When each member was last messaged from this phone (11 Dec): key → { at, how }, kept on the phone only.
-const SENT_KEY = 'nila.readyNotice.sent';
-const readSent = () => { try { return JSON.parse(localStorage.getItem(SENT_KEY)) || {}; } catch { return {}; } };
-
-/** Ready to pick up (11 Dec): every crop agreement whose draw window is open and not taken up, one row per member
- *  (her agreements added up), a dot per agreement in its crop's colour; a tap opens the member (G2). The Send SMS chip
- *  gives each row a circle to tick and a Send at the top right: the node texts a member whose number it holds, else
- *  sends a notification to her phone if she has them on (it cannot see whether it shows); a member it can reach
- *  neither way has a grey circle. */
-function ReadyList({ members, api, cash }) {
-  const book = useContactBook().data;
-  const [order, setOrder] = useState('');   // '': as the members list; 'most': small amounts first; 'first': earliest window first
-  const offers = useUnionOffers().data || [];
-  const asked = offers.filter((o) => o.kind === BRING && o.state <= 1).reduce((t, o) => t + o.inr, 0);
-  const catalogue = useCropCatalogue().data?.crops;
-  const [picking, setPicking] = useState(false);
-  const [picked, setPicked] = useState({});
-  const [reach, setReach] = useState(null);   // key → { how: 'sms' | 'push' | '', text }
-  const [confirm, setConfirm] = useState(false);
-  // The pick-up day and time (11 Dec, executive decision): set on the confirm, tomorrow 10:00 to start.
-  const [when, setWhen] = useState(() => { const d = new Date(Date.now() + 86400e3); d.setHours(10, 0, 0, 0);
-    return new Date(d.getTime() - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16); });
-  // The message's language (11 Dec): the phone's second language (Settings → Crop names) to start, or English.
-  const [cropLang] = useCropLang();
-  const second = LANGS.find(([k]) => k === cropLang && k !== 'off');
-  const [lang, setLang] = useState(second ? second[0] : 'en');
-  const whenText = lang === 'ta' && when ? new Date(when).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : when ? new Date(when).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
-  const [sentAt, setSentAt] = useState(readSent);
-  const [sending, setSending] = useState(false);
-  const [note, setNote] = useState('');
-  const now = Date.now() / 1000;
-  const colourOf = (x) => x.colour || catalogue?.find((c) => c.key === x.crop || c.name?.toLowerCase() === String(x.name || x.crop).toLowerCase())?.colour || C.accent;
-  const list = (members || []).map((m) => ({ m, xs: (m.shareList || []).filter((x) => x.state === 'ready' && x.cash > 0 && !(x.final && x.final < now)) }))
-    .filter((r) => r.xs.length)
-    .map((r) => ({ ...r, total: r.xs.reduce((t, x) => t + x.cash, 0), first: Math.min(...r.xs.map(ahead)),
-      last: Math.min(...r.xs.map((x) => Number(x.final) || Infinity)) }))
-    .sort((p, q) => (order === 'most' ? p.total - q.total : order === 'first' ? p.first - q.first : 0));
-  // 11 Dec (executive decision): added up from the top, green while the cash at the office covers it, orange while
-  // the brings asked from LPs cover the rest, red beyond.
-  let run = 0;
-  for (const r of list) { run += r.total; r.tone = run <= cash.atHand ? 'ok' : run <= cash.atHand + asked ? 'soon' : 'short'; }
-  // 11 Dec (executive decision): the number in the leader's contact book goes with the request, so a member the node
-  // has no number for still gets an SMS; the node uses it for this message only and stores nothing.
-  const item = (r) => ({ phone: (r.m.address && book?.names.get(r.m.address)?.phone) || '', account: r.m.address || '', title_id: r.m.titleId != null ? Number(r.m.titleId) : null, amount: Math.floor(r.total),
-    by: Number.isFinite(r.last) ? new Date(r.last * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '' });
-  const keyOf = (it) => `${it.account}|${it.title_id}`;
-  const openPick = async () => {
-    setPicking(true); setNote(''); setPicked({});
-    try {
-      const r = await api.readyNotice(list.map(item));
-      setReach(Object.fromEntries(r.items.map((x) => [keyOf(x), x])));
-      if (!r.items.some((x) => x.how)) setNote('None of these members can get an SMS or an app notification.');
-    } catch { setReach({}); setNote('Could not check who can get a message. Try again.'); }
-  };
-  const send = async () => {
-    const items = list.filter((r) => picked[r.m.key]).map(item);
-    setSending(true); setNote('');
-    try {
-      const r = await api.readyNotice(items, true, whenText, lang);
-      const byKey = Object.fromEntries(list.map((x) => [keyOf(item(x)), x.m.key]));
-      const next = { ...readSent() };
-      for (const x of r.items) if (x.sent && byKey[keyOf(x)]) next[byKey[keyOf(x)]] = { at: Date.now(), how: x.how };
-      try { localStorage.setItem(SENT_KEY, JSON.stringify(next)); } catch { /* shown this time only */ }
-      setSentAt(next);
-      const sms = r.items.filter((x) => x.sent && x.how === 'sms').length;
-      const push = r.items.filter((x) => x.sent && x.how === 'push').length;
-      const failed = r.items.length - sms - push;
-      setNote([sms && `${sms} SMS sent`, push && `${push} notification${push > 1 ? 's' : ''} sent`, failed && `${failed} not sent`].filter(Boolean).join(', ') + '.');
-      setPicking(false); setPicked({});
-    } catch { setNote('Not sent. Try again.'); }
-    setSending(false);
-  };
-  if (!list.length) return null;
-  // The dots, last column (11 Dec): a grid two wide, so four dots show as two over two; one width for every row.
-  const dotsW = Math.min(2, Math.max(...list.map((r) => r.xs.length))) * 14 - 4;
-  const count = Object.values(picked).filter(Boolean).length;
-  const chip = (on) => ({ height: 32, padding: '0 14px', borderRadius: R.round, border: 0, background: on ? C.accent : C.raised, color: on ? C.ink : C.text,
-    fontFamily: FONT, fontSize: 14, fontWeight: 700, cursor: 'pointer' });
-  return (
-    <>
-      <span style={divider} />
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 32, marginTop: -2 }}>
-        <span style={{ flex: 1, color: C.muted, fontSize: 14, fontWeight: 700 }}>Ready to pick up</span>
-        {picking ? (
-          <>
-            <button type="button" disabled={!count || sending} onClick={() => setConfirm(true)} style={{ ...chip(true), opacity: !count || sending ? 0.5 : 1 }}>{sending ? 'Sending…' : 'Confirm'}</button>
-            <button type="button" aria-label="Close" onClick={() => { setPicking(false); setPicked({}); setNote(''); }}
-              style={{ ...chip(false), width: 32, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
-            </button>
-          </>
-        ) : <button type="button" onClick={openPick} style={chip(false)}>Message members</button>}
-      </div>
-      {picking && !note && <InfoFooter text="Tick who to message. We send an SMS or an app notification to each member you select." />}
-      {confirm && (() => {
-        const sel = list.filter((r) => picked[r.m.key]).map((r) => reach?.[keyOf(item(r))] || {});
-        const sms = sel.filter((x) => x.how === 'sms').length;
-        const push = sel.filter((x) => x.how === 'push').length;
-        // The example as the node writes it (union_loans._ready_text), for the first member ticked.
-        const amt = list.find((r) => picked[r.m.key])?.total || 0;
-        const rs = Math.floor(amt).toLocaleString('en-IN');
-        const example = lang === 'ta'
-          ? `Nila: உங்கள் பயிர் பணம் ₹${rs} மற்றும் வவுச்சர்கள் தயாராக உள்ளன. ${whenText} அன்று சங்க அலுவலகத்தில் பெற்றுக்கொள்ளுங்கள்.`
-          : `Nila: your crop cash Rs ${rs} and your vouchers are ready. Pick them up at the union office on ${whenText}.`;
-        return (
-          <ConfirmCard title={`Message ${sel.length} member${sel.length > 1 ? 's' : ''}?`} ok="Send message" okDisabled={!when} onCancel={() => setConfirm(false)}
-            onOk={() => { setConfirm(false); send(); }}>
-            {second && (
-              <div style={{ display: 'flex', gap: 6 }}>
-                {[['en', 'English'], second].map(([k, t]) => (
-                  <button key={k} type="button" aria-pressed={lang === k} onClick={() => setLang(k)}
-                    style={{ height: 30, padding: '0 12px', borderRadius: R.round, fontFamily: FONT, fontSize: 14, fontWeight: 600, cursor: 'pointer',
-                      border: `1px solid ${lang === k ? C.muted : C.raised}`, background: lang === k ? C.raised : 'transparent', color: lang === k ? C.text : C.muted }}>{t}</button>
-                ))}
-              </div>
-            )}
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 6, color: C.muted }}>
-              <span>Pick up on</span>
-              <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)}
-                style={{ height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, colorScheme: 'dark', fontFamily: FONT, fontSize: 16, padding: '0 12px' }} />
-            </label>
-            <span style={{ color: C.muted }}>{[sms && `${sms} by SMS`, push && `${push} by notification (only shown if the phone has them on)`].filter(Boolean).join(', ')}. For example:</span>
-            <span style={{ background: C.raised, borderRadius: 12, padding: '10px 12px', lineHeight: 1.4 }}>{example}</span>
-          </ConfirmCard>
-        );
-      })()}
-      {note && <InfoFooter tone={/not|Could/.test(note) ? 'warn' : undefined} text={note} onClose={() => setNote('')} />}
-      {/* 11 Dec: a quiet sort line: small outlined chips, the chosen one filled grey. */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: C.muted, fontSize: 13 }}>
-        <span style={{ marginRight: 4 }}>Sort by</span>
-        {[['most', 'Most members'], ['first', 'Soonest']].map(([k, t]) => (
-          <button key={k} type="button" aria-pressed={order === k} onClick={() => setOrder((o) => (o === k ? '' : k))}
-            style={{ height: 26, padding: '0 10px', borderRadius: R.round, fontFamily: FONT, fontSize: 13, fontWeight: 600, cursor: 'pointer',
-              border: `1px solid ${order === k ? C.muted : C.raised}`, background: order === k ? C.raised : 'transparent', color: order === k ? C.text : C.muted }}>{t}</button>
-        ))}
-      </div>
-      <div style={{ display: 'flex', flexDirection: 'column' }}>
-        {list.map((r) => {
-          const { m, xs, total } = r;
-          const how = reach?.[keyOf(item(r))]?.how;
-          const can = !!how;
-          const on = !!picked[m.key];
-          const dots = (
-            <span aria-label={xs.map((x) => x.name || x.crop).join(', ')} style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 10px)', gap: 4, width: dotsW, flexShrink: 0, justifyContent: 'end' }}>
-              {xs.map((x) => <span key={x.token} aria-hidden="true" style={{ width: 10, height: 10, borderRadius: R.round, background: colourOf(x), flexShrink: 0 }} />)}
-            </span>
-          );
-          const last = sentAt[m.key];
-          const name = (
-            <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{(m.address && book?.names.get(m.address)?.name) || m.label}</span>
-              {last && <span style={{ color: C.muted, fontSize: 13 }}>{last.how === 'sms' ? 'SMS' : 'Notification'} sent {new Date(last.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>}
-            </span>
-          );
-          const rowSt = { display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, color: C.text, textDecoration: 'none',
-            background: (order ? TONE[r.tone] : 'none'), borderRadius: R.button, padding: '0 10px', margin: '0 -10px 4px' };
-          if (picking) {
-            return (
-              <button key={m.key} type="button" disabled={!can} onClick={() => setPicked((p) => ({ ...p, [m.key]: !p[m.key] }))}
-                aria-pressed={on} aria-label={`${m.label}${can ? '' : ': no number and no notifications'}`}
-                style={{ ...rowS, ...rowSt, border: 0, background: (order ? TONE[r.tone] : 'none'), padding: '0 10px', fontFamily: FONT, fontSize: 'inherit', cursor: can ? 'pointer' : 'default', textAlign: 'left', width: '100%' }}>
-                <span aria-hidden="true" style={{ width: 20, height: 20, borderRadius: R.round, flexShrink: 0, boxSizing: 'border-box',
-                  border: `2px solid ${!reach ? C.raised : can ? (on ? C.accent : C.text) : C.raised}`, background: on ? C.accent : 'transparent' }} />
-                {name}
-                <span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{inr(total)}</span>
-                {dots}
-              </button>
-            );
-          }
-          return (
-            <a key={m.key} href={m.route ? `#/members/${m.route}` : undefined} style={rowSt}>
-              {name}
-              <span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{inr(total)}</span>
-              {dots}
-            </a>
-          );
-        })}
-      </div>
-    </>
-  );
-}
-
 /** 11 Dec (executive decision): under Cash at the office, each cash count the office holds: its amount, its settle day
  *  (in hours on its last day) and Collect, which asks an LP to collect it after a confirm, then shows the request on
  *  Assets (its slide). */
@@ -615,7 +427,6 @@ export default function CashBoard({ settle, bring, onScanLp, tasks }) {
           </div>
           <CashNeeded cash={cash} members={members.data} bring={bring} />
           <CashCounts cash={cash} />
-          <ReadyList members={members.data} api={api} cash={cash} />
         </section>
         {tasks}
       </div>

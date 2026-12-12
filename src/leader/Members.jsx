@@ -24,6 +24,7 @@ import { memberOfQr } from '../stellar/session';
 import { useLeaderMap } from './unionMap';
 import { LegendChips, StyleSwitch, g2Return, useMapLegend } from './MapLegend';
 import ClearButton from '../shell/ClearButton';
+import { ReadyBar, ReadyCircle, ReadyDots, TONE, useReadyPickup } from './ReadyPickup';
 
 const PAGE = 10;
 const MORE = 20;
@@ -73,9 +74,14 @@ export default function Members({ go }) {
   const match = (m) => !needle || [m.label, book.data?.names.get(m.address)?.name, m.name, m.phone, m.address, ...m.lands.map(String)].some((v) => String(v || '').toLowerCase().includes(needle));
   const joiningOf = (m) => !m.lands.length && (!!m.note || !!m.job || String(m.key).startsWith('keypad:'));
   const membersAll = all.filter((m) => m.lands.length);
-  const list = membersAll.filter(match);
+  // Ready to pick up (12 Dec, from the Cash tab): a sort chip puts the members with cash ready first, in that order;
+  // while messaging only they are listed (members still joining hold no title, so no cash is ready for them).
+  const [order, setOrder] = useState('');
+  const ready = useReadyPickup(all, api, book.data, order);
+  const sorted = order ? [...ready.list.map((r) => r.m), ...membersAll.filter((m) => !ready.byKey.has(m.key))] : membersAll;
+  const list = (ready.picking ? ready.list.map((r) => r.m) : sorted).filter(match);
   const joining = all.filter(joiningOf).filter(match);
-  const left = list.length - n;
+  const left = ready.picking ? 0 : list.length - n;
   const onQr = async (text) => {
     setScan(false);
     // Her crop agreement QR (her Ready share, 23 Oct): straight to L11 with that share picked.
@@ -139,7 +145,7 @@ export default function Members({ go }) {
         {msg && <span style={{ color: C.coral, fontWeight: 700 }}>{msg}</span>}
         {/* Joining first (13 Nov): the members who still need the leader (link, points, a new title) come before the rest.
             1 Dec: by the contact book's name too, as the members below (a removed member's row showed the farm name). */}
-        {joining.length > 0 && (
+        {joining.length > 0 && !ready.picking && (
           <>
             <span style={{ color: C.muted, fontWeight: 700, paddingTop: 4 }}>Joining · {joining.length}</span>
             <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', borderTop: `1px solid ${C.raised}` }}>
@@ -148,13 +154,34 @@ export default function Members({ go }) {
                   onClick={() => pick(m.key)} />
               ))}
             </ul>
+            {/* 12 Dec: a line across the card between the members joining and the members with a title. */}
+            <span aria-hidden="true" style={{ height: 1, background: C.muted, opacity: 0.5, margin: '4px -22px' }} />
           </>
         )}
+        <ReadyBar ready={ready} order={order} setOrder={setOrder} />
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', borderTop: `1px solid ${C.raised}` }}>
-          {list.slice(0, n).map((m, i) => (
-            <ListRow key={m.key} first={i === 0} title={personal(m)} sub={<span style={{ color: m.loans.some((x) => x.overdue) ? C.coral : C.muted }}>{owedText(m) ? `${m.label} · ${owedText(m)}` : m.label}</span>}
-              onClick={() => pick(m.key)} />
-          ))}
+          {list.slice(0, ready.picking ? list.length : n).map((m, i) => {
+            const r = ready.byKey.get(m.key);
+            const owed = <span style={{ color: m.loans.some((x) => x.overdue) ? C.coral : C.muted }}>{owedText(m)}</span>;
+            if (!r) {
+              return <ListRow key={m.key} first={i === 0} title={personal(m)} sub={<span style={{ color: m.loans.some((x) => x.overdue) ? C.coral : C.muted }}>{owedText(m) ? `${m.label} · ${owedText(m)}` : m.label}</span>}
+                onClick={() => pick(m.key)} />;
+            }
+            // Cash ready: the crop dots in place of the farm name, the amount in place of the chevron, and the row
+            // coloured while a sort is chosen (11 Dec: green covered by the office cash, orange by brings, red beyond).
+            const how = ready.howOf(r);
+            const on = !!ready.picked[m.key];
+            const last = ready.sentAt[m.key];
+            return (
+              <ListRow key={m.key} first={i === 0} title={personal(m)}
+                sub={<span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><ReadyDots r={r} colourOf={ready.colourOf} />{owedText(m) && owed}</span>}
+                sub2={last && `${last.how === 'sms' ? 'SMS' : 'Notification'} sent ${new Date(last.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`}
+                trailing={<span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, fontWeight: 700, whiteSpace: 'nowrap' }}>{inr(r.total)}
+                  {ready.picking && <ReadyCircle on={on} can={!!how} known={!!ready.reach} />}</span>}
+                onClick={() => (ready.picking ? how && ready.toggle(m.key) : pick(m.key))}
+                style={order && r.tone ? { background: TONE[r.tone], borderTop: 0, borderRadius: R.button, padding: '12px 10px', margin: '0 -10px 4px', width: 'calc(100% + 20px)' } : undefined} />
+            );
+          })}
           {waiting && <li><SkeletonRows rows={5} /></li>}
           {!waiting && !list.length && <li style={{ color: C.muted, padding: '12px 0', borderTop: `1px solid ${C.raised}` }}>
             {needle ? 'No member found.' : 'No members yet.'}</li>}

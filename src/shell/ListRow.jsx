@@ -20,13 +20,13 @@ export function ListSection({ label, title, action, children }) {
 }
 
 /** icon: an icon component (icons.jsx); tone: 'urgent' (coral), 'new' (accent) or plain. first: no line above. */
-export default function ListRow({ icon: Icon, tone, title, sub, sub2, onClick, first, trailing }) {
+export default function ListRow({ icon: Icon, tone, title, sub, sub2, onClick, first, trailing, style }) {
   const color = tone === 'urgent' ? C.coral : tone === 'new' ? C.accent : C.text;
   return (
     <li>
       <button type="button" onClick={onClick} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, border: 0,
         borderTop: first ? 0 : `1px solid ${C.raised}`, background: 'transparent', padding: '12px 0', minHeight: 48, boxSizing: 'border-box',
-        fontFamily: 'inherit', fontSize: 14, lineHeight: 1.5, color: C.text, textAlign: 'left', cursor: 'pointer' }}>
+        fontFamily: 'inherit', fontSize: 14, lineHeight: 1.5, color: C.text, textAlign: 'left', cursor: 'pointer', ...style }}>
         {Icon && (
           <span aria-hidden="true" style={{ width: 32, height: 32, flexShrink: 0, borderRadius: R.round, background: C.raised,
             display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon color={color} /></span>
