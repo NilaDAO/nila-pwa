@@ -161,7 +161,7 @@ export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: C.muted, fontSize: 13, minHeight: 32 }}>
         <span style={{ marginRight: 4, whiteSpace: 'nowrap' }}>Sort by</span>
         {[['abc', 'ABC'], ['new', 'Agreements'], ['joining', 'Joining']].map(([k, t]) => (
-          <button key={k} type="button" aria-pressed={order === k} onClick={() => { if (order !== k) { setOrder(k); setSub(''); } setMore(!!SUBS[k]); }} style={pill(order === k)}>{t}</button>
+          <button key={k} type="button" aria-pressed={order === k} onClick={() => { if (order !== k) { setOrder(k); setSub(''); } setNote(''); setMore(!!SUBS[k]); }} style={pill(order === k)}>{t}</button>
         ))}
         {/* 12 Dec: a main sort opens its options in the info bar (no filter icon); a tap on it again opens them again; another sort switches (no sort off). */}
       </div>
@@ -175,7 +175,8 @@ export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
           </button>
         </div>
       )}
-      {more && SUBS[order] && (
+      {/* 12 Dec: one info bar at a time: a note first, then the sort's options, then the messaging hint. */}
+      {more && SUBS[order] && !note && (
         <InfoFooter onClose={() => setMore(false)}>
           <span style={{ flex: 1, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, alignSelf: 'center' }}>
             {SUBS[order].map(([k, t]) => {
@@ -186,7 +187,7 @@ export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
           </span>
         </InfoFooter>
       )}
-      {picking && !note && <InfoFooter text="Tick who to message. We send an SMS or an app notification to each member you select." />}
+      {picking && !note && !(more && SUBS[order]) && <InfoFooter text="Tick who to message. We send an SMS or an app notification to each member you select." />}
       {confirmCard}
       {note && <InfoFooter tone={/not|Could/.test(note) ? 'warn' : undefined} text={note} onClose={() => setNote('')} />}
     </>
