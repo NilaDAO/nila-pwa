@@ -116,7 +116,6 @@ export function ReadyBar({ ready, order, setOrder }) {
   const [lang, setLang] = useState(second ? second[0] : 'en');
   const whenText = lang === 'ta' && when ? new Date(when).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : when ? new Date(when).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
   const { list, picking, picked, howOf, sending, note, setNote, close, send, count } = ready;
-  if (!list.length) return null;
   const confirmCard = confirm && (() => {
     const sel = list.filter((r) => picked[r.m.key]).map(howOf);
     const sms = sel.filter((x) => x === 'sms').length;
@@ -171,7 +170,6 @@ export function ReadyBar({ ready, order, setOrder }) {
 
 /** Message (12 Dec: next to Add, with an icon; style = that button's): opens the circles, again closes them. */
 export function ReadySend({ ready, style }) {
-  if (!ready.list.length) return null;
   return (
     <button type="button" aria-label="Message members" aria-pressed={ready.picking} onClick={ready.picking ? ready.close : ready.open}
       style={{ ...style, ...(ready.picking ? { background: C.accent, color: C.ink } : {}) }}>
