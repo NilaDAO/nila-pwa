@@ -21,8 +21,9 @@ const SENT_KEY = 'nila.readyNotice.sent';
 const readSent = () => { try { return JSON.parse(localStorage.getItem(SENT_KEY)) || {}; } catch { return {}; } };
 const ahead = (x) => Math.max(Number(x.open || 0), x.sow ? Date.parse(`${String(x.sow).slice(0, 10)}T00:00:00Z`) / 1000 : 0);
 
-/** members: the union members list; order: '' (as listed), 'most' (small amounts first), 'new' (newest agreement first). */
-export function useReadyPickup(members, api, book, order) {
+/** members: the union members list; order: '' (as listed) or 'new' (Agreements); sub, with 'new': 'newest' (default),
+ *  'smallest' (small amounts first) or 'closing' (the draw window that ends first). */
+export function useReadyPickup(members, api, book, order, sub) {
   const cash = useUnionCash().data;
   const offers = useUnionOffers().data || [];
   const asked = offers.filter((o) => o.kind === BRING && o.state <= 1).reduce((t, o) => t + o.inr, 0);
@@ -42,7 +43,8 @@ export function useReadyPickup(members, api, book, order) {
       last: Math.min(...r.xs.map((x) => Number(x.final) || Infinity)) }))
     // 12 Dec: 'new' = the agreement that became ready last first (its window's opening, or sowing: the node lists no
     // attestation time); 'most' = smallest amounts first.
-    .sort((p, q) => (order === 'most' ? p.total - q.total : order === 'first' ? p.first - q.first : order === 'new' ? Math.max(...q.xs.map(ahead)) - Math.max(...p.xs.map(ahead)) : 0));
+    .sort((p, q) => (order !== 'new' ? 0 : sub === 'smallest' ? p.total - q.total : sub === 'closing' ? p.last - q.last
+      : Math.max(...q.xs.map(ahead)) - Math.max(...p.xs.map(ahead))));
   // 11 Dec (executive decision): added up from the top, green while the cash at the office covers it, orange while
   // the brings asked from LPs cover the rest, red beyond.
   let run = 0;
@@ -107,7 +109,13 @@ const pill = (on) => ({ flexShrink: 0, whiteSpace: 'nowrap', height: 26, padding
   border: `1px solid ${on ? C.muted : C.raised}`, background: on ? C.raised : 'transparent', color: on ? C.text : C.muted });
 
 /** The sort line; while messaging, Confirm and Close at its end (12 Dec); the confirm card and the notes. */
-export function ReadyBar({ ready, order, setOrder }) {
+// 12 Dec (executive decision): the filter's options depend on the main sort; no main sort, no filter icon.
+const SUBS = {
+  new: [['newest', 'Newest first'], ['smallest', 'Smallest amount first'], ['closing', 'Window closing first']],
+  joining: [['sms', 'SMS sent'], ['fields', 'Fields sent'], ['joined', 'Joined']],
+};
+
+export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
   const [confirm, setConfirm] = useState(false);
   const [more, setMore] = useState(false);
   // The pick-up day and time (11 Dec, executive decision): set on the confirm, tomorrow 10:00 to start.
@@ -153,15 +161,17 @@ export function ReadyBar({ ready, order, setOrder }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: C.muted, fontSize: 13, minHeight: 32 }}>
         <span style={{ marginRight: 4, whiteSpace: 'nowrap' }}>Sort by</span>
         {[['new', 'Agreements'], ['joining', 'Joining']].map(([k, t]) => (
-          <button key={k} type="button" aria-pressed={order === k} onClick={() => setOrder((o) => (o === k ? '' : k))} style={pill(order === k)}>{t}</button>
+          <button key={k} type="button" aria-pressed={order === k} onClick={() => { setOrder((o) => (o === k ? '' : k)); setSub(''); setMore(false); }} style={pill(order === k)}>{t}</button>
         ))}
         {/* 12 Dec: more sort options in a panel above the bottom bar. */}
         {/* 12 Dec: right, a square with rounded corners as the search row's scan and refresh buttons. */}
-        <button type="button" aria-label="More sort options" aria-pressed={more} onClick={() => setMore((x) => !x)}
-          style={{ marginLeft: 'auto', flexShrink: 0, width: 36, height: 36, border: 0, borderRadius: R.button, cursor: 'pointer',
-            background: more || order === 'most' || order === 'first' ? C.muted : C.raised, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <FilterIcon size={16} color={more || order === 'most' || order === 'first' ? C.ink : C.text} />
-        </button>
+        {SUBS[order] && (
+          <button type="button" aria-label="More sort options" aria-pressed={more} onClick={() => setMore((x) => !x)}
+            style={{ marginLeft: 'auto', flexShrink: 0, width: 36, height: 36, border: 0, borderRadius: R.button, cursor: 'pointer',
+              background: more || sub ? C.muted : C.raised, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <FilterIcon size={16} color={more || sub ? C.ink : C.text} />
+          </button>
+        )}
         {picking && (
           <span style={{ display: 'flex', gap: 6, marginLeft: 'auto' }}>
             <button type="button" disabled={!count || sending} onClick={() => setConfirm(true)} style={{ ...chip, background: C.accent, color: C.ink, opacity: !count || sending ? 0.5 : 1 }}>{sending ? 'Sending…' : 'Confirm'}</button>
@@ -171,13 +181,14 @@ export function ReadyBar({ ready, order, setOrder }) {
           </span>
         )}
       </div>
-      {more && (
+      {more && SUBS[order] && (
         <InfoFooter onClose={() => setMore(false)}>
           <span style={{ flex: 1, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, alignSelf: 'center' }}>
-            {[['most', 'Smallest first'], ['first', 'Soonest window']].map(([k, t]) => (
-              <button key={k} type="button" aria-pressed={order === k} onClick={() => { setOrder((o) => (o === k ? '' : k)); setMore(false); }}
-                style={{ ...pill(order === k), height: 32, padding: '0 14px', fontSize: 14 }}>{t}</button>
-            ))}
+            {SUBS[order].map(([k, t]) => {
+              const on = sub === k || (!sub && k === 'newest');
+              return <button key={k} type="button" aria-pressed={on} onClick={() => { setSub(sub === k || k === 'newest' ? '' : k); setMore(false); }}
+                style={{ ...pill(on), height: 32, padding: '0 14px', fontSize: 14 }}>{t}</button>;
+            })}
           </span>
         </InfoFooter>
       )}

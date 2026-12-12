@@ -77,11 +77,14 @@ export default function Members({ go }) {
   // Ready to pick up (12 Dec, from the Cash tab): a sort chip puts the members with cash ready first, in that order;
   // while messaging only they are listed (members still joining hold no title, so no cash is ready for them).
   const [order, setOrder] = useState('');
-  const ready = useReadyPickup(all, api, book.data, order);
-  const cashSort = ['new', 'most', 'first'].includes(order);
+  const [sub, setSub] = useState('');   // the filter's option for the main sort (ReadyPickup SUBS)
+  const ready = useReadyPickup(all, api, book.data, order, sub);
+  const cashSort = order === 'new';
   const sorted = cashSort ? [...ready.list.map((r) => r.m), ...membersAll.filter((m) => !ready.byKey.has(m.key))] : membersAll;
   // 12 Dec: members joining in the one list, last; first with the Joining chip. A "Joining" label marks their rows.
-  const joiningAll = all.filter(joiningOf);
+  // With Joining, a step from the filter puts the members at that step first (their row's note).
+  const stepOf = (m) => (/^Fields sent/.test(m.note || '') ? 'fields' : m.note === 'Joined' ? 'joined' : !m.note || /^SMS sent/.test(m.note) ? 'sms' : '');
+  const joiningAll = all.filter(joiningOf).sort((a, b) => (order === 'joining' && sub ? (stepOf(b) === sub) - (stepOf(a) === sub) : 0));
   const isJoining = new Set(joiningAll.map((m) => m.key));
   const list = (ready.picking ? ready.list.map((r) => r.m)
     : order === 'joining' ? [...joiningAll, ...sorted] : [...sorted, ...joiningAll]).filter(match);
@@ -153,7 +156,7 @@ export default function Members({ go }) {
           </div>
         )}
         {msg && <span style={{ color: C.coral, fontWeight: 700 }}>{msg}</span>}
-        <ReadyBar ready={ready} order={order} setOrder={setOrder} />
+        <ReadyBar ready={ready} order={order} setOrder={setOrder} sub={sub} setSub={setSub} />
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', borderTop: `1px solid ${C.raised}` }}>
           {list.slice(0, ready.picking ? list.length : n).map((m, i) => {
             if (isJoining.has(m.key)) {
