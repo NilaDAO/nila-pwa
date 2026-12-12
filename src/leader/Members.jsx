@@ -24,7 +24,7 @@ import { memberOfQr } from '../stellar/session';
 import { useLeaderMap } from './unionMap';
 import { LegendChips, StyleSwitch, g2Return, useMapLegend } from './MapLegend';
 import ClearButton from '../shell/ClearButton';
-import { ReadyBar, ReadyCircle, ReadyDots, TONE, useReadyPickup } from './ReadyPickup';
+import { ReadyBar, ReadyCircle, ReadySend, ReadyDots, TONE, useReadyPickup } from './ReadyPickup';
 
 const PAGE = 10;
 const MORE = 20;
@@ -104,6 +104,8 @@ export default function Members({ go }) {
     </div>
   );
   const field = { height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: FONT, fontSize: 14 };
+  const pillBtn = { ...field, height: 36, borderRadius: R.round, fontWeight: 700, padding: '0 14px', display: 'flex', alignItems: 'center',
+    gap: 8, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 };
   return (
     <MapCard style={{ padding: '0 8px', fontFamily: FONT, color: C.text }} head={head} map={map} full={!half}
       tools={<LegendChips legend={legend} onChange={setLegend} />} toolsEnd={<StyleSwitch />}>
@@ -114,10 +116,13 @@ export default function Members({ go }) {
             {waiting ? 'Members' : `${membersAll.length} member${membersAll.length === 1 ? '' : 's'}`}
             {members.isFetching && !waiting && <UpdatingDot />}
           </h2>
-          <button type="button" onClick={() => go('tasks/member')} style={{ ...field, height: 36, borderRadius: R.round, fontWeight: 700,
-            padding: '0 14px', display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
-            <UserPlusIcon color={C.text} />Add a member
-          </button>
+          {/* 12 Dec: Send message (members with cash ready) next to Add a member. */}
+          <span style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 }}>
+            <ReadySend ready={ready} style={pillBtn} />
+            <button type="button" onClick={() => go('tasks/member')} style={pillBtn}>
+              <UserPlusIcon color={C.text} />Add a member
+            </button>
+          </span>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <input type="search" value={q} onChange={(e) => { setQ(e.target.value); setN(PAGE); setMsg(''); }} placeholder="Search a member"
