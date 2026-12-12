@@ -78,7 +78,7 @@ export default function Members({ go }) {
   // while messaging only they are listed (members still joining hold no title, so no cash is ready for them).
   const [order, setOrder] = useState('');
   const ready = useReadyPickup(all, api, book.data, order);
-  const cashSort = order === 'new';
+  const cashSort = ['new', 'most', 'first'].includes(order);
   const sorted = cashSort ? [...ready.list.map((r) => r.m), ...membersAll.filter((m) => !ready.byKey.has(m.key))] : membersAll;
   // 12 Dec: members joining in the one list, last; first with the Joining chip. A "Joining" label marks their rows.
   const joiningAll = all.filter(joiningOf);

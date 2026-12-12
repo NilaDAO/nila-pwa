@@ -232,8 +232,9 @@ function JobGrids({ plan, areaNo, areaName, shares, onTile, filter }) {
  *  (450 ms) while the card is lowered — dragged down, or half way — and slides back up when the card is all the way up.
  *  A tap closes it. tone: kept for callers; since 11 Dec every note is white. */
 const REG_EASE = 'cubic-bezier(0.2,0.8,0.2,1)';
-export function InfoFooter({ text, onClose, tone }) {
+export function InfoFooter({ text, onClose, tone, children }) {
   const ink = C.text;   // 11 Dec (executive decision): every info bar white, warnings too
+  const Bar = children ? 'div' : 'button';
   const [down, setDown] = useState(true);
   const [, setTick] = useState(0);
   const box = useRef(null);
@@ -283,7 +284,8 @@ export function InfoFooter({ text, onClose, tone }) {
     };
   }, []);
   return createPortal(
-    <button ref={box} type="button" role="status" aria-hidden={down || undefined} onClick={onClose} style={{ position: 'fixed', left: 8, right: 8, zIndex: 9, bottom: 0,
+    // 12 Dec: with children (chips, buttons) the bar is a plain panel, not one button.
+    <Bar ref={box} {...(children ? { role: 'dialog' } : { type: 'button', role: 'status', onClick: onClose })} aria-hidden={down || undefined} style={{ position: 'fixed', left: 8, right: 8, zIndex: 9, bottom: 0,
       pointerEvents: down ? 'none' : 'auto', transform: down ? 'translateY(110%)' : 'translateY(0)',
       transition: `transform 450ms ${REG_EASE}`,
       display: 'flex', gap: 12, alignItems: 'flex-start', textAlign: 'left', background: '#121212', border: 0,
@@ -294,8 +296,8 @@ export function InfoFooter({ text, onClose, tone }) {
           <circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" />
         </svg>
       </span>
-      <span style={{ fontSize: 14, color: ink, lineHeight: 1.5, alignSelf: 'center' }}>{text}</span>
-    </button>,
+      {children || <span style={{ fontSize: 14, color: ink, lineHeight: 1.5, alignSelf: 'center' }}>{text}</span>}
+    </Bar>,
     document.querySelector('nav[aria-label="Main"]')?.parentElement || document.body,
   );
 }

@@ -11,7 +11,7 @@ import { C, FONT, R } from '../shell/tokens';
 import { InfoFooter } from '../plan/ActivePlan';
 import { LANGS, useCropLang } from '../plan/cropNames';
 import { ConfirmCard } from '../shell/SettingsParts';
-import { MessageIcon } from '../shell/icons';
+import { FilterIcon, MessageIcon } from '../shell/icons';
 
 // Row backgrounds (11 Dec): covered by the cash at the office / by the brings asked / not covered (Nila tokens, a tint).
 export const TONE = { ok: `${C.accent}59`, soon: `${C.gold}66`, short: `${C.coral}66` };
@@ -42,7 +42,7 @@ export function useReadyPickup(members, api, book, order) {
       last: Math.min(...r.xs.map((x) => Number(x.final) || Infinity)) }))
     // 12 Dec: 'new' = the agreement that became ready last first (its window's opening, or sowing: the node lists no
     // attestation time); 'most' = smallest amounts first.
-    .sort((p, q) => (order === 'most' ? p.total - q.total : order === 'new' ? Math.max(...q.xs.map(ahead)) - Math.max(...p.xs.map(ahead)) : 0));
+    .sort((p, q) => (order === 'most' ? p.total - q.total : order === 'first' ? p.first - q.first : order === 'new' ? Math.max(...q.xs.map(ahead)) - Math.max(...p.xs.map(ahead)) : 0));
   // 11 Dec (executive decision): added up from the top, green while the cash at the office covers it, orange while
   // the brings asked from LPs cover the rest, red beyond.
   let run = 0;
@@ -109,6 +109,7 @@ const pill = (on) => ({ flexShrink: 0, whiteSpace: 'nowrap', height: 26, padding
 /** The sort line; while messaging, Confirm and Close at its end (12 Dec); the confirm card and the notes. */
 export function ReadyBar({ ready, order, setOrder }) {
   const [confirm, setConfirm] = useState(false);
+  const [more, setMore] = useState(false);
   // The pick-up day and time (11 Dec, executive decision): set on the confirm, tomorrow 10:00 to start.
   const [when, setWhen] = useState(() => { const d = new Date(Date.now() + 86400e3); d.setHours(10, 0, 0, 0);
     return new Date(d.getTime() - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16); });
@@ -151,9 +152,14 @@ export function ReadyBar({ ready, order, setOrder }) {
     <>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: C.muted, fontSize: 13, minHeight: 32 }}>
         <span style={{ marginRight: 4, whiteSpace: 'nowrap' }}>Sort by</span>
-        {[['new', 'New agreements'], ['joining', 'Joining']].map(([k, t]) => (
+        {[['new', 'Agreements'], ['joining', 'Joining']].map(([k, t]) => (
           <button key={k} type="button" aria-pressed={order === k} onClick={() => setOrder((o) => (o === k ? '' : k))} style={pill(order === k)}>{t}</button>
         ))}
+        {/* 12 Dec: more sort options in a panel above the bottom bar. */}
+        <button type="button" aria-label="More sort options" aria-pressed={more} onClick={() => setMore((x) => !x)}
+          style={{ ...pill(more || order === 'most' || order === 'first'), width: 26, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <FilterIcon size={14} color={more || order === 'most' || order === 'first' ? C.text : C.muted} />
+        </button>
         {picking && (
           <span style={{ display: 'flex', gap: 6, marginLeft: 'auto' }}>
             <button type="button" disabled={!count || sending} onClick={() => setConfirm(true)} style={{ ...chip, background: C.accent, color: C.ink, opacity: !count || sending ? 0.5 : 1 }}>{sending ? 'Sending…' : 'Confirm'}</button>
@@ -163,6 +169,19 @@ export function ReadyBar({ ready, order, setOrder }) {
           </span>
         )}
       </div>
+      {more && (
+        <InfoFooter>
+          <span style={{ flex: 1, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, alignSelf: 'center' }}>
+            {[['most', 'Smallest first'], ['first', 'Soonest window']].map(([k, t]) => (
+              <button key={k} type="button" aria-pressed={order === k} onClick={() => { setOrder((o) => (o === k ? '' : k)); setMore(false); }}
+                style={{ ...pill(order === k), height: 32, padding: '0 14px', fontSize: 14 }}>{t}</button>
+            ))}
+          </span>
+          <button type="button" aria-label="Close" onClick={() => setMore(false)} style={{ ...pill(false), width: 32, height: 32, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', alignSelf: 'center' }}>
+            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+          </button>
+        </InfoFooter>
+      )}
       {picking && !note && <InfoFooter text="Tick who to message. We send an SMS or an app notification to each member you select." />}
       {confirmCard}
       {note && <InfoFooter tone={/not|Could/.test(note) ? 'warn' : undefined} text={note} onClose={() => setNote('')} />}
