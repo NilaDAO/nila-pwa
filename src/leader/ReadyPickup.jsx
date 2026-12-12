@@ -151,7 +151,7 @@ export function ReadyBar({ ready, order, setOrder }) {
     <>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: C.muted, fontSize: 13, minHeight: 32 }}>
         <span style={{ marginRight: 4, whiteSpace: 'nowrap' }}>Sort by</span>
-        {[['new', 'New agreements'], ['most', 'Smallest first'], ['joining', 'Joining']].map(([k, t]) => (
+        {[['new', 'New agreements'], ['joining', 'Joining']].map(([k, t]) => (
           <button key={k} type="button" aria-pressed={order === k} onClick={() => setOrder((o) => (o === k ? '' : k))} style={pill(order === k)}>{t}</button>
         ))}
         {picking && (
