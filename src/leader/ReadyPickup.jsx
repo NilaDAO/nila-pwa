@@ -172,15 +172,17 @@ export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
             <FilterIcon size={16} color={more || sub ? C.ink : C.text} />
           </button>
         )}
-        {picking && (
-          <span style={{ display: 'flex', gap: 6, marginLeft: 'auto' }}>
-            <button type="button" disabled={!count || sending} onClick={() => setConfirm(true)} style={{ ...chip, background: C.accent, color: C.ink, opacity: !count || sending ? 0.5 : 1 }}>{sending ? 'Sending…' : 'Confirm'}</button>
-            <button type="button" aria-label="Close" onClick={close} style={{ ...chip, width: 32, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
-            </button>
-          </span>
-        )}
       </div>
+      {/* 12 Dec: while messaging, on a line of their own under the sort line. */}
+      {picking && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
+          <button type="button" disabled={!count || sending} onClick={() => setConfirm(true)}
+            style={{ ...chip, height: 36, padding: '0 16px', fontSize: 14, background: C.accent, color: C.ink, opacity: !count || sending ? 0.5 : 1 }}>{sending ? 'Sending…' : 'Write the message'}</button>
+          <button type="button" aria-label="Close" onClick={close} style={{ ...chip, width: 36, height: 36, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+          </button>
+        </div>
+      )}
       {more && SUBS[order] && (
         <InfoFooter onClose={() => setMore(false)}>
           <span style={{ flex: 1, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, alignSelf: 'center' }}>
