@@ -15,7 +15,7 @@ import { Keypair } from '@stellar/stellar-sdk';
 import { CardButton, ConfirmCard, Text, useUnionInfo } from '../shell/SettingsParts';
 import PhoneField, { phoneOk, phoneValue } from '../register/PhoneField';
 import { useStellarConfig, useInvestment } from '../stellar/hooks';
-import { readContract, signedUpdate, sv } from '../stellar/soroban';
+import { readContract, signedAllowSmsClaims, signedUpdate, sv } from '../stellar/soroban';
 import { PendingScreen, TxScreens, useSorobanTx } from '../stellar/TxStatus';
 import { usePendingApprovals, usePlanClient } from '../plan/hooks';
 import { C, FONT, R } from '../shell/tokens';
@@ -702,8 +702,11 @@ function RecoverChoice({ k, account, onScan, onCancel }) {
       // Plan 057: the one-time key also signs the update of her smart account to the new code (the node sends it once
       // the recovery made that key the signer); then the key is forgotten. Nothing to sign while no new code is set.
       const once = Keypair.random();
-      const upgrade = await signedUpdate(cfg, k.account || account, async (p) => once.sign(Buffer.from(p)), 'Ed25519');
-      await api.recoverKey(k.id, code, once.publicKey(), upgrade);   // the private key is never kept
+      const oneSign = async (p) => once.sign(Buffer.from(p));
+      const upgrade = await signedUpdate(cfg, k.account || account, oneSign, 'Ed25519');
+      // Plan 058: and allows machine work by code (owner + the code Nila texts the member).
+      const allow = await signedAllowSmsClaims(cfg, k.account || account, oneSign, 'Ed25519');
+      await api.recoverKey(k.id, code, once.publicKey(), upgrade, false, allow);   // the private key is never kept
       await rec.mutateAsync();
       clearRecoverScan(k.id);
       qc.invalidateQueries({ queryKey: ['oracle', 'keypad', 'members'] });

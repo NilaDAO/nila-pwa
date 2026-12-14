@@ -26,6 +26,7 @@ import CameraView from '../shell/CameraView';
 import { HOLD_REASONS, PARTS, TRACTOR, UNION_PART_BITS, acresText, centi, rateForCrop, readRate, saveJob, shareOfToken, splitOf, ta, typeName, unitsOf, useMyMachine, useOwnerDues, useRates, useUnionSplit } from './hooks';
 import { sessionQrPhone } from '../stellar/session';
 import MapCard from '../shell/MapCard';
+import WorkForMember from './WorkForMember';
 
 const svgT = (size, color) => <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 17a3 3 0 1 0 6 0a3 3 0 1 0-6 0M16 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0M10 17h6M4 14V7h7l2 5h6v4M8 7V4" /></svg>;
 const tractor = svgT(32, C.ink);
@@ -72,6 +73,7 @@ export default function MyMachine({ onBack, pick: first }) {
   const tx = useSorobanTx();
   const [claiming, setClaiming] = useState(false);
   const [holding, setHolding] = useState(false);
+  const [working, setWorking] = useState(false);
   const m = machine.data;
   const rate = rates.data?.find((r) => r.type === m?.machine_type);
   const call = (label, fn, args, rows = []) => tx.run({ label, rows, contractName: 'machinery', fn, args,
@@ -79,6 +81,7 @@ export default function MyMachine({ onBack, pick: first }) {
   if (tx.status !== 'idle') return <TxScreens tx={tx} onClose={() => tx.reset()} onRetry={() => tx.retry()} />;
   if (machine.isLoading) return <Page title="Your machine" onBack={onBack}><p style={muted}>…</p></Page>;
   if (!m) return <Page title="Your machine" onBack={onBack}><p style={muted}>No machine registered for you. Your union leader registers it at your farm.</p></Page>;
+  if (working) return <WorkForMember machine={m} onBack={() => setWorking(false)} />;
   if (claiming) return <Claim machine={m} rate={rate} tractor={rates.data?.find((r) => r.type === TRACTOR)?.total || 0} onBack={() => setClaiming(false)} />;
 
   if (holding) {
@@ -112,6 +115,7 @@ export default function MyMachine({ onBack, pick: first }) {
           </span>
         </div>
         {!m.on_hold && <Primary disabled={!tx.ready || left === 0} onClick={() => setClaiming(true)}>Scan a voucher code</Primary>}
+        {!m.on_hold && <button type="button" disabled={!tx.ready || left === 0} style={sec} onClick={() => setWorking(true)}>Work for a member</button>}
         <button type="button" disabled={!tx.ready} style={sec}
           onClick={() => (m.on_hold ? call('Available again', 'set_hold', [sv.address(me), sv.u64(m.id), sv.bool(false), sv.u32(0)]) : setHolding(true))}>{m.on_hold ? 'Available again' : 'Put on hold'}</button>
       </Card>

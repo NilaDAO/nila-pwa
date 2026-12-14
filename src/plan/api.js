@@ -83,6 +83,11 @@ export function planClient(signer) {
     mintList: (planId) => call('GET', `/plan/${planId}/mint`),
     gas: (planId) => call('POST', `/plan/${planId}/gas`, {}),
     // P6 / O13: the 8 machine photos of L13 → their hash for machinery.register_machine.
+    // Plan 058: machine work by code (the owner's side): the code SMS, the code back, his signature, the receipt SMS.
+    claimCode: (body) => call('POST', '/machines/claim-code', body),
+    claimCheck: (member, code) => call('POST', '/machines/claim-check', { member, code }),
+    claimSign: (member, signature) => call('POST', '/machines/claim-sign', { member, signature }),
+    claimDone: (member, tx) => call('POST', '/machines/claim-done', { member, tx }),
     machinePhotos: (photos, agreementHash = '') => call('POST', '/machines/photos', { photos, agreement_hash: agreementHash }),
     // P10 / O15: the union's loan list (the async list) and C2's event search, one window per tap.
     unionLoans: () => call('GET', '/stellar/union/loans'),
