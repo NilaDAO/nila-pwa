@@ -157,7 +157,9 @@ export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
   const [draft, setDraft] = useState(null);   // 14 Dec: the message as the leader edits it; null = the template's (or empty)
   const [tpl, setTpl] = useState('');
   const [example, setExample] = useState(false);
-  const box = useRef(null);   // 14 Dec: a value goes in where the cursor stands   // 14 Dec: the box shows what the first member ticked gets   // 14 Dec: '' (empty), 'take' (take cash) or 'repay'
+  const box = useRef(null);   // 14 Dec: a value goes in where the cursor stands
+  // 14 Dec: the box grows with the message (a phone shows no resize handle); the handle still drags it larger.
+  const grow = (el) => { if (el) { el.style.height = 'auto'; el.style.height = `${Math.max(el.scrollHeight, 120)}px`; } };   // 14 Dec: the box shows what the first member ticked gets   // 14 Dec: '' (empty), 'take' (take cash) or 'repay'
   const whenText = lang === 'ta' && when ? new Date(when).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : when ? new Date(when).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
   const { titled, item, picking, picked, howOf, sending, note, setNote, close, send, count } = ready;
   const confirmCard = confirm && (() => {
@@ -217,10 +219,10 @@ export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
           <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>The message
             {it0 && text.trim() && <button type="button" aria-pressed={example} onClick={(e) => { e.preventDefault(); setExample(!example); }}
               style={{ ...pill(example), height: 26, padding: '0 10px', fontSize: 13 }}>Show example</button>}</span>
-          <textarea ref={box} onSelect={(e) => { e.target.dataset.at = e.target.selectionStart; }} aria-label="The message" placeholder="Write the message" value={example && it0 ? filled : text} readOnly={example && !!it0}
+          <textarea ref={(el) => { box.current = el; grow(el); }} onInput={(e) => grow(e.target)} onSelect={(e) => { e.target.dataset.at = e.target.selectionStart; }} aria-label="The message" placeholder="Write the message" value={example && it0 ? filled : text} readOnly={example && !!it0}
             onChange={(e) => setDraft(e.target.value)} rows={4} maxLength={600}
             style={{ background: C.raised, borderRadius: 12, border: 0, padding: '10px 12px', lineHeight: 1.4, color: C.text, fontFamily: FONT,
-              fontSize: 16, resize: 'vertical', outline: 'none' }} />
+              fontSize: 16, resize: 'vertical', outline: 'none', minHeight: 120, maxHeight: '50vh', overflowY: 'auto' }} />
           <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             {[['name', '{name}'], ['amount', '{amount}'], ['date', '{date}']].map(([k, l]) => (
               <button key={k} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => insert(k)} style={{ ...pill(false), height: 26, padding: '0 10px', fontSize: 13 }}>+ {l}</button>
