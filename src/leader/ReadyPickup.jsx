@@ -2,7 +2,7 @@
 // window is open and not taken up, added up per member, a dot per agreement in its crop's colour. "Message members"
 // gives these rows a circle to tick and a Confirm: the node texts a member whose number it holds (or the contact
 // book's number, sent with the request and not stored), else sends a notification to her phone if she has them on.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useCropCatalogue } from '../plan/hooks';
 import { useUnionOffers } from '../anchor/hooks';
 import { BRING } from '../anchor/sep';
@@ -156,7 +156,8 @@ export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
   const [lang, setLang] = useState(second ? second[0] : 'en');
   const [draft, setDraft] = useState(null);   // 14 Dec: the message as the leader edits it; null = the template's (or empty)
   const [tpl, setTpl] = useState('');
-  const [example, setExample] = useState(false);   // 14 Dec: the box shows what the first member ticked gets   // 14 Dec: '' (empty), 'take' (take cash) or 'repay'
+  const [example, setExample] = useState(false);
+  const box = useRef(null);   // 14 Dec: a value goes in where the cursor stands   // 14 Dec: the box shows what the first member ticked gets   // 14 Dec: '' (empty), 'take' (take cash) or 'repay'
   const whenText = lang === 'ta' && when ? new Date(when).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : when ? new Date(when).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
   const { titled, item, picking, picked, howOf, sending, note, setNote, close, send, count } = ready;
   const confirmCard = confirm && (() => {
@@ -179,7 +180,15 @@ export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
     // 14 Dec: {date} = the day and time picked below, the same for every member (filled in here, before sending).
     const dated = text.split('{date}').join(whenText);
     const filled = dated.split('{name}').join(it0?.name || '').split('{amount}').join(lang === 'ta' ? `₹${rs}` : `Rs ${rs}`);
-    const insert = (k) => !example && setDraft(`${text}${text && !text.endsWith(' ') ? ' ' : ''}{${k}}`);
+    const insert = (k) => {
+      if (example) return;
+      const el = box.current;
+      const at = el && document.activeElement === el ? el.selectionStart : (el?.dataset.at != null ? Number(el.dataset.at) : text.length);
+      const end = el && document.activeElement === el ? el.selectionEnd : at;
+      const v = `{${k}}`;
+      setDraft(text.slice(0, at) + v + text.slice(end));
+      requestAnimationFrame(() => { if (el) { el.focus(); el.setSelectionRange(at + v.length, at + v.length); el.dataset.at = at + v.length; } });
+    };
     return (
       <ConfirmCard title={`Message ${sel.length} member${sel.length > 1 ? 's' : ''}?`} ok="Send message" okDisabled={!text.trim() || (text.includes('{date}') && !when)} onCancel={() => { setConfirm(false); setDraft(null); setTpl(''); setExample(false); }}
         onOk={() => { setConfirm(false); setDraft(null); setTpl(''); setExample(false); send(whenText, lang, dated); }}>
@@ -208,13 +217,13 @@ export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
           <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>The message
             {it0 && text.trim() && <button type="button" aria-pressed={example} onClick={(e) => { e.preventDefault(); setExample(!example); }}
               style={{ ...pill(example), height: 26, padding: '0 10px', fontSize: 13 }}>Show example</button>}</span>
-          <textarea aria-label="The message" placeholder="Write the message" value={example && it0 ? filled : text} readOnly={example && !!it0}
+          <textarea ref={box} onSelect={(e) => { e.target.dataset.at = e.target.selectionStart; }} aria-label="The message" placeholder="Write the message" value={example && it0 ? filled : text} readOnly={example && !!it0}
             onChange={(e) => setDraft(e.target.value)} rows={4} maxLength={600}
             style={{ background: C.raised, borderRadius: 12, border: 0, padding: '10px 12px', lineHeight: 1.4, color: C.text, fontFamily: FONT,
               fontSize: 16, resize: 'vertical', outline: 'none' }} />
           <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             {[['name', '{name}'], ['amount', '{amount}'], ['date', '{date}']].map(([k, l]) => (
-              <button key={k} type="button" onClick={() => insert(k)} style={{ ...pill(false), height: 26, padding: '0 10px', fontSize: 13 }}>+ {l}</button>
+              <button key={k} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => insert(k)} style={{ ...pill(false), height: 26, padding: '0 10px', fontSize: 13 }}>+ {l}</button>
             ))}
             <span>filled in for each member.</span>
           </span>
