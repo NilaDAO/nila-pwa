@@ -303,7 +303,7 @@ function CashPlan({ cash, members, bring }) {
   const name = PERIODS.find(([k]) => k === period)[1];
   const go = (k, a) => {
     if (a <= 0) return;
-    if (k === BRING && a > inMax) { setNote(`At most ${inr(inMax)}: what the union's USDC can pay cash partners.`); return; }
+    if (k === BRING && a > inMax) { setNote(inMax > 0 ? `At most ${inr(inMax)}: what the union's USDC can pay partners.` : 'The union has no USDC to pay partners for cash.'); return; }
     if (k === COLLECT && a > outMax) { setNote(`At most ${inr(outMax)}: the cash at the office.`); return; }
     setNote(''); setAsk({ kind: k, amount: a });
   };
