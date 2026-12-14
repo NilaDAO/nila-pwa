@@ -2,7 +2,7 @@
 // window is open and not taken up, added up per member, a dot per agreement in its crop's colour. "Message members"
 // gives these rows a circle to tick and a Confirm: the node texts a member whose number it holds (or the contact
 // book's number, sent with the request and not stored), else sends a notification to her phone if she has them on.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useCropCatalogue } from '../plan/hooks';
 import { useUnionOffers } from '../anchor/hooks';
 import { BRING } from '../anchor/sep';
@@ -88,10 +88,28 @@ export function useReadyPickup(members, api, book, order, sub) {
 }
 
 // The dots (11 Dec): a grid two wide, so four dots show as two over two.
+// 14 Dec (executive decision): a tap on a dot shows its crop beside the dots for 5 seconds (it does not open the row).
 export function ReadyDots({ r, colourOf }) {
+  const [shown, setShown] = useState(null);
+  useEffect(() => {
+    if (!shown) return undefined;
+    const t = setTimeout(() => setShown(null), 5000);
+    return () => clearTimeout(t);
+  }, [shown]);
+  const x = shown && r.xs.find((y) => y.token === shown);
   return (
-    <span aria-label={r.xs.map((x) => x.name || x.crop).join(', ')} style={{ display: 'inline-grid', gridTemplateColumns: 'repeat(2, 10px)', gap: 4, flexShrink: 0 }}>
-      {r.xs.map((x) => <span key={x.token} aria-hidden="true" style={{ width: 10, height: 10, borderRadius: R.round, background: colourOf(x) }} />)}
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+      <span style={{ display: 'inline-grid', gridTemplateColumns: 'repeat(2, 18px)', gap: 0, flexShrink: 0, margin: -4 }}>
+        {r.xs.map((y) => (
+          <button key={y.token} type="button" aria-label={y.name || y.crop}
+            onClick={(ev) => { ev.stopPropagation(); setShown(shown === y.token ? null : y.token); }}
+            style={{ width: 18, height: 18, padding: 0, border: 0, background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+            <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: R.round, background: colourOf(y),
+              boxShadow: shown === y.token ? `0 0 0 2px ${C.text}` : 'none' }} />
+          </button>
+        ))}
+      </span>
+      {x && <span style={{ color: C.text, fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap' }}>{x.name || x.crop}</span>}
     </span>
   );
 }

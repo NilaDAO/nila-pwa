@@ -208,7 +208,10 @@ export default function Members({ go }) {
               <ListRow key={m.key} first={i === 0} title={personal(m)}
                 sub={<span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><ReadyDots r={r} colourOf={ready.colourOf} />{owedText(m) && owed}</span>}
                 sub2={last && `${last.how === 'sms' ? 'SMS' : 'Notification'} sent ${new Date(last.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`}
-                trailing={<span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, fontWeight: 700, whiteSpace: 'nowrap' }}>{inr(r.total)}</span>}
+                // 14 Dec: the amount in the chip's place (as Joining), with the chevron back.
+                trailing={<span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ height: 24, padding: '0 10px', borderRadius: R.round, border: `1px solid ${C.muted}`, color: C.text, fontSize: 12, fontWeight: 700,
+                    display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>{inr(r.total)}</span><ChevronIcon color={C.muted} /></span>}
                 lead={ready.picking && <ReadyCircle on={on} can={!!how} known={!!ready.reach} />}
                 onClick={() => (ready.picking ? how && ready.toggle(m.key) : pick(m.key))}
                 style={cashSort && r.tone ? { background: TONE[r.tone], borderTop: 0, borderRadius: R.button, padding: '12px 10px', margin: '0 -10px 4px', width: 'calc(100% + 20px)' } : undefined} />
