@@ -105,11 +105,11 @@ export function ReadyDots({ r, colourOf }) {
             onClick={(ev) => { ev.stopPropagation(); setShown(shown === y.token ? null : y.token); }}
             style={{ width: 18, height: 18, padding: 0, border: 0, background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
             <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: R.round, background: colourOf(y),
-              boxShadow: shown === y.token ? `0 0 0 2px ${C.text}` : 'none' }} />
+              boxShadow: shown === y.token ? `0 0 0 2px ${C.muted}` : 'none' }} />
           </button>
         ))}
       </span>
-      {x && <span style={{ color: C.text, fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap' }}>{x.name || x.crop}</span>}
+      {x && <span style={{ color: C.muted, whiteSpace: 'nowrap' }}>{x.name || x.crop}</span>}
     </span>
   );
 }
