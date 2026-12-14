@@ -27,7 +27,7 @@ export function keypadClient(signer) {
     // selfMode (plan 057, back to self mode): `key` is the member's new phone's Privy key, scanned at Join.
     // Plan 058: `allow`, the same key's signed allow_sms_claims ('' = none).
     recoverKey: (id, code, key, upgrade, selfMode, allow) => call('POST', `/keypad/members/${id}/recover/key`,
-      { code, key, ...(upgrade ? { upgrade } : {}), ...(selfMode ? { self_mode: true } : {}), ...(allow ? { allow_sms_claims: allow } : {}) }),
+      { code, key, ...(upgrade ? { upgrade } : {}), ...(selfMode ? { self_mode: true } : {}), ...(allow ? { allow_sms_claims_entry: allow } : {}) }),
     points: (id, points) => call('POST', `/keypad/members/${id}/points`, { points }),
     // Leader OTP (24 Nov): a code to her number on record opens the help QR's session (start_session_by_sms).
     // SMS-only members (25 Nov): the number check's code, its resend, and the account the leader's app made.
