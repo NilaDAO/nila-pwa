@@ -296,7 +296,8 @@ function CashPlan({ cash, members, bring }) {
   const outMax = Math.max(0, Math.floor(cash.atHand - askedOut));
   const kind = short > 0 ? BRING : spare > 0 ? COLLECT : null;   // BRING is 0: test against null
   const moves = kind !== null;
-  const suggested = kind === BRING ? Math.min(short, inMax) : spare;
+  // 14 Dec: the placeholder is the whole shortfall; what the union's USDC can pay is checked at the tap (info bar).
+  const suggested = kind === BRING ? short : spare;
   const name = PERIODS.find(([k]) => k === period)[1];
   const go = (k, a) => {
     if (a <= 0) return;
