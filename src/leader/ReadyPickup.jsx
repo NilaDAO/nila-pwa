@@ -98,7 +98,8 @@ export function ReadyDots({ r, colourOf }) {
   }, [shown]);
   const x = shown && r.xs.find((y) => y.token === shown);
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+    // The same height tapped or not: the line keeps room for the crop name (14 Dec).
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexShrink: 0, height: 20 }}>
       <span style={{ display: 'inline-grid', gridTemplateColumns: 'repeat(2, 18px)', gap: 0, flexShrink: 0, margin: -4 }}>
         {r.xs.map((y) => (
           <button key={y.token} type="button" aria-label={y.name || y.crop}
@@ -109,7 +110,7 @@ export function ReadyDots({ r, colourOf }) {
           </button>
         ))}
       </span>
-      {x && <span style={{ color: C.muted, whiteSpace: 'nowrap' }}>{x.name || x.crop}</span>}
+      {x && <span style={{ color: C.muted, whiteSpace: 'nowrap', lineHeight: '20px' }}>{x.name || x.crop}</span>}
     </span>
   );
 }
