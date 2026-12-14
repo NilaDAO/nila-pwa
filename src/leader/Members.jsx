@@ -27,7 +27,7 @@ import { memberOfQr } from '../stellar/session';
 import { useLeaderMap } from './unionMap';
 import { LegendChips, StyleSwitch, g2Return, useMapLegend } from './MapLegend';
 import ClearButton from '../shell/ClearButton';
-import { ReadyBar, ReadyCircle, ReadySend, ReadyDots, TONE, useReadyPickup } from './ReadyPickup';
+import { ReachChip, ReadyBar, ReadyCircle, ReadySend, ReadyDots, TONE, useReadyPickup } from './ReadyPickup';
 
 const PAGE = 10;
 const MORE = 20;
@@ -107,9 +107,10 @@ export default function Members({ go }) {
   const rank = (m) => { const i = MODES.indexOf(isJoining.has(m.key) ? 'joining' : modeOf(m)); return i < 0 ? MODES.length : i; };
   // 12 Dec: ABC = every row by its title (the contact book's name, else the farm name), joining members among them.
   const abc = (a, b) => personal(a).localeCompare(personal(b), undefined, { sensitivity: 'base' });
-  const list = (ready.picking ? ready.list.map((r) => r.m)
-    : order === 'abc' ? [...sorted, ...joiningAll].sort(abc)
-      : order === 'mode' ? [...joiningAll, ...sorted].sort((a, b) => rank(a) - rank(b) || abc(a, b)) : [...sorted, ...joiningAll]).filter(match);
+  // 14 Dec: while messaging, the same list without members still joining (no title, nothing to reach them by).
+  const list = (order === 'abc' ? [...sorted, ...joiningAll].sort(abc)
+    : order === 'mode' ? [...joiningAll, ...sorted].sort((a, b) => rank(a) - rank(b) || abc(a, b)) : [...sorted, ...joiningAll])
+    .filter(match).filter((m) => !ready.picking || !isJoining.has(m.key));
   const left = ready.picking ? 0 : list.length - n;
   const onQr = async (text) => {
     setScan(false);
@@ -193,6 +194,13 @@ export default function Members({ go }) {
             const owed = <span style={{ color: m.loans.some((x) => x.overdue) ? C.coral : C.muted }}>{owedText(m)}</span>;
             if (!r) {
               const mode = order === 'mode' && MODE_TEXT[modeOf(m)];
+              if (ready.picking) {
+                const how = ready.howOf(m);
+                return <ListRow key={m.key} first={i === 0} title={personal(m)} sub={<span style={{ color: C.muted }}>{m.label}</span>}
+                  trailing={<span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8 }}><ReachChip how={how} /></span>}
+                  lead={<ReadyCircle on={!!ready.picked[m.key]} can={!!how} known={!!ready.reach} />}
+                  onClick={() => how && ready.toggle(m.key)} />;
+              }
               return <ListRow key={m.key} first={i === 0} title={personal(m)} sub={<span style={{ color: m.loans.some((x) => x.overdue) ? C.coral : C.muted }}>{owedText(m) ? `${m.label} · ${owedText(m)}` : m.label}</span>}
                 trailing={mode ? <span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
                   <span style={{ height: 24, padding: '0 10px', borderRadius: R.round, border: `1px solid ${C.muted}`, color: C.muted, fontSize: 12, fontWeight: 600,
@@ -201,7 +209,7 @@ export default function Members({ go }) {
             }
             // Cash ready: the crop dots in place of the farm name, the amount in place of the chevron, and the row
             // coloured while a sort is chosen (11 Dec: green covered by the office cash, orange by brings, red beyond).
-            const how = ready.howOf(r);
+            const how = ready.howOf(m);
             const on = !!ready.picked[m.key];
             const last = ready.sentAt[m.key];
             return (
@@ -210,6 +218,7 @@ export default function Members({ go }) {
                 sub2={last && `${last.how === 'sms' ? 'SMS' : 'Notification'} sent ${new Date(last.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`}
                 // 14 Dec: the amount in the chip's place (as Joining), with the chevron back.
                 trailing={<span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  {ready.picking && <ReachChip how={how} />}
                   <span style={{ height: 24, padding: '0 10px', borderRadius: R.round, border: `1px solid ${C.muted}`, color: C.text, fontSize: 12, fontWeight: 700,
                     display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>{inr(r.total)}</span><ChevronIcon color={C.muted} /></span>}
                 lead={ready.picking && <ReadyCircle on={on} can={!!how} known={!!ready.reach} />}

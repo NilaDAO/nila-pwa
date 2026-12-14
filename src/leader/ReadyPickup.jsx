@@ -51,16 +51,20 @@ export function useReadyPickup(members, api, book, order, sub) {
   let run = 0;
   for (const r of list) { run += r.total; r.tone = !cash ? null : run <= cash.atHand ? 'ok' : run <= cash.atHand + asked ? 'soon' : 'short'; }
   const byKey = new Map(list.map((r) => [r.m.key, r]));
-  // 14 Dec: her name for the message, as the members list shows it (contact book, else the farm's name).
-  const item = (r) => ({ name: (r.m.address && book?.names.get(r.m.address)?.name) || r.m.label || '',
-    phone: (r.m.address && book?.names.get(r.m.address)?.phone) || '', account: r.m.address || '', title_id: r.m.titleId != null ? Number(r.m.titleId) : null, amount: Math.floor(r.total),
-    by: Number.isFinite(r.last) ? new Date(r.last * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '' });
+  // 14 Dec (executive decision): any member with a title can be messaged, about anything; {amount} = her crop cash
+  // ready (0 when none). Her name as the members list shows it (contact book, else the farm's name).
+  const titled = (members || []).filter((m) => m.lands?.length);
+  const item = (m) => { const r = byKey.get(m.key);
+    return { name: (m.address && book?.names.get(m.address)?.name) || m.label || '',
+      phone: (m.address && book?.names.get(m.address)?.phone) || '', account: m.address || '', title_id: m.titleId != null ? Number(m.titleId) : null,
+      amount: r ? Math.floor(r.total) : 0,
+      by: r && Number.isFinite(r.last) ? new Date(r.last * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '' }; };
   const keyOf = (it) => `${it.account}|${it.title_id}`;
-  const howOf = (r) => reach?.[keyOf(item(r))]?.how || '';
+  const howOf = (m) => reach?.[keyOf(item(m))]?.how || '';
   const open = async () => {
     setPicking(true); setNote(''); setMore(false); setPicked({}); setReach(null);
     try {
-      const r = await api.readyNotice(list.map(item));
+      const r = await api.readyNotice(titled.map(item));
       setReach(Object.fromEntries(r.items.map((x) => [keyOf(x), x])));
       if (!r.items.some((x) => x.how)) setNote('None of these members can get an SMS or an app notification.');
     } catch { setReach({}); setNote('Could not check who can get a message. Try again.'); }
@@ -68,11 +72,11 @@ export function useReadyPickup(members, api, book, order, sub) {
   const close = () => { setPicking(false); setPicked({}); setNote(''); };
   const toggle = (key) => setPicked((p) => ({ ...p, [key]: !p[key] }));
   const send = async (whenText, lang, text = '') => {
-    const items = list.filter((r) => picked[r.m.key]).map(item);
+    const items = titled.filter((m) => picked[m.key]).map(item);
     setSending(true); setNote('');
     try {
       const r = await api.readyNotice(items, true, whenText, lang, text);
-      const keys = Object.fromEntries(list.map((x) => [keyOf(item(x)), x.m.key]));
+      const keys = Object.fromEntries(titled.map((m) => [keyOf(item(m)), m.key]));
       const next = { ...readSent() };
       for (const x of r.items) if (x.sent && keys[keyOf(x)]) next[keys[keyOf(x)]] = { at: Date.now(), how: x.how };
       try { localStorage.setItem(SENT_KEY, JSON.stringify(next)); } catch { /* shown this time only */ }
@@ -85,7 +89,7 @@ export function useReadyPickup(members, api, book, order, sub) {
     } catch { setNote('Not sent. Try again.'); }
     setSending(false);
   };
-  return { more, setMore, list, byKey, colourOf, picking, picked, reach, howOf, sentAt, sending, note, setNote, open, close, toggle, send,
+  return { more, setMore, list, titled, item, byKey, colourOf, picking, picked, reach, howOf, sentAt, sending, note, setNote, open, close, toggle, send,
     count: Object.values(picked).filter(Boolean).length };
 }
 
@@ -146,26 +150,33 @@ export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
   const [cropLang] = useCropLang();
   const second = LANGS.find(([k]) => k === cropLang && k !== 'off');
   const [lang, setLang] = useState(second ? second[0] : 'en');
-  const [draft, setDraft] = useState(null);   // 14 Dec: the message as the leader edits it; null = the one written for her
+  const [draft, setDraft] = useState(null);   // 14 Dec: the message as the leader edits it; null = the template's (or empty)
+  const [tpl, setTpl] = useState('');   // 14 Dec: '' (empty), 'take' (take cash) or 'repay'
   const whenText = lang === 'ta' && when ? new Date(when).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : when ? new Date(when).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
-  const { list, picking, picked, howOf, sending, note, setNote, close, send, count } = ready;
+  const { titled, item, picking, picked, howOf, sending, note, setNote, close, send, count } = ready;
   const confirmCard = confirm && (() => {
-    const sel = list.filter((r) => picked[r.m.key]).map(howOf);
+    const sel = titled.filter((m) => picked[m.key]).map(howOf);
     const sms = sel.filter((x) => x === 'sms').length;
     const push = sel.filter((x) => x === 'push').length;
-    // 14 Dec (executive decision): the message with {name} and {amount} filled in for each member by the node, and what
-    // the first member ticked gets. Rs in English (an SMS in GSM characters), ₹ in Tamil (a Unicode SMS anyway).
-    const first = list.find((r) => picked[r.m.key]);
+    // 14 Dec (executive decision): any message; {name} and {amount} filled in for each member by the node; two templates
+    // to start from; what the first member ticked gets. Rs in English (GSM characters), ₹ in Tamil (Unicode anyway).
+    const first = titled.find((m) => picked[m.key]);
     const it0 = first ? item(first) : null;
-    const rs = Math.floor(first?.total || 0).toLocaleString('en-IN');
-    const template = lang === 'ta'
-      ? `Nila: {name}, உங்கள் பயிர் பணம் {amount} மற்றும் வவுச்சர்கள் தயாராக உள்ளன. ${whenText} அன்று சங்க அலுவலகத்தில் பெற்றுக்கொள்ளுங்கள்.`
-      : `Nila: {name}, your crop cash {amount} and your vouchers are ready. Pick them up at the union office on ${whenText}.`;
-    const text = draft ?? template;
+    const rs = (it0?.amount || 0).toLocaleString('en-IN');
+    const TEMPLATES = {
+      take: lang === 'ta'
+        ? `Nila: {name}, உங்கள் பயிர் பணம் {amount} மற்றும் வவுச்சர்கள் தயாராக உள்ளன. ${whenText} அன்று சங்க அலுவலகத்தில் பெற்றுக்கொள்ளுங்கள்.`
+        : `Nila: {name}, your crop cash {amount} and your vouchers are ready. Pick them up at the union office on ${whenText}.`,
+      repay: lang === 'ta'
+        ? 'Nila: {name}, உங்கள் பயிர் ஒப்பந்தத்தை திருப்பிச் செலுத்தும் நேரம் வந்துவிட்டது. சங்க அலுவலகத்தில் செலுத்துங்கள்.'
+        : 'Nila: {name}, your crop agreement is due. Please repay at the union office.',
+    };
+    const text = draft ?? TEMPLATES[tpl] ?? '';
     const filled = text.split('{name}').join(it0?.name || '').split('{amount}').join(lang === 'ta' ? `₹${rs}` : `Rs ${rs}`);
+    const insert = (k) => setDraft(`${text}${text && !text.endsWith(' ') ? ' ' : ''}{${k}}`);
     return (
-      <ConfirmCard title={`Message ${sel.length} member${sel.length > 1 ? 's' : ''}?`} ok="Send message" okDisabled={!when} onCancel={() => { setConfirm(false); setDraft(null); }}
-        onOk={() => { setConfirm(false); setDraft(null); send(whenText, lang, text); }}>
+      <ConfirmCard title={`Message ${sel.length} member${sel.length > 1 ? 's' : ''}?`} ok="Send message" okDisabled={!text.trim()} onCancel={() => { setConfirm(false); setDraft(null); setTpl(''); }}
+        onOk={() => { setConfirm(false); setDraft(null); setTpl(''); send(whenText, lang, text); }}>
         {second && (
           <div style={{ display: 'flex', gap: 6 }}>
             {[['en', 'English'], second].map(([k, t]) => (
@@ -173,20 +184,34 @@ export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
             ))}
           </div>
         )}
-        <label style={{ display: 'flex', flexDirection: 'column', gap: 6, color: C.muted }}>
-          <span>Pick up on</span>
-          <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)}
-            style={{ height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, colorScheme: 'dark', fontFamily: FONT, fontSize: 16, padding: '0 12px' }} />
-        </label>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: C.muted }}>
+          <span style={{ marginRight: 4 }}>Template</span>
+          {[['take', 'Take cash'], ['repay', 'Repay']].map(([k, l]) => (
+            <button key={k} type="button" aria-pressed={tpl === k} onClick={() => { setTpl(tpl === k ? '' : k); setDraft(null); }}
+              style={{ ...pill(tpl === k), height: 30, padding: '0 12px', fontSize: 14 }}>{l}</button>
+          ))}
+        </div>
+        {tpl === 'take' && draft === null && (
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 6, color: C.muted }}>
+            <span>Pick up on</span>
+            <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)}
+              style={{ height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, colorScheme: 'dark', fontFamily: FONT, fontSize: 16, padding: '0 12px' }} />
+          </label>
+        )}
         <span style={{ color: C.muted }}>{[sms && `${sms} by SMS`, push && `${push} by notification (only shown if the phone has them on)`].filter(Boolean).join(', ')}.</span>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 6, color: C.muted }}>
           <span>The message</span>
-          <textarea aria-label="The message" value={text} onChange={(e) => setDraft(e.target.value)} rows={4} maxLength={600}
+          <textarea aria-label="The message" placeholder="Write the message" value={text} onChange={(e) => setDraft(e.target.value)} rows={4} maxLength={600}
             style={{ background: C.raised, borderRadius: 12, border: 0, padding: '10px 12px', lineHeight: 1.4, color: C.text, fontFamily: FONT,
               fontSize: 16, resize: 'vertical', outline: 'none' }} />
-          <span>{'{name} and {amount} are filled in for each member.'}</span>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            {[['name', '{name}'], ['amount', '{amount}']].map(([k, l]) => (
+              <button key={k} type="button" onClick={() => insert(k)} style={{ ...pill(false), height: 26, padding: '0 10px', fontSize: 13 }}>+ {l}</button>
+            ))}
+            <span>filled in for each member.</span>
+          </span>
         </label>
-        {it0 && (
+        {it0 && text.trim() && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={{ color: C.muted }}>{it0.name || 'The first member'} gets:</span>
             <span style={{ lineHeight: 1.4 }}>{filled}</span>
@@ -228,6 +253,13 @@ export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
       {note && <InfoFooter tone={/not|Could/.test(note) ? 'warn' : undefined} text={note} onClose={() => setNote('')} />}
     </>
   );
+}
+
+// 14 Dec: while messaging, how the member gets it, next to the amount.
+export function ReachChip({ how }) {
+  if (!how) return null;
+  return <span style={{ height: 24, padding: '0 8px', borderRadius: R.round, background: C.raised, color: C.muted, fontSize: 11, fontWeight: 700,
+    display: 'flex', alignItems: 'center', letterSpacing: 0.4 }}>{how === 'sms' ? 'SMS' : 'NOTIF'}</span>;
 }
 
 /** Message (12 Dec: next to Add, with an icon; style = that button's): opens the circles, again closes them. */
