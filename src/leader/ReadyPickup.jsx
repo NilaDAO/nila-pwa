@@ -65,11 +65,11 @@ export function useReadyPickup(members, api, book, order, sub) {
   };
   const close = () => { setPicking(false); setPicked({}); setNote(''); };
   const toggle = (key) => setPicked((p) => ({ ...p, [key]: !p[key] }));
-  const send = async (whenText, lang) => {
+  const send = async (whenText, lang, text = '') => {
     const items = list.filter((r) => picked[r.m.key]).map(item);
     setSending(true); setNote('');
     try {
-      const r = await api.readyNotice(items, true, whenText, lang);
+      const r = await api.readyNotice(items, true, whenText, lang, text);
       const keys = Object.fromEntries(list.map((x) => [keyOf(item(x)), x.m.key]));
       const next = { ...readSent() };
       for (const x of r.items) if (x.sent && keys[keyOf(x)]) next[keys[keyOf(x)]] = { at: Date.now(), how: x.how };
@@ -144,6 +144,7 @@ export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
   const [cropLang] = useCropLang();
   const second = LANGS.find(([k]) => k === cropLang && k !== 'off');
   const [lang, setLang] = useState(second ? second[0] : 'en');
+  const [draft, setDraft] = useState(null);   // 14 Dec: the message as the leader edits it; null = the one written for her
   const whenText = lang === 'ta' && when ? new Date(when).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : when ? new Date(when).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
   const { list, picking, picked, howOf, sending, note, setNote, close, send, count } = ready;
   const confirmCard = confirm && (() => {
@@ -156,12 +157,16 @@ export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
       ? `Nila: உங்கள் பயிர் பணம் ₹${rs} மற்றும் வவுச்சர்கள் தயாராக உள்ளன. ${whenText} அன்று சங்க அலுவலகத்தில் பெற்றுக்கொள்ளுங்கள்.`
       : `Nila: your crop cash Rs ${rs} and your vouchers are ready. Pick them up at the union office on ${whenText}.`;
     return (
-      <ConfirmCard title={`Message ${sel.length} member${sel.length > 1 ? 's' : ''}?`} ok="Send message" okDisabled={!when} onCancel={() => setConfirm(false)}
-        onOk={() => { setConfirm(false); send(whenText, lang); }}>
+      <ConfirmCard title={`Message ${sel.length} member${sel.length > 1 ? 's' : ''}?`} ok="Send message" okDisabled={!when} onCancel={() => { setConfirm(false); setDraft(null); }}
+        onOk={() => {
+          // Each member's own amount: the first member's amount in the edited text becomes {amount} for the node.
+          const text = draft === null ? '' : draft.split(`Rs ${rs}`).join('Rs {amount}').split(`₹${rs}`).join('₹{amount}');
+          setConfirm(false); setDraft(null); send(whenText, lang, text);
+        }}>
         {second && (
           <div style={{ display: 'flex', gap: 6 }}>
             {[['en', 'English'], second].map(([k, t]) => (
-              <button key={k} type="button" aria-pressed={lang === k} onClick={() => setLang(k)} style={{ ...pill(lang === k), height: 30, padding: '0 12px', fontSize: 14 }}>{t}</button>
+              <button key={k} type="button" aria-pressed={lang === k} onClick={() => { setLang(k); setDraft(null); }} style={{ ...pill(lang === k), height: 30, padding: '0 12px', fontSize: 14 }}>{t}</button>
             ))}
           </div>
         )}
@@ -170,8 +175,10 @@ export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
           <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)}
             style={{ height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, colorScheme: 'dark', fontFamily: FONT, fontSize: 16, padding: '0 12px' }} />
         </label>
-        <span style={{ color: C.muted }}>{[sms && `${sms} by SMS`, push && `${push} by notification (only shown if the phone has them on)`].filter(Boolean).join(', ')}. For example:</span>
-        <span style={{ background: C.raised, borderRadius: 12, padding: '10px 12px', lineHeight: 1.4 }}>{example}</span>
+        <span style={{ color: C.muted }}>{[sms && `${sms} by SMS`, push && `${push} by notification (only shown if the phone has them on)`].filter(Boolean).join(', ')}. The message:</span>
+        <textarea aria-label="The message" value={draft ?? example} onChange={(e) => setDraft(e.target.value)} rows={4} maxLength={600}
+          style={{ background: C.raised, borderRadius: 12, border: 0, padding: '10px 12px', lineHeight: 1.4, color: C.text, fontFamily: FONT,
+            fontSize: 16, resize: 'vertical', outline: 'none' }} />
       </ConfirmCard>
     );
   })();
