@@ -5,7 +5,7 @@
 // available from its registration: no owner confirmation (executive decision 3 Nov, N9 removed). The owner must
 // hold a land title in the union (the contract checks it).
 // 14 Dec (executive decision): the machine agreement before the registration, between Acres a week and the owner. The
-// leader prints the agreement (filled in, with the photos' hash), the owner, driver and leader sign it on paper, then photographs
+// leader prints the agreement (filled in; any time, no photos needed), the owner, driver and leader sign it on paper, then photographs
 // the signed paper; that photo stays on the phone (saved to it at the registration), only its hash goes to the node,
 // and the hash on-chain covers the photos and the agreement (machines/photos.py v2). No agreement, no registration.
 // DESIGN GAPs: the owner is her wallet QR or her help QR (NILA:S:, only its account is read; no session
@@ -42,13 +42,6 @@ const TractorMark = () => svg(<path d="M4 17a3 3 0 1 0 6 0a3 3 0 1 0-6 0M16 18a2
 const hex = (buf) => Array.from(new Uint8Array(buf), (x) => x.toString(16).padStart(2, '0')).join('');
 const bytesOf = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 const sha = async (bytes) => new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-/** The photo set's hash as the node makes it (machines/photos.py: sha256("nila-machine-photos-v1" || sha256 each)). */
-async function setHash(shots) {
-  const parts = [new TextEncoder().encode('nila-machine-photos-v1'), ...(await Promise.all(shots.map((p) => sha(bytesOf(p.data_b64)))))];
-  const all = new Uint8Array(parts.reduce((n, x) => n + x.length, 0));
-  let at = 0; for (const x of parts) { all.set(x, at); at += x.length; }
-  return hex(await sha(all));
-}
 
 /** A photo shrunk to at most 1280 px, as JPEG bytes (base64 for the upload). */
 async function shrink(file) {
@@ -78,7 +71,7 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
   const [busy, setBusy] = useState(false);
   const [shooting, setShooting] = useState();
   const [to, setTo] = useState();
-  const [printed, setPrinted] = useState('');   // the photo set's hash the printed agreement carries
+  const [printed, setPrinted] = useState(false);
   const [paper, setPaper] = useState();   // the photo of the signed agreement: { content_type, data_b64, url }
   const [shootingPaper, setShootingPaper] = useState(false);
   const unionInfo = useUnionInfo();
@@ -108,11 +101,10 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
   };
   const shots = () => WALK.map((l) => ({ content_type: photos[l].content_type, data_b64: photos[l].data_b64 }));
   const printAgreement = async () => {
-    const h = await setHash(shots());
-    setPrinted(h); setPaper(undefined);
+    setPrinted(true); setPaper(undefined);
     await printPaper({ title: 'Machine agreement (draft)', subtitle: `${unionInfo.name || 'The union'} and the machine owner`,
       rows: [['Union', unionInfo.name || '—'], ['Machine', rate?.name || '—'], ['Acres a week', `${hours} ac`],
-        ...(rate ? [['Price an acre', inr(rate.total)]] : []), ['Photos (hash)', h]],
+        ...(rate ? [['Price an acre', inr(rate.total)]] : [])],
       text: ['DRAFT, NOT FOR USE. The agreement text follows once the insurer and counsel have given it.',
         'The owner operates the machine with a licensed driver, keeps it insured, and is responsible for the machine and its driver while working on members\' fields.'],
       signatures: ['Machine owner', 'Driver', 'Union leader', 'Witness'] });
@@ -125,9 +117,7 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
     setTo(own);
     setError(undefined); setBusy(true);
     try {
-      // The printed paper must be for these photos: a retaken photo means a new print.
       await checkOwner(own);
-      if ((await setHash(shots())) !== printed) throw new Error('A photo changed after the print. Print the agreement again and sign the new paper.');
       const agreement = hex(await sha(bytesOf(paper.data_b64)));
       const { photos_hash: ph } = await api.machinePhotos(shots(), agreement);
       // The photo of the signed paper stays on this phone: saved to it, named by the machine's hash.
@@ -238,8 +228,8 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
       </Card>
       <Card label="Machine agreement" style={{ gap: 12 }}>
           <CardTitle>Machine agreement</CardTitle>
-          <span style={sub}>Print the agreement once all 8 photos are taken; the owner, the driver and you sign it. Then photograph the signed paper: the photo stays on this phone, only its fingerprint is registered with the machine.</span>
-          <button type="button" disabled={taken < 8} onClick={printAgreement} style={{ opacity: taken < 8 ? 0.5 : 1, ...{ height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}}>{printed ? 'Print again' : 'Print agreement'}</button>
+          <span style={sub}>Print the agreement; the owner, the driver and you sign it. Then photograph the signed paper: the photo stays on this phone, only its fingerprint is registered with the machine.</span>
+          <button type="button" onClick={printAgreement} style={{ ...{ height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}}>{printed ? 'Print again' : 'Print agreement'}</button>
           {printed && (shootingPaper ? (
             <>
               <CameraView mode="photo" title="The signed agreement" onPhoto={onPaper} />
