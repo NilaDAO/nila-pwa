@@ -71,36 +71,23 @@ export default function MyMachine({ onBack, pick: first }) {
   const dues = useOwnerDues(me);
   const rates = useRates();
   const tx = useSorobanTx();
-  const [holding, setHolding] = useState(false);
   const [working, setWorking] = useState();   // Start work: { member } found by number, or {} to scan
   const [code, setCode] = useState();
   const [starting, setStarting] = useState(false);   // Start work tapped: the number and the scan show in the card   // a voucher code scanned under Start work
   const m = machine.data;
   const rate = rates.data?.find((r) => r.type === m?.machine_type);
-  const call = (label, fn, args, rows = []) => tx.run({ label, rows, contractName: 'machinery', fn, args,
-    invalidate: [['stellar', 'machines'], ['stellar', 'machine'], ['stellar', 'dues'], ['stellar', 'account']] });
   if (tx.status !== 'idle') return <TxScreens tx={tx} onClose={() => tx.reset()} onRetry={() => tx.retry()} />;
   if (machine.isLoading) return <Page title="Your machine" onBack={onBack}><p style={muted}>…</p></Page>;
   if (!m) return <Page title="Your machine" onBack={onBack}><p style={muted}>No machine registered for you. Your union leader registers it at your farm.</p></Page>;
   if (code) return <Claim machine={m} rate={rate} tractor={rates.data?.find((r) => r.type === TRACTOR)?.total || 0} initial={code} onBack={() => { setCode(undefined); setWorking(undefined); }} />;
   if (working) return <WorkForMember machine={m} start={working} onBack={() => setWorking(undefined)} onVoucherCode={setCode} />;
 
-  if (holding) {
-    return (
-      <Page title="On hold" onBack={() => setHolding(false)}>
-        {Object.entries(HOLD_REASONS).map(([k, v]) => (
-          <Choice key={k} onClick={() => { setHolding(false); call('Put on hold', 'set_hold', [sv.address(me), sv.u64(m.id), sv.bool(true), sv.u32(Number(k))], [['Reason', v]]); }}>{v}</Choice>
-        ))}
-      </Page>
-    );
-  }
   const left = Math.max(0, m.acres_per_week - m.usedThisWeek);
   const d = dues.data;
   // The registered photos, public by their on-chain hash (node GET /machines/photos, 23 Oct); n in walk order.
   const ph = m.photos_hash ? Buffer.from(m.photos_hash).toString('hex') : '';
   const photo = (l) => (ph && cfg ? `${process.env.REACT_APP_API_BASE_URL}/machines/photos/${cfg.union}/${ph}/${WALK.indexOf(l) + 1}` : '');
   // A13 as the board (MemberMachine): a full page of cards, not a map card (23 Oct); no weekly acres shown.
-  const sec = { height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' };
   return (
     <Page title="" onBack={starting ? () => setStarting(false) : onBack} bare>
       <Card label="Your machine" style={{ gap: 16 }}>
@@ -119,9 +106,7 @@ export default function MyMachine({ onBack, pick: first }) {
             the help QR. */}
         {!m.on_hold && !starting && <Primary disabled={!tx.ready || left === 0} onClick={() => setStarting(true)}>Start work</Primary>}
         {!m.on_hold && starting && <StartWorkFields machine={m} disabled={!tx.ready || left === 0} onMember={(member) => setWorking({ member })} onScan={() => setWorking({})} />}
-        {/* 14 Dec: while Start work is open, only the machine and the work show (back closes it). */}
-        {!starting && <button type="button" disabled={!tx.ready} style={sec}
-          onClick={() => (m.on_hold ? call('Available again', 'set_hold', [sv.address(me), sv.u64(m.id), sv.bool(false), sv.u32(0)]) : setHolding(true))}>{m.on_hold ? 'Available again' : 'Put on hold'}</button>}
+        {/* 14 Dec: no Put on hold (executive decision); while Start work is open only the machine and the work show. */}
       </Card>
       {!starting && (<>
       <Card label="Photos" style={{ gap: 12 }}>
