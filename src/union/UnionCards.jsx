@@ -525,10 +525,11 @@ export function VoucherPrices() {
 // the move wait (the union's wait; on accounts not updated yet also their recovery wait), then the recovery wait,
 // fixed at 5 minutes in the new smart account code (locked, 11 Dec). A signer proposes, 2 of 3 sign, the node sends it (union_sign.ALLOWED).
 // A proposal carries all of the union's settings, the changed one new, the others as read from the chain.
-const HOUR = 3_600;
-const WAIT_MIN_H = 1;            // roles WAIT_MIN (3,600 s)
-const WAIT_MAX_H = 30 * 24;      // roles WAIT_MAX (30 days)
-const hours = (s) => Math.round(Number(s || 0) / HOUR);
+// 14 Dec: the wait in seconds, minutes or hours (roles WAIT_MIN 10 s after its upgrade, WAIT_MAX 30 days).
+const UNIT = { sec: 1, min: 60, hrs: 3_600 };
+const WAIT_MIN_S = 10;
+const WAIT_MAX_S = 30 * 86_400;
+const unitOf = (s) => (s % 3_600 === 0 ? 'hrs' : s % 60 === 0 ? 'min' : 'sec');
 
 function useUnionSettings() {
   const { data: cfg } = useStellarConfig();
@@ -542,27 +543,31 @@ const argsOf = (st, wait) => ({
   sms_key: st.sms_key || '', fx_pool: st.fx_pool || '', usdc: st.usdc || '',
 });
 
-const hrs = (h) => `${h} ${h === 1 ? 'hr' : 'hrs'}`;
+const waitText = (s) => { const u = unitOf(s); const n = s / UNIT[u]; return `${n} ${u === 'hrs' && n === 1 ? 'hr' : u}`; };
 const WAIT_NOTE = "Move wait: how long a member waits before their account moves to another union or new code. Also the recovery wait for members whose account is not updated yet.";
 // The smart account code's own recovery wait (nila-soroban RECOVERY_WAIT, 11 Dec): fixed, not a union setting.
 const RECOVERY_NOTE = 'Recovery wait: how long an account stays locked after a recovery, before the new phone takes over. Fixed for every union. Members whose account is not updated yet wait the move wait.';
 
 /** One decision on one line (11 Dec): "Move wait  4 hrs" (the union's wait in roles). A tap shows what it is in the info bar; a signer's tap
- *  opens the new wait (whole hours) with Cancel / Propose under it; a leader who is not a signer sees a lock. An open
+ *  opens the new wait (sec | min | hrs, 14 Dec) with Cancel / Propose under it; a leader who is not a signer sees a lock. An open
  *  proposal shows the old wait struck through and the new one, then "n of 2 signed" with Sign / Withdraw. */
 function WaitRow({ st, p, signers, me, act, onNote }) {
   const [draft, setDraft] = useState(null);
+  const [unit, setUnit] = useState('hrs');
   const isSigner = !!signers?.signers.some((s) => s.key === me);
-  const was = hours(st?.wait);
-  const to = p ? hours(p.args.wait) : draft !== null ? Number(draft || 0) : null;
-  const ok = to !== null && to >= WAIT_MIN_H && to <= WAIT_MAX_H && to !== was;
+  const was = Number(st?.wait || 0);
+  const to = p ? Number(p.args.wait) : draft !== null ? Number(draft || 0) * UNIT[unit] : null;
+  const ok = to !== null && to >= WAIT_MIN_S && to <= WAIT_MAX_S && to !== was;
   const tapRow = () => {
     onNote(isSigner ? WAIT_NOTE : `${WAIT_NOTE} Only a signer of the union can change it.`);
-    if (isSigner && !p && st) setDraft(draft === null ? String(was) : null);
+    if (isSigner && !p && st) {
+      const u = unitOf(was);
+      setUnit(u); setDraft(draft === null ? String(was / UNIT[u]) : null);
+    }
   };
   const propose = () => {
-    if (!ok) { onNote(`The wait is ${WAIT_MIN_H} hour to ${WAIT_MAX_H / 24} days.`); return; }
-    act.propose.mutate({ contract: 'roles', fn: 'set_union_settings', args: argsOf(st, to * HOUR) }, { onSuccess: () => setDraft(null) });
+    if (!ok) { onNote('The wait is 10 seconds to 30 days.'); return; }
+    act.propose.mutate({ contract: 'roles', fn: 'set_union_settings', args: argsOf(st, to) }, { onSuccess: () => setDraft(null) });
   };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -571,14 +576,15 @@ function WaitRow({ st, p, signers, me, act, onNote }) {
         <span style={{ color: C.muted, whiteSpace: 'nowrap' }}>Move wait</span>
         <span style={{ display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' }}>
           {!st ? '…' : to !== null && to !== was
-            ? <><span style={{ color: C.muted, textDecoration: 'line-through' }}>{hrs(was)}</span><span style={{ fontWeight: 700 }}>{hrs(to)}</span></>
-            : <span style={{ fontWeight: 700 }}>{hrs(was)}</span>}
+            ? <><span style={{ color: C.muted, textDecoration: 'line-through' }}>{waitText(was)}</span><span style={{ fontWeight: 700 }}>{waitText(to)}</span></>
+            : <span style={{ fontWeight: 700 }}>{waitText(was)}</span>}
           {signers && !isSigner && <LockIcon size={14} color={C.muted} />}
         </span>
       </button>
       {draft !== null && !p && (
         <>
-          <input inputMode="numeric" aria-label="Move wait in hours" value={draft} autoFocus
+          <Segmented label="Unit of the wait" options={[['sec', 'sec'], ['min', 'min'], ['hrs', 'hrs']]} value={unit} onChange={setUnit} />
+          <input inputMode="numeric" aria-label={`Move wait in ${unit}`} value={draft} autoFocus
             onChange={(e) => setDraft(e.target.value.replace(/[^\d]/g, ''))}
             style={{ ...field, width: '100%', textAlign: 'right', boxShadow: ok ? `inset 0 0 0 1px ${C.text}` : 'none' }} />
           <div style={{ display: 'flex', gap: 8 }}>
