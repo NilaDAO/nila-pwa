@@ -12,7 +12,7 @@ import { useNilaSigner } from '../wallet/signer';
 import { useStellarConfig } from '../stellar/hooks';
 import { readContract, sv } from '../stellar/soroban';
 import { TxScreens, useSorobanTx } from '../stellar/TxStatus';
-import { useCropCatalogue, usePlanClient } from '../plan/hooks';
+import { usePlanClient } from '../plan/hooks';
 import { CheckRow } from '../plan/ui';
 import { useBringRoom, useLpStatus, useUnionOffers } from '../anchor/hooks';
 import { useFxRate } from '../shell/UsdcAsset';
@@ -30,10 +30,9 @@ import { LeaderTasksButton } from '../shell/A1';
 import Segmented from '../shell/Segmented';
 import { SEARCH_WINDOWS, useUnionBook, useUnionCash } from './hooks';
 import { useUnionMembers } from './unionMembers';
+import { TONE } from './ReadyPickup';
 import { timeLeft } from '../shell/timeLeft';
 import { InfoFooter } from '../plan/ActivePlan';
-import { LANGS, useCropLang } from '../plan/cropNames';
-import { useContactBook } from '../union/hooks';
 import { ConfirmCard } from '../shell/SettingsParts';
 
 const U = 10_000_000n;
@@ -233,8 +232,8 @@ function Adjust({ cash, dir, onClose }) {
 
 // A part of the Cash card (11 Dec): a divider with its name.
 // 11 Dec: a full-width line above it, the name under it.
-const SubHead = ({ children }) => (
-  <div style={{ display: 'flex', flexDirection: 'column', gap: 14, color: C.muted, fontSize: 14, fontWeight: 700 }}>
+const SubHead = ({ children, white }) => (
+  <div style={{ display: 'flex', flexDirection: 'column', gap: 14, color: white ? C.text : C.muted, fontSize: 14, fontWeight: 700 }}>
     <span style={divider} />
     <span style={{ whiteSpace: 'nowrap' }}>{children}</span>
   </div>
@@ -255,279 +254,187 @@ function periodEnd(k) {
 }
 const dayOf = (t) => new Date((t - 1) * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
-/** Cash needed by today, tomorrow or the end of the week (11 Dec, executive decision; a tap steps them): the cash part
- *  of every crop agreement not taken up whose draw window opens by then (ready ones included). Brings needed: what is
- *  short of the cash at the office, less what LPs are asked already, at most what the union's USDC can pay LPs; its
- *  Bring asks LPs after a confirm, as a cash count's Collect. */
-function CashNeeded({ cash, members, bring }) {
+// A count's time left (14 Dec): "within 5 h" on its last day, else "within 4 days".
+const USE_W = 80;   // the cash counts table's columns (14 Dec)
+const BTN_W = 104;
+const within = (t, now) => (t - now < 86400 ? `${Math.max(1, Math.ceil((t - now) / 3600))} h`
+  : `${Math.ceil((t - now) / 86400)} days`);
+
+/** The union's cash plan (14 Dec, executive decision; replaces Brings needed / Collects pending of 11 Dec). Crop cash
+ *  due by today, tomorrow or the end of the week (a tap steps them): the cash part of every crop agreement not taken up
+ *  whose draw window opens by then. Against the cash at the office one row under a subtitle (14 Dec): Short (Get cash: a cash partner, an LP,
+ *  brings it, paid in USDC; at most what the union's USDC can pay, less what is asked already) or Spare (Give cash: a
+ *  cash partner takes it and pays the union in USDC). Then the cash counts, one row per
+ *  day they are due, oldest first as the chain uses them, each for crop cash or spare with its time left; a tap on its
+ *  line says why its time is red (due before the crop cash it is kept for; after its date the
+ *  treasury covers it, fx_pool.burn_expired_escrow). Short and the count closest to its date (14 Dec): the amount, its preset as the
+ *  placeholder, and Get cash or Give cash; the other counts: amount, time left, Give cash. */
+function CashPlan({ cash, members, bring }) {
   const [period, setPeriod] = useState('week');
   const offers = useUnionOffers().data || [];
   const room = useBringRoom().data || 0;
   const { tx, post } = usePost();
-  const [ask, setAsk] = useState(false);
+  const me = useNilaSigner()?.stellarAddress;
+  // 14 Dec: an ask not yet accepted can be cancelled from its row.
+  const cancel = (o) => tx.run({ label: `Cancel the ask for ${inr(o.inr)}`, rows: [['Amount', inr(o.inr)]],
+    contractName: 'fx_pool', fn: 'cancel_offer', args: [sv.address(me), sv.u64(o.id)], invalidate: [['stellar', 'offers']] });
+  const [ask, setAsk] = useState(null);   // { kind, amount } while its confirm shows
+  const [typed, setTyped] = useState({});
+  const [active, setActive] = useState(null);   // the row whose amount was tapped: it shows − and +   // each row's amount as typed; empty = its preset, shown as the placeholder
+  const [note, setNote] = useState('');
   const here = useRef(null);
   useEffect(() => { if (bring != null) setTimeout(() => here.current?.scrollIntoView({ block: 'center' }), 450); }, [bring]);
+  if (tx.status !== 'idle') {
+    return createPortal(<TxScreens tx={tx} onRetry={() => tx.retry()}
+      onClose={() => { const ok = tx.status === 'success'; tx.reset(); setTyped({}); if (ok) window.location.hash = '#/assets'; }} />, document.body);
+  }
   const now = Date.now() / 1000;
   const end = periodEnd(period);
-  const need = (members || []).reduce((t, m) => t + (m.shareList || []).filter((x) => ['ready', 'early'].includes(x.state) && x.cash > 0
-    && !(x.final && x.final < now) && ahead(x) < end).reduce((u, x) => u + x.cash, 0), 0);
-  const asked = offers.filter((o) => o.kind === BRING && o.state <= 1).reduce((t, o) => t + o.inr, 0);
-  const short = Math.max(0, Math.ceil(need - cash.atHand));
-  const a = Math.max(0, Math.min(short - asked, Math.floor(room) - asked));
+  // Each crop cash due by then, when its window opens (soonest first).
+  const dues = (members || []).flatMap((m) => (m.shareList || []).filter((x) => ['ready', 'early'].includes(x.state) && x.cash > 0
+    && !(x.final && x.final < now) && ahead(x) < end).map((x) => ({ t: ahead(x), cash: x.cash }))).sort((a, b) => a.t - b.t);
+  const need = dues.reduce((u, x) => u + x.cash, 0);
+  const open = (k) => offers.filter((o) => o.kind === k && o.state <= 1).reduce((u, o) => u + o.inr, 0);
+  const askedIn = open(BRING);
+  const askedOut = open(COLLECT);
+  const short = Math.max(0, Math.ceil(need - cash.atHand - askedIn));
+  const spare = Math.max(0, Math.floor(cash.atHand - need - askedOut));
+  const inMax = Math.max(0, Math.floor(room) - askedIn);
+  const outMax = Math.max(0, Math.floor(cash.atHand - askedOut));
+  const kind = short > 0 ? BRING : spare > 0 ? COLLECT : null;   // BRING is 0: test against null
+  const moves = kind !== null;
+  // 14 Dec: the placeholder is the whole shortfall; what the union's USDC can pay is checked at the tap (info bar).
+  const suggested = kind === BRING ? short : spare;
   const name = PERIODS.find(([k]) => k === period)[1];
-  if (tx.status !== 'idle') return createPortal(<TxScreens tx={tx} onClose={() => tx.reset()} onRetry={() => tx.retry()} />, document.body);
+  // 14 Dec (executive decision): each open ask a row in its table (bring / collect), in the Agreements sort's tint, with
+  // Cancel while no partner has accepted it.
+  const asked = (k) => offers.filter((o) => o.kind === k && o.state <= 1);
+  const askRow = (o) => (
+    <div key={`ask-${o.id}`} style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 44 }}>
+      <span style={{ fontWeight: 700, flex: 1, minWidth: 0, height: 44, display: 'flex', alignItems: 'center', padding: '0 12px', boxSizing: 'border-box',
+        background: TONE.ok, borderRadius: R.button }}>{inr(o.inr)}</span>
+      <span style={{ width: USE_W, flexShrink: 0, textAlign: 'right', fontSize: 14 }}>{o.state === 1 ? 'Accepted' : 'Asked'}</span>
+      {o.state === 0 ? <button type="button" disabled={!tx.ready || !me} onClick={() => cancel(o)} style={{ ...tableBtn, width: BTN_W, height: 44, padding: 0 }}>Cancel</button>
+        : <span style={{ width: BTN_W, flexShrink: 0 }} />}
+    </div>
+  );
+  const go = (k, a) => {
+    if (a <= 0) return;
+    if (k === BRING && a > inMax) { setNote(inMax > 0 ? `At most ${inr(inMax)}: what the union's USDC can pay partners.` : 'The union has no USDC to pay partners for cash.'); return; }
+    if (k === COLLECT && a > outMax) { setNote(`At most ${inr(outMax)}: the cash at the office.`); return; }
+    setNote(''); setAsk({ kind: k, amount: a });
+  };
+  // The cash counts, oldest first, matched to the crop cash due (soonest first); one row per day they are due.
+  const counts = [...cash.escrows.filter((x) => x.remaining > 0)].sort((a, b) => a.expires - b.expires);
+  const left = dues.map((d) => ({ ...d }));
+  const days = [];
+  for (const x of counts) {
+    let kept = 0; let late = false;
+    for (const d of left) {
+      if (kept >= x.remaining) break;
+      const take = Math.min(d.cash, x.remaining - kept);
+      if (take > 0) { kept += take; d.cash -= take; if (d.t > x.expires) late = true; }
+    }
+    const day = x.expires > now ? new Date(x.expires * 1000).toDateString() : 'past';
+    const p = days.find((y) => y.day === day);
+    if (p) Object.assign(p, { remaining: p.remaining + x.remaining, kept: p.kept + kept, late: p.late || late });
+    else days.push({ day, expires: x.expires, remaining: x.remaining, kept, late });
+  }
+  const field = { flex: 1, minWidth: 0, height: 36, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: FONT,
+    fontSize: 14, fontWeight: 700, padding: '0 12px', outline: 'none', boxSizing: 'border-box' };
+  const wide = { ...tableBtn, width: 'auto', padding: '0 16px' };
+  const rowBtn = { display: 'flex', alignItems: 'center', gap: 12, minHeight: 36, border: 0, background: 'none', padding: 0, color: C.text,
+    fontFamily: FONT, fontSize: 14, textAlign: 'left', cursor: 'pointer', width: '100%' };
+  // 14 Dec: each row is its amount (its preset as the placeholder; a typed amount replaces it) and Get cash or Give cash.
+  // Tapped, the amount gets − and + beside it, as the app's amount field (Stepper), ₹100 a step.
+  const edit = (key, k, preset, middle = null) => {
+    const v = typed[key] ?? '';
+    const a = v === '' ? preset : Math.floor(Number(v) || 0);
+    const on = active === key;
+    const set = (n) => { setTyped({ ...typed, [key]: String(Math.max(0, n)) }); setNote(''); };
+    const step = { width: 44, height: 44, flexShrink: 0, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: FONT,
+      fontSize: 18, fontWeight: 700, lineHeight: 1, cursor: 'pointer' };
+    return (
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        {on && <button type="button" aria-label="Less" style={step} onClick={() => set(a - 100)}>−</button>}
+        <input type="number" inputMode="numeric" min="0" value={v} aria-label={`Amount (₹) to ${k === BRING ? 'get' : 'give'}`} placeholder={inr(preset)}
+          onFocus={() => setActive(key)} onChange={(ev) => { setTyped({ ...typed, [key]: ev.target.value }); setNote(''); }}
+          style={{ ...field, height: 44, textAlign: on ? 'center' : 'left' }} />
+        {on && <button type="button" aria-label="More" style={step} onClick={() => set(a + 100)}>+</button>}
+        {!on && middle}
+        <button type="button" disabled={!tx.ready || a <= 0} onClick={() => go(k, a)} style={{ ...wide, height: 44, width: BTN_W, padding: 0, opacity: a > 0 ? 1 : 0.5 }}>
+          {k === BRING ? 'Get cash' : 'Give cash'}</button>
+      </div>
+    );
+  };
   return (
     <>
       <div style={rows}>
         <div style={rowS}>
-          <button type="button" onClick={() => setPeriod((p) => PERIODS[(PERIODS.findIndex(([k]) => k === p) + 1) % PERIODS.length][0])}
-            aria-label={`Cash needed by ${name}; tap for another day`}
+          <button type="button" onClick={() => setPeriod((q) => PERIODS[(PERIODS.findIndex(([k]) => k === q) + 1) % PERIODS.length][0])}
+            aria-label={`Crop cash due by ${name}; tap for another day`}
             style={{ border: 0, background: 'none', padding: 0, color: C.muted, fontFamily: FONT, fontSize: 'inherit', cursor: 'pointer', textAlign: 'left' }}>
-            Cash needed by <span style={{ color: C.text, fontWeight: 700, textDecoration: 'underline' }}>{name}</span>
+            Crop cash due by <span style={{ color: C.text, fontWeight: 700, textDecoration: 'underline' }}>{name}</span>
           </button>
           <span style={{ fontWeight: 700 }}>{members ? inr(need) : '…'}</span>
         </div>
       </div>
-      {short > 0 && (
+      {/* 14 Dec: a subtitle, as the cash counts', in place of the red Short line and the text under the row. */}
+      {(moves || asked(BRING).length > 0) && (
+        <div ref={here} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <SubHead white>{kind === COLLECT ? 'Ask partners to take cash' : 'Ask partners to bring cash'}</SubHead>
+          {moves && edit('verdict', kind, suggested)}
+          {asked(BRING).map(askRow)}
+        </div>
+      )}
+      {/* 14 Dec: the cash counts as a table, Amount | Use within | Give cash; only the first (closest to its date) has
+          the amount field. */}
+      {(days.length > 0 || asked(COLLECT).length > 0) && (
         <>
-          <SubHead>Brings needed</SubHead>
-          <div ref={here} style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 40 }}>
-            <span style={{ fontWeight: 700, flex: 1 }}>{a > 0 ? inr(a) : asked > 0 ? `${inr(asked)} asked` : '₹0'}</span>
-            <span style={{ color: C.muted }}>{dayOf(end)}</span>
-            {a > 0 && (
-              <button type="button" disabled={!tx.ready} onClick={() => setAsk(true)} style={tableBtn}>Bring</button>
-            )}
+          <SubHead white>Ask partners to collect cash</SubHead>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: C.muted, fontSize: 13, fontWeight: 600 }}>
+            <span style={{ flex: 1 }}>Amount</span>
+            <span style={{ width: USE_W, textAlign: 'right', whiteSpace: 'nowrap' }}>Use within</span>
+            <span style={{ width: BTN_W }} />
           </div>
         </>
       )}
-      {ask && (
-        <ConfirmCard title={`Ask an LP to bring ${inr(a)}?`} ok="Ask an LP" onCancel={() => setAsk(false)} onOk={() => { setAsk(false); post(BRING, a); }}>
-          <span style={{ color: C.muted }}>An LP brings the cash to the office and is paid in USDC.</span>
-        </ConfirmCard>
-      )}
-    </>
-  );
-}
-
-// Ready to pick up row backgrounds (11 Dec): covered by the cash at the office / by the brings asked / not covered.
-// Nila tokens (nila-design tokens.json): accent, gold, coral, as a tint.
-const TONE = { ok: `${C.accent}59`, soon: `${C.gold}66`, short: `${C.coral}66` };
-
-// When each member was last messaged from this phone (11 Dec): key → { at, how }, kept on the phone only.
-const SENT_KEY = 'nila.readyNotice.sent';
-const readSent = () => { try { return JSON.parse(localStorage.getItem(SENT_KEY)) || {}; } catch { return {}; } };
-
-/** Ready to pick up (11 Dec): every crop agreement whose draw window is open and not taken up, one row per member
- *  (her agreements added up), a dot per agreement in its crop's colour; a tap opens the member (G2). The Send SMS chip
- *  gives each row a circle to tick and a Send at the top right: the node texts a member whose number it holds, else
- *  sends a notification to her phone if she has them on (it cannot see whether it shows); a member it can reach
- *  neither way has a grey circle. */
-function ReadyList({ members, api, cash }) {
-  const book = useContactBook().data;
-  const [order, setOrder] = useState('');   // '': as the members list; 'most': small amounts first; 'first': earliest window first
-  const offers = useUnionOffers().data || [];
-  const asked = offers.filter((o) => o.kind === BRING && o.state <= 1).reduce((t, o) => t + o.inr, 0);
-  const catalogue = useCropCatalogue().data?.crops;
-  const [picking, setPicking] = useState(false);
-  const [picked, setPicked] = useState({});
-  const [reach, setReach] = useState(null);   // key → { how: 'sms' | 'push' | '', text }
-  const [confirm, setConfirm] = useState(false);
-  // The pick-up day and time (11 Dec, executive decision): set on the confirm, tomorrow 10:00 to start.
-  const [when, setWhen] = useState(() => { const d = new Date(Date.now() + 86400e3); d.setHours(10, 0, 0, 0);
-    return new Date(d.getTime() - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16); });
-  // The message's language (11 Dec): the phone's second language (Settings → Crop names) to start, or English.
-  const [cropLang] = useCropLang();
-  const second = LANGS.find(([k]) => k === cropLang && k !== 'off');
-  const [lang, setLang] = useState(second ? second[0] : 'en');
-  const whenText = lang === 'ta' && when ? new Date(when).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : when ? new Date(when).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
-  const [sentAt, setSentAt] = useState(readSent);
-  const [sending, setSending] = useState(false);
-  const [note, setNote] = useState('');
-  const now = Date.now() / 1000;
-  const colourOf = (x) => x.colour || catalogue?.find((c) => c.key === x.crop || c.name?.toLowerCase() === String(x.name || x.crop).toLowerCase())?.colour || C.accent;
-  const list = (members || []).map((m) => ({ m, xs: (m.shareList || []).filter((x) => x.state === 'ready' && x.cash > 0 && !(x.final && x.final < now)) }))
-    .filter((r) => r.xs.length)
-    .map((r) => ({ ...r, total: r.xs.reduce((t, x) => t + x.cash, 0), first: Math.min(...r.xs.map(ahead)),
-      last: Math.min(...r.xs.map((x) => Number(x.final) || Infinity)) }))
-    .sort((p, q) => (order === 'most' ? p.total - q.total : order === 'first' ? p.first - q.first : 0));
-  // 11 Dec (executive decision): added up from the top, green while the cash at the office covers it, orange while
-  // the brings asked from LPs cover the rest, red beyond.
-  let run = 0;
-  for (const r of list) { run += r.total; r.tone = run <= cash.atHand ? 'ok' : run <= cash.atHand + asked ? 'soon' : 'short'; }
-  // 11 Dec (executive decision): the number in the leader's contact book goes with the request, so a member the node
-  // has no number for still gets an SMS; the node uses it for this message only and stores nothing.
-  const item = (r) => ({ phone: (r.m.address && book?.names.get(r.m.address)?.phone) || '', account: r.m.address || '', title_id: r.m.titleId != null ? Number(r.m.titleId) : null, amount: Math.floor(r.total),
-    by: Number.isFinite(r.last) ? new Date(r.last * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '' });
-  const keyOf = (it) => `${it.account}|${it.title_id}`;
-  const openPick = async () => {
-    setPicking(true); setNote(''); setPicked({});
-    try {
-      const r = await api.readyNotice(list.map(item));
-      setReach(Object.fromEntries(r.items.map((x) => [keyOf(x), x])));
-      if (!r.items.some((x) => x.how)) setNote('None of these members can get an SMS or an app notification.');
-    } catch { setReach({}); setNote('Could not check who can get a message. Try again.'); }
-  };
-  const send = async () => {
-    const items = list.filter((r) => picked[r.m.key]).map(item);
-    setSending(true); setNote('');
-    try {
-      const r = await api.readyNotice(items, true, whenText, lang);
-      const byKey = Object.fromEntries(list.map((x) => [keyOf(item(x)), x.m.key]));
-      const next = { ...readSent() };
-      for (const x of r.items) if (x.sent && byKey[keyOf(x)]) next[byKey[keyOf(x)]] = { at: Date.now(), how: x.how };
-      try { localStorage.setItem(SENT_KEY, JSON.stringify(next)); } catch { /* shown this time only */ }
-      setSentAt(next);
-      const sms = r.items.filter((x) => x.sent && x.how === 'sms').length;
-      const push = r.items.filter((x) => x.sent && x.how === 'push').length;
-      const failed = r.items.length - sms - push;
-      setNote([sms && `${sms} SMS sent`, push && `${push} notification${push > 1 ? 's' : ''} sent`, failed && `${failed} not sent`].filter(Boolean).join(', ') + '.');
-      setPicking(false); setPicked({});
-    } catch { setNote('Not sent. Try again.'); }
-    setSending(false);
-  };
-  if (!list.length) return null;
-  // The dots, last column (11 Dec): a grid two wide, so four dots show as two over two; one width for every row.
-  const dotsW = Math.min(2, Math.max(...list.map((r) => r.xs.length))) * 14 - 4;
-  const count = Object.values(picked).filter(Boolean).length;
-  const chip = (on) => ({ height: 32, padding: '0 14px', borderRadius: R.round, border: 0, background: on ? C.accent : C.raised, color: on ? C.ink : C.text,
-    fontFamily: FONT, fontSize: 14, fontWeight: 700, cursor: 'pointer' });
-  return (
-    <>
-      <span style={divider} />
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 32, marginTop: -2 }}>
-        <span style={{ flex: 1, color: C.muted, fontSize: 14, fontWeight: 700 }}>Ready to pick up</span>
-        {picking ? (
-          <>
-            <button type="button" disabled={!count || sending} onClick={() => setConfirm(true)} style={{ ...chip(true), opacity: !count || sending ? 0.5 : 1 }}>{sending ? 'Sending…' : 'Confirm'}</button>
-            <button type="button" aria-label="Close" onClick={() => { setPicking(false); setPicked({}); setNote(''); }}
-              style={{ ...chip(false), width: 32, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
-            </button>
-          </>
-        ) : <button type="button" onClick={openPick} style={chip(false)}>Message members</button>}
-      </div>
-      {picking && !note && <InfoFooter text="Tick who to message. We send an SMS or an app notification to each member you select." />}
-      {confirm && (() => {
-        const sel = list.filter((r) => picked[r.m.key]).map((r) => reach?.[keyOf(item(r))] || {});
-        const sms = sel.filter((x) => x.how === 'sms').length;
-        const push = sel.filter((x) => x.how === 'push').length;
-        // The example as the node writes it (union_loans._ready_text), for the first member ticked.
-        const amt = list.find((r) => picked[r.m.key])?.total || 0;
-        const rs = Math.floor(amt).toLocaleString('en-IN');
-        const example = lang === 'ta'
-          ? `Nila: உங்கள் பயிர் பணம் ₹${rs} மற்றும் வவுச்சர்கள் தயாராக உள்ளன. ${whenText} அன்று சங்க அலுவலகத்தில் பெற்றுக்கொள்ளுங்கள்.`
-          : `Nila: your crop cash Rs ${rs} and your vouchers are ready. Pick them up at the union office on ${whenText}.`;
-        return (
-          <ConfirmCard title={`Message ${sel.length} member${sel.length > 1 ? 's' : ''}?`} ok="Send message" okDisabled={!when} onCancel={() => setConfirm(false)}
-            onOk={() => { setConfirm(false); send(); }}>
-            {second && (
-              <div style={{ display: 'flex', gap: 6 }}>
-                {[['en', 'English'], second].map(([k, t]) => (
-                  <button key={k} type="button" aria-pressed={lang === k} onClick={() => setLang(k)}
-                    style={{ height: 30, padding: '0 12px', borderRadius: R.round, fontFamily: FONT, fontSize: 14, fontWeight: 600, cursor: 'pointer',
-                      border: `1px solid ${lang === k ? C.muted : C.raised}`, background: lang === k ? C.raised : 'transparent', color: lang === k ? C.text : C.muted }}>{t}</button>
-                ))}
-              </div>
-            )}
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 6, color: C.muted }}>
-              <span>Pick up on</span>
-              <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)}
-                style={{ height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, colorScheme: 'dark', fontFamily: FONT, fontSize: 16, padding: '0 12px' }} />
-            </label>
-            <span style={{ color: C.muted }}>{[sms && `${sms} by SMS`, push && `${push} by notification (only shown if the phone has them on)`].filter(Boolean).join(', ')}. For example:</span>
-            <span style={{ background: C.raised, borderRadius: 12, padding: '10px 12px', lineHeight: 1.4 }}>{example}</span>
-          </ConfirmCard>
-        );
-      })()}
-      {note && <InfoFooter tone={/not|Could/.test(note) ? 'warn' : undefined} text={note} onClose={() => setNote('')} />}
-      {/* 11 Dec: a quiet sort line: small outlined chips, the chosen one filled grey. */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: C.muted, fontSize: 13 }}>
-        <span style={{ marginRight: 4 }}>Sort by</span>
-        {[['most', 'Most members'], ['first', 'Soonest']].map(([k, t]) => (
-          <button key={k} type="button" aria-pressed={order === k} onClick={() => setOrder((o) => (o === k ? '' : k))}
-            style={{ height: 26, padding: '0 10px', borderRadius: R.round, fontFamily: FONT, fontSize: 13, fontWeight: 600, cursor: 'pointer',
-              border: `1px solid ${order === k ? C.muted : C.raised}`, background: order === k ? C.raised : 'transparent', color: order === k ? C.text : C.muted }}>{t}</button>
-        ))}
-      </div>
-      <div style={{ display: 'flex', flexDirection: 'column' }}>
-        {list.map((r) => {
-          const { m, xs, total } = r;
-          const how = reach?.[keyOf(item(r))]?.how;
-          const can = !!how;
-          const on = !!picked[m.key];
-          const dots = (
-            <span aria-label={xs.map((x) => x.name || x.crop).join(', ')} style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 10px)', gap: 4, width: dotsW, flexShrink: 0, justifyContent: 'end' }}>
-              {xs.map((x) => <span key={x.token} aria-hidden="true" style={{ width: 10, height: 10, borderRadius: R.round, background: colourOf(x), flexShrink: 0 }} />)}
-            </span>
+      <div style={{ ...rows, gap: 10 }}>
+        {asked(COLLECT).map(askRow)}
+        {days.map((x, i) => {
+          const warn = x.late && x.expires > now ? `Lend it by ${dayOf(x.expires + 1)} or give it to a cash partner; after that the treasury covers it.` : '';
+          const amt = Math.min(Math.floor(x.remaining), outMax);
+          const time = (
+            <button type="button" disabled={!warn} onClick={() => setNote(warn)}
+              style={{ width: USE_W, flexShrink: 0, textAlign: 'right', border: 0, background: 'none', padding: 0, fontFamily: FONT, fontSize: 14,
+                color: warn || x.expires - now < 86400 ? C.coral : C.text, cursor: warn ? 'pointer' : 'default' }}>
+              {x.expires > now ? within(x.expires, now) : 'Treasury covers it'}</button>
           );
-          const last = sentAt[m.key];
-          const name = (
-            <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{(m.address && book?.names.get(m.address)?.name) || m.label}</span>
-              {last && <span style={{ color: C.muted, fontSize: 13 }}>{last.how === 'sms' ? 'SMS' : 'Notification'} sent {new Date(last.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>}
-            </span>
-          );
-          const rowSt = { display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, color: C.text, textDecoration: 'none',
-            background: (order ? TONE[r.tone] : 'none'), borderRadius: R.button, padding: '0 10px', margin: '0 -10px 4px' };
-          if (picking) {
-            return (
-              <button key={m.key} type="button" disabled={!can} onClick={() => setPicked((p) => ({ ...p, [m.key]: !p[m.key] }))}
-                aria-pressed={on} aria-label={`${m.label}${can ? '' : ': no number and no notifications'}`}
-                style={{ ...rowS, ...rowSt, border: 0, background: (order ? TONE[r.tone] : 'none'), padding: '0 10px', fontFamily: FONT, fontSize: 'inherit', cursor: can ? 'pointer' : 'default', textAlign: 'left', width: '100%' }}>
-                <span aria-hidden="true" style={{ width: 20, height: 20, borderRadius: R.round, flexShrink: 0, boxSizing: 'border-box',
-                  border: `2px solid ${!reach ? C.raised : can ? (on ? C.accent : C.text) : C.raised}`, background: on ? C.accent : 'transparent' }} />
-                {name}
-                <span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{inr(total)}</span>
-                {dots}
-              </button>
-            );
-          }
+          const off = i > 0 && active === days[0].day;
+          if (i === 0 && x.expires > now) return <div key={x.day}>{edit(x.day, COLLECT, amt, time)}</div>;
           return (
-            <a key={m.key} href={m.route ? `#/members/${m.route}` : undefined} style={rowSt}>
-              {name}
-              <span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{inr(total)}</span>
-              {dots}
-            </a>
+            // 14 Dec: while the first count's amount is tapped the other rows are grey; a tap on one ends it.
+            <div key={x.day} onClickCapture={(ev) => { if (off) { ev.stopPropagation(); setActive(null); } }}
+              style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 44, opacity: off ? 0.4 : 1 }}>
+              <span style={{ fontWeight: 700, flex: 1, paddingLeft: 12 }}>{inr(x.remaining)}</span>
+              {time}
+              {x.expires > now ? <button type="button" disabled={!tx.ready || amt <= 0} onClick={() => go(COLLECT, amt)} style={{ ...wide, height: 44, width: BTN_W, padding: 0 }}>Give cash</button>
+                : <span style={{ width: BTN_W }} />}
+            </div>
           );
         })}
       </div>
-    </>
-  );
-}
-
-/** 11 Dec (executive decision): under Cash at the office, each cash count the office holds: its amount, its settle day
- *  (in hours on its last day) and Collect, which asks an LP to collect it after a confirm, then shows the request on
- *  Assets (its slide). */
-function CashCounts({ cash }) {
-  const { tx, post } = usePost();
-  const [ask, setAsk] = useState(null);   // the count to collect, while its confirm shows
-  const open = cash.escrows.filter((e) => e.remaining > 0);
-  if (tx.status !== 'idle') {
-    return createPortal(<TxScreens tx={tx} onRetry={() => tx.retry()}
-      onClose={() => { const ok = tx.status === 'success'; tx.reset(); if (ok) window.location.hash = '#/assets'; }} />, document.body);
-  }
-  if (!open.length) return null;
-  const now = Date.now() / 1000;
-  const when = (t) => (t - now < 86400 ? `in ${Math.max(1, Math.ceil((t - now) / 3600))} h`
-    : new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }));
-  return (
-    <>
-      <SubHead>Collects pending</SubHead>
-      <div style={rows}>
-        {open.map((e) => (
-          <div key={e.id} style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 40 }}>
-            <span style={{ fontWeight: 700, flex: 1 }}>{inr(e.remaining)}</span>
-            <span style={{ color: e.expires - now < 86400 ? C.coral : C.muted }}>{e.expires > now ? when(e.expires) : 'Treasury covers it'}</span>
-            {e.expires > now && (
-              <button type="button" onClick={() => setAsk(e)} style={tableBtn}>Collect</button>
-            )}
-          </div>
-        ))}
-      </div>
-      {ask && (
-        <ConfirmCard title={`Ask an LP to collect ${inr(ask.remaining)}?`} ok="Ask an LP" onCancel={() => setAsk(null)}
-          onOk={() => { const a = ask.remaining; setAsk(null); post(COLLECT, Math.floor(a)); }}>
-          <span style={{ color: C.muted }}>An LP collects the cash at the office and pays the union in USDC.</span>
+      {note && <InfoFooter text={note} onClose={() => setNote('')} />}
+      {ask && ask.kind === BRING && (
+        <ConfirmCard title={`Ask a cash partner to bring ${inr(ask.amount)}?`} ok="Ask" onCancel={() => setAsk(null)}
+          onOk={() => { const a = ask.amount; setAsk(null); post(BRING, a); }}>
+          <span style={{ color: C.muted }}>A cash partner brings the cash to the office and is paid in USDC.</span>
+        </ConfirmCard>
+      )}
+      {ask && ask.kind === COLLECT && (
+        <ConfirmCard title={`Ask a cash partner to take ${inr(ask.amount)}?`} ok="Ask" onCancel={() => setAsk(null)}
+          onOk={() => { const a = ask.amount; setAsk(null); post(COLLECT, a); }}>
+          <span style={{ color: C.muted }}>Ask the network to collect the cash if they hold enough digital cash.</span>
         </ConfirmCard>
       )}
     </>
@@ -566,7 +473,7 @@ export default function CashBoard({ settle, bring, onScanLp, tasks }) {
         <section style={{ ...card, padding: '18px 22px', gap: 4, alignItems: 'center', textAlign: 'center' }} aria-label="Union treasury">
           <div style={{ color: C.muted }}>Union treasury</div>
           <div style={{ fontSize: 32, lineHeight: 1.2, fontWeight: 700 }}>{inr(cash.treasury)}</div>
-          {/* The union's cut of open loans' interest (treasury + rainy-day fee, 1.77% on the demo union): small, so in paise. */}
+          {/* The union's cut of open loans' interest (treasury + rainy-day fee, 1.77% a year of the loan, 14 Dec): in paise when small. */}
           <div style={{ color: C.muted }}>+ {book ? (book.earningsPending < 10 ? `₹${book.earningsPending.toFixed(2)}` : inr(book.earningsPending)) : '…'} earnings pending</div>
           <Chip book={book} api={api} onFound={() => bookQ.refetch()} />
           {bookQ.isError && <p style={{ color: C.coral, fontSize: 13, margin: 0 }}>The agreement list could not be read: {bookQ.error.message}</p>}
@@ -613,9 +520,7 @@ export default function CashBoard({ settle, bring, onScanLp, tasks }) {
           <div style={rows}>
             <Row k="Cash at the office" v={inr(cash.atHand)} />
           </div>
-          <CashNeeded cash={cash} members={members.data} bring={bring} />
-          <CashCounts cash={cash} />
-          <ReadyList members={members.data} api={api} cash={cash} />
+          <CashPlan cash={cash} members={members.data} bring={bring} />
         </section>
         {tasks}
       </div>

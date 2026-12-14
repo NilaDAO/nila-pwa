@@ -12,6 +12,9 @@ import { useTitleName } from '../plan/hooks';
 import { useMyLand } from '../loan/MyShares';
 import { C, FONT, R, SHADOW } from './tokens';
 import { LANGS, useCropLang } from '../plan/cropNames';
+import { InfoFooter } from '../plan/ActivePlan';
+import { borderClient } from '../border/api';
+import { setOwnLandOff, useOwnLandOff } from './ownLand';
 
 export const short = (a) => (a ? `${a.slice(0, 4)}...${a.slice(-4)}` : '…');
 
@@ -128,12 +131,13 @@ export function useUnionInfo() {
 
 /** "Your credit union": the union's Stellar address, representative and name; `extra` for the leader's identity row.
  *  DESIGN GAP: Change union has no flow (one union today), shown disabled. */
-export function UnionCard({ extra }) {
+export function UnionCard({ extra, top }) {
   const { data: cfg } = useStellarConfig();
   const u = useUnionInfo();
   return (
     <Card title="Your credit union">
       <Row k="Union address" v={<CopyChip label="Copy union address" value={u.stellar || cfg?.union} />} />
+      {top}
       <Row k="Representative" v={u.rep || '—'} />
       <Row k="Union" v={u.name || '—'} />
       {extra}
@@ -179,15 +183,50 @@ const checkUpdate = async () => {
 };
 
 /** "Account". DESIGN GAP: the app has one theme (dark), so Theme shows Dark and does not change. */
-export function AccountCard() {
+/** "I farm land myself" (12 Dec, executive decision; leaders only): off removes the Crop plan tab and deletes her
+ *  pending border job on the node, so she leaves every leader's Joining list; disabled once she holds a title. */
+function OwnLandRow({ hasTitle }) {
+  const s = useNilaSigner();
+  const off = useOwnLandOff(s?.stellarAddress);
+  const [ask, setAsk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const turnOff = async () => {
+    setAsk(false); setBusy(true); setNote('');
+    try {
+      const border = borderClient(s);
+      const job = await border.mine();
+      if (job?.id && !['minting', 'minted', 'failed', 'deleted'].includes(job.status)) await border.deleteJob(job.id);
+      setOwnLandOff(s?.stellarAddress, true);
+    } catch { setNote('Could not remove the pending land title. Try again.'); }
+    setBusy(false);
+  };
+  return (
+    <>
+      {/* 12 Dec: as the card's other rows (muted name, value right). */}
+      <Row k="I farm land myself" v={<Switch label="I farm land myself" on={hasTitle || !off} disabled={hasTitle || busy}
+        onClick={hasTitle || busy ? undefined : off ? () => setOwnLandOff(s?.stellarAddress, false) : () => setAsk(true)} />} />
+      {ask && (
+        <ConfirmCard title="Stop farming land yourself?" ok="Accept" onCancel={() => setAsk(false)} onOk={turnOff}>
+          <span style={{ color: C.muted }}>Any pending land title will be removed.</span>
+        </ConfirmCard>
+      )}
+      {note && <InfoFooter tone="warn" text={note} onClose={() => setNote('')} />}
+    </>
+  );
+}
+
+export function AccountCard({ leader }) {
   const s = useNilaSigner();
   const { data: cfg } = useStellarConfig();
   const init = useInit();
   const { landId, onPolygon, stellarTitle } = useMyLand();
   const farm = useTitleName(landId, onPolygon, stellarTitle);
+  const ownOff = useOwnLandOff(s?.stellarAddress) && !!leader && landId == null;   // 12 Dec: no farm name then
   return (
     <Card title="Account">
-      <Row k="Farm name" v={farm || '—'} />
+      {leader && <OwnLandRow hasTitle={landId != null} />}
+      {!ownOff && <Row k="Farm name" v={farm || '—'} />}
       <Row k="Currency" v="INR" />
       <Row k="Theme" v={<Chip>Dark</Chip>} />
       <CropLangRow />

@@ -3,6 +3,7 @@
 // state picks the board: drawing → L2a (#retry-fN when a field is drawn again), ready → L2, a field → L3, every
 // field accepted or left out → L4 (mint). Data: the node's border job (O16). DESIGN GAP: no member names in the
 // app (the farm name or a short address stands in).
+import { goBack } from '../shell/goBack';
 import { cloneElement, useCallback, useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { C, FONT, R } from '../shell/tokens';
@@ -437,9 +438,9 @@ export default function LeaderBorder({ id, field, go }) {
   if (field === 'add' && ['drawing', 'ready'].includes(job.status)) return <AddPoints job={job} onDone={toPlan} />;
   // One field drawn again (26 Oct): the others stay on L2 to check meanwhile; L2a only while no field has shapes yet.
   const drawingN = (n) => job.fields.some((f) => f.n === n && f.state === 'drawing');
-  if (job.status === 'drawing' && !job.fields.some((f) => f.shapes?.length)) return <Fetch job={job} onBack={toTasks} onAdd={toAdd} />;
+  if (job.status === 'drawing' && !job.fields.some((f) => f.shapes?.length)) return <Fetch job={job} onBack={() => goBack('tasks')} onAdd={toAdd} />;
   if (field && field !== 'add' && !drawingN(Number(field)) && !['minting', 'minted'].includes(job.status)) return <Check key={`${field}:${job.updated}`} job={job} n={Number(field)} onDone={toPlan} onBack={toPlan} onField={toField} />;
   const allDone = job.status !== 'drawing' && job.fields.every((f) => DONE.includes(f.state)) && job.fields.some((f) => f.state === 'accepted');
-  if (allDone || ['minting', 'minted'].includes(job.status)) return <Done job={job} onField={toField} onBack={toTasks} onAdd={toAdd} />;
-  return <Plan job={job} onField={toField} onBack={toTasks} onAdd={toAdd} />;
+  if (allDone || ['minting', 'minted'].includes(job.status)) return <Done job={job} onField={toField} onBack={() => goBack('tasks')} onAdd={toAdd} />;
+  return <Plan job={job} onField={toField} onBack={() => goBack('tasks')} onAdd={toAdd} />;
 }

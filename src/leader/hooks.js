@@ -82,8 +82,9 @@ export function useUnionBook(api) {
       const open = rows.filter(Boolean);
       const feeBp = Number(uc?.treasury_fee_bp ?? 0) + Number(uc?.rainy_fee_bp ?? 0);
       const interestPending = open.reduce((t, r) => t + r.interest, 0);
-      // The union's cut of interest as fund_core pays it (distribute_interest: interest × fee_bp / 10,000).
-      const earningsPending = open.reduce((t, r) => t + (r.interest * feeBp) / 10_000, 0);
+      // The union's cut as fund_core pays it after its 14 Dec upgrade (distribute_interest, as on Polygon): a share of
+      // the loan, interest × fee_bp / the loan's rate; none when the rate is not above the fees.
+      const earningsPending = open.reduce((t, r) => t + (r.rateBp > feeBp ? (r.interest * feeBp) / r.rateBp : 0), 0);
       const listed = open.reduce((t, r) => t + r.outstanding + r.voucherOut, 0);   // cash and voucher parts, as total_borrows
       const chain = n(junior?.total_borrows);
       const contributions = n(junior?.cash) + n(junior?.total_borrows);

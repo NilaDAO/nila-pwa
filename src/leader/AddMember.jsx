@@ -9,6 +9,7 @@
 // phone, the app link by SMS, then the field points on the leader's phone (tasks/member/qr/points); the node mints her
 // title to a holding address, and her account joins at a later scan of her QR on G2. DESIGN GAPs: the leader's own name is not on Stellar, so the
 // link names the union's representative (R9's union list); the hooks' names are the design's proposal (Q53).
+import { goBack } from '../shell/goBack';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNilaSigner } from '../wallet/signer';
@@ -156,7 +157,7 @@ export default function AddMember({ id, go }) {
   }
   return (
     <MapCard style={{ padding: '0 8px 24px', fontFamily: FONT, color: C.text, display: 'flex', flexDirection: 'column', gap: 24 }}
-      header={{ title: 'Add a member', onBack: () => go('tasks'), onSettings: () => go('settings') }}>
+      header={{ title: 'Add a member', onBack: () => goBack('tasks'), onSettings: () => go('settings') }}>
       {id === 'qr' ? <ScannedQr go={go} /> : id ? <Sent id={id} go={go} /> : (
         <>
           <Card title="Member">
@@ -268,7 +269,7 @@ export function SmsMember({ id, go }) {
   const last4 = String(m.phone || '').slice(-4);
   return (
     <MapCard style={{ padding: '0 8px 24px', fontFamily: FONT, color: C.text, display: 'flex', flexDirection: 'column', gap: 24 }}
-      header={{ title: 'Add a member', onBack: () => go('tasks') }}>
+      header={{ title: 'Add a member', onBack: () => goBack('tasks') }}>
       <Card title="Code from the member">
         {m.device ? (
           <>

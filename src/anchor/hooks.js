@@ -106,6 +106,34 @@ export function useLpQuote(kind, inr, on = true) {
   });
 }
 
+/** The same offer taken up in nIN (fx_pool.accept_nin, 14 Dec): the LP's nIN position as a USDC position at one rupee a
+ *  nIN, as the contract works it out: the opposite position closes first at 2% (1% a leg), the rest opens free.
+ *  `nin` = what the LP gets (Bring) or pays (Collect); `have` = the nIN in its wallet. */
+export function useNinQuote(kind, inr, on = true) {
+  const s = useNilaSigner();
+  const { data: cfg } = useStellarConfig();
+  const me = s?.stellarAddress;
+  return useQuery({
+    queryKey: ['stellar', 'ninQuote', me, kind, inr], enabled: on && kind != null && !!cfg?.contracts?.fx_pool && !!me && inr > 0, staleTime: 30_000,
+    queryFn: async () => {
+      const [pos, bp, have] = await Promise.all([
+        readContract(cfg, 'fx_pool', 'nin_position', [sv.address(cfg.union), sv.address(me)]),
+        readContract(cfg, 'fx_pool', 'lp_fee', []),
+        readContract(cfg, 'nin', 'balance', [sv.address(me)]).catch(() => 0),
+      ]);
+      const p = Number(pos) / U; const fbp = 2 * Number(bp); const whole = (x) => Math.floor(x);
+      let close; let fee;
+      if (kind === 1) {   // Collect
+        const b = Math.max(p, 0); fee = whole(inr * fbp / (10_000 + fbp));
+        if (inr - fee <= b) close = inr - fee; else { close = b; fee = Math.min(whole(b * fbp / 10_000), inr - b); }
+        return { nin: inr - fee, fee, have: Number(have) / U };
+      }
+      close = Math.min(inr, Math.max(-p, 0)); fee = whole(close * fbp / 10_000);
+      return { nin: inr, fee, have: Number(have) / U };
+    },
+  });
+}
+
 /** Rupees a Bring can be served for now (31 Oct): the union's own USDC and the USDC held for LPs' Collect positions, at
  *  fx_pool's rate. The most an automatic Bring asks for. */
 export function useBringRoom() {

@@ -83,11 +83,16 @@ export function planClient(signer) {
     mintList: (planId) => call('GET', `/plan/${planId}/mint`),
     gas: (planId) => call('POST', `/plan/${planId}/gas`, {}),
     // P6 / O13: the 8 machine photos of L13 → their hash for machinery.register_machine.
-    machinePhotos: (photos) => call('POST', '/machines/photos', { photos }),
+    // Plan 058: machine work by code (the owner's side): the member by number, the code SMS, the code back, his signature.
+    claimCode: (body) => call('POST', '/machines/claim-code', body),
+    claimCheck: (member, code) => call('POST', '/machines/claim-check', { member, code }),
+    claimSign: (member, signature) => call('POST', '/machines/claim-sign', { member, signature }),
+    memberByPhone: (machineId, phone) => call('POST', '/machines/member-by-phone', { machine_id: machineId, phone }),
+    machinePhotos: (photos, agreementHash = '') => call('POST', '/machines/photos', { photos, agreement_hash: agreementHash }),
     // P10 / O15: the union's loan list (the async list) and C2's event search, one window per tap.
     unionLoans: () => call('GET', '/stellar/union/loans'),
     unionTitles: () => call('GET', '/stellar/union/titles'),
-    readyNotice: (items, send = false, at = '', lang = 'en') => call('POST', '/stellar/union/ready-notice', { items, send, at, lang }),
+    readyNotice: (items, send = false, at = '', lang = 'en', text = '') => call('POST', '/stellar/union/ready-notice', { items, send, at, lang, text }),
     // G2 Remove member (28 Oct): the node burns the member's Stellar title (no crop agreements, no investment).
     removeMember: (titleId) => call('POST', '/stellar/union/remove', { title_id: Number(titleId) }),
     // 13 Nov: a member whose title was burned (smartphone or keypad) leaves the members list for good.
