@@ -273,7 +273,7 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
         {/* 14 Dec: the steps still to do as unticked rows (no disabled button); the choice shows once all are ticked. */}
         {[['Take all 8 photos', taken >= 8], ['Photograph the serial number', !!serial], ['Photograph the signed agreement', !!paper]].map(([t, done]) => (
           <span key={t} style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 14, lineHeight: 1.5, color: done ? C.text : C.muted }}>
-            {done ? <CheckMark color={C.gold} /> : <span aria-hidden="true" style={{ width: 16, height: 16, borderRadius: R.round, border: `1.5px solid ${C.muted}`, boxSizing: 'border-box', flexShrink: 0 }} />}{t}</span>
+            {done ? <CheckMark color={C.gold} /> : <span aria-hidden="true" style={{ width: 20, height: 20, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><span style={{ width: 16, height: 16, borderRadius: R.round, border: `1.5px solid ${C.muted}`, boxSizing: 'border-box' }} /></span>}{t}</span>
         ))}
         {error && <span style={{ ...sub, color: C.coral }}>{error}</span>}
         {/* The owner (executive decision 22 Oct): a union machine is registered to the leader herself (her app holds
