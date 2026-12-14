@@ -155,13 +155,12 @@ export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
   const second = LANGS.find(([k]) => k === cropLang && k !== 'off');
   const [lang, setLang] = useState(second ? second[0] : 'en');
   const [draft, setDraft] = useState(null);   // 14 Dec: the message as the leader edits it; null = the template's (or empty)
-  const [tpl, setTpl] = useState('');   // 14 Dec: '' (empty), 'take' (take cash) or 'repay'
+  const [tpl, setTpl] = useState('');
+  const [example, setExample] = useState(false);   // 14 Dec: the box shows what the first member ticked gets   // 14 Dec: '' (empty), 'take' (take cash) or 'repay'
   const whenText = lang === 'ta' && when ? new Date(when).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : when ? new Date(when).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
   const { titled, item, picking, picked, howOf, sending, note, setNote, close, send, count } = ready;
   const confirmCard = confirm && (() => {
     const sel = titled.filter((m) => picked[m.key]).map(howOf);
-    const sms = sel.filter((x) => x === 'sms').length;
-    const push = sel.filter((x) => x === 'push').length;
     // 14 Dec (executive decision): any message; {name} and {amount} filled in for each member by the node; two templates
     // to start from; what the first member ticked gets. Rs in English (GSM characters), ₹ in Tamil (Unicode anyway).
     const first = titled.find((m) => picked[m.key]);
@@ -178,10 +177,10 @@ export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
     };
     const text = draft ?? TEMPLATES[tpl] ?? '';
     const filled = text.split('{name}').join(it0?.name || '').split('{amount}').join(lang === 'ta' ? `₹${rs}` : `Rs ${rs}`);
-    const insert = (k) => setDraft(`${text}${text && !text.endsWith(' ') ? ' ' : ''}{${k}}`);
+    const insert = (k) => !example && setDraft(`${text}${text && !text.endsWith(' ') ? ' ' : ''}{${k}}`);
     return (
-      <ConfirmCard title={`Message ${sel.length} member${sel.length > 1 ? 's' : ''}?`} ok="Send message" okDisabled={!text.trim()} onCancel={() => { setConfirm(false); setDraft(null); setTpl(''); }}
-        onOk={() => { setConfirm(false); setDraft(null); setTpl(''); send(whenText, lang, text); }}>
+      <ConfirmCard title={`Message ${sel.length} member${sel.length > 1 ? 's' : ''}?`} ok="Send message" okDisabled={!text.trim()} onCancel={() => { setConfirm(false); setDraft(null); setTpl(''); setExample(false); }}
+        onOk={() => { setConfirm(false); setDraft(null); setTpl(''); setExample(false); send(whenText, lang, text); }}>
         {second && (
           <div style={{ display: 'flex', gap: 6 }}>
             {[['en', 'English'], second].map(([k, t]) => (
@@ -203,10 +202,12 @@ export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
               style={{ height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, colorScheme: 'dark', fontFamily: FONT, fontSize: 16, padding: '0 12px' }} />
           </label>
         )}
-        <span style={{ color: C.muted }}>{[sms && `${sms} by SMS`, push && `${push} by notification (only shown if the phone has them on)`].filter(Boolean).join(', ')}.</span>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 6, color: C.muted }}>
-          <span>The message</span>
-          <textarea aria-label="The message" placeholder="Write the message" value={text} onChange={(e) => setDraft(e.target.value)} rows={4} maxLength={600}
+          <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>The message
+            {it0 && text.trim() && <button type="button" aria-pressed={example} onClick={(e) => { e.preventDefault(); setExample(!example); }}
+              style={{ ...pill(example), height: 26, padding: '0 10px', fontSize: 13 }}>Show example</button>}</span>
+          <textarea aria-label="The message" placeholder="Write the message" value={example && it0 ? filled : text} readOnly={example && !!it0}
+            onChange={(e) => setDraft(e.target.value)} rows={4} maxLength={600}
             style={{ background: C.raised, borderRadius: 12, border: 0, padding: '10px 12px', lineHeight: 1.4, color: C.text, fontFamily: FONT,
               fontSize: 16, resize: 'vertical', outline: 'none' }} />
           <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
@@ -216,12 +217,6 @@ export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
             <span>filled in for each member.</span>
           </span>
         </label>
-        {it0 && text.trim() && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <span style={{ color: C.muted }}>{it0.name || 'The first member'} gets:</span>
-            <span style={{ lineHeight: 1.4 }}>{filled}</span>
-          </div>
-        )}
       </ConfirmCard>
     );
   })();
