@@ -6,7 +6,8 @@
 // hold a land title in the union (the contract checks it).
 // 14 Dec (executive decision): the machine agreement before the registration, between Acres a week and the owner. The
 // leader prints the agreement (filled in; any time, no photos needed), the owner, driver and leader sign it on paper, then photographs
-// the signed paper; that photo stays on the phone (saved to it at the registration), only its hash goes to the node,
+// the signed paper and the machine's serial number plate; these photos stay on the phone (saved to it at the
+// registration), only their hash goes to the node,
 // and the hash on-chain covers the photos and the agreement (machines/photos.py v2). No agreement, no registration.
 // DESIGN GAPs: the owner is her wallet QR or her help QR (NILA:S:, only its account is read; no session
 // starts), scanned as the last step (no member names on the node; 22 Oct); no "Show QR to <owner>" step;
@@ -74,6 +75,9 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
   const [printed, setPrinted] = useState(false);
   const [paper, setPaper] = useState();   // the photo of the signed agreement: { content_type, data_b64, url }
   const [shootingPaper, setShootingPaper] = useState(false);
+  // 14 Dec (executive decision): the machine's serial number plate, part of the agreement; kept like the signed paper.
+  const [serial, setSerial] = useState();
+  const [shootingSerial, setShootingSerial] = useState(false);
   const unionInfo = useUnionInfo();
   const rate = useMemo(() => rates.data?.find((r) => r.type === type) || rates.data?.[0], [rates.data, type]);
   const taken = WALK.filter((l) => photos[l]).length;
@@ -109,6 +113,10 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
         'The owner operates the machine with a licensed driver, keeps it insured, and is responsible for the machine and its driver while working on members\' fields.'],
       signatures: ['Machine owner', 'Driver', 'Union leader', 'Witness'] });
   };
+  const onSerial = async (blob) => {
+    setShootingSerial(false);
+    try { setSerial(await shrink(blob)); } catch { setError('That photo could not be read. Take it again.'); }
+  };
   const onPaper = async (blob) => {
     setShootingPaper(false);
     try { setPaper(await shrink(blob)); } catch { setError('That photo could not be read. Take it again.'); }
@@ -118,10 +126,15 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
     setError(undefined); setBusy(true);
     try {
       await checkOwner(own);
-      const agreement = hex(await sha(bytesOf(paper.data_b64)));
+      // The agreement's hash covers the signed paper and the serial number plate: sha256(sha256(paper) || sha256(plate)).
+      const both = new Uint8Array(64);
+      both.set(await sha(bytesOf(paper.data_b64)), 0); both.set(await sha(bytesOf(serial.data_b64)), 32);
+      const agreement = hex(await sha(both));
       const { photos_hash: ph } = await api.machinePhotos(shots(), agreement);
       // The photo of the signed paper stays on this phone: saved to it, named by the machine's hash.
-      const a = document.createElement('a'); a.href = paper.url; a.download = `machine-agreement-${ph.slice(0, 12)}.jpg`; a.click();
+      const save = (url, name) => { const a = document.createElement('a'); a.href = url; a.download = name; a.click(); };
+      save(paper.url, `machine-agreement-${ph.slice(0, 12)}.jpg`);
+      save(serial.url, `machine-serial-${ph.slice(0, 12)}.jpg`);
       setBusy(false);
       await tx.run({
         label: 'Register a machine', rows: [['Machine', rate.name], ['Acres a week', `${hours} ac`], ['Owner', `${own.slice(0, 4)}…${own.slice(-4)}`]],
@@ -229,6 +242,18 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
       <Card label="Machine agreement" style={{ gap: 12 }}>
           <CardTitle>Machine agreement</CardTitle>
           <span style={sub}>Print the agreement; the owner, the driver and you sign it. Then photograph the signed paper: the photo stays on this phone, only its fingerprint is registered with the machine.</span>
+          {shootingSerial ? (
+            <>
+              <CameraView mode="photo" title="The serial number" onPhoto={onSerial} />
+              <button type="button" onClick={() => setShootingSerial(false)} style={{ border: 0, background: 'none', color: C.muted, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>Cancel</button>
+            </>
+          ) : (
+            <button type="button" onClick={() => setShootingSerial(true)}
+              style={{ ...{ height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+                ...(serial ? { height: 120, background: `linear-gradient(rgba(18,18,18,.45), rgba(18,18,18,.45)), center / cover url(${serial.url})`, color: C.accent } : {}) }}>
+              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z" /><circle cx="12" cy="13" r="3" /></svg>{serial ? 'Serial number photographed · retake' : 'Photograph the serial number'}</button>
+          )}
+          <span style={sub}>The serial number must be clearly visible in the photo.</span>
           <button type="button" onClick={printAgreement} style={{ ...{ height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}}>{printed ? 'Print again' : 'Print agreement'}</button>
           {printed && (shootingPaper ? (
             <>
@@ -249,9 +274,9 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
         {error && <span style={{ ...sub, color: C.coral }}>{error}</span>}
         {/* The owner (executive decision 22 Oct): a union machine is registered to the leader herself (her app holds
             and collects; she deposits the dues into the treasury); a member's machine to her scanned wallet. */}
-        {initialOwner || taken < 8 || !paper || busy ? (
-          <Primary disabled={!rate || taken < 8 || !paper || busy || !tx.ready || !api} onClick={() => register(initialOwner)}>
-            {taken < 8 ? 'Take all 8 photos' : !paper ? 'Photograph the signed agreement' : busy ? 'Sending the photos…' : 'Register the machine'}</Primary>
+        {initialOwner || taken < 8 || !paper || !serial || busy ? (
+          <Primary disabled={!rate || taken < 8 || !paper || !serial || busy || !tx.ready || !api} onClick={() => register(initialOwner)}>
+            {taken < 8 ? 'Take all 8 photos' : !serial ? 'Photograph the serial number' : !paper ? 'Photograph the signed agreement' : busy ? 'Sending the photos…' : 'Register the machine'}</Primary>
         ) : (
           <>
             <Primary disabled={!rate || !tx.ready || !api || !s?.stellarAddress} onClick={() => register(s.stellarAddress)}>Union machine: register to me</Primary>
