@@ -69,23 +69,23 @@ export function useLeaderSlides({ on = true, onSettle, onScanLp, onMachine }) {
     const bring = o.kind === 0;
     const here = o.state === 1;
     const steps = bring
-      ? [here ? `LP ${short(o.lp)} accepted: they bring ${inr(o.inr)} to the office.` : `An LP accepts it on their phone${o.expires < 4e9 ? ` (expires in ${expiresIn(o.expires, now)})` : ''}.`,
-        'Take the cash, then scan the LP\'s code.',
-        'The LP gets USDC: back from its position, or the union\'s, locked in the LP\'s wallet.']
-      : [here ? `LP ${short(o.lp)} accepted: they come to collect ${inr(o.inr)}.` : `An LP accepts it on their phone${o.expires < 4e9 ? ` (expires in ${expiresIn(o.expires, now)})` : ''}.`,
-        'Scan the LP\'s code, then hand over the cash.',
-        'The LP\'s USDC is locked with the union, or the union\'s comes back; the cash at the office goes down.'];
+      ? [here ? `Cash partner ${short(o.lp)} accepted: they bring ${inr(o.inr)} to the office.` : `A cash partner accepts it on their phone${o.expires < 4e9 ? ` (expires in ${expiresIn(o.expires, now)})` : ''}.`,
+        'Take the cash, then scan the cash partner\'s code.',
+        'The cash partner gets USDC: back from its position, or the union\'s, locked in their wallet.']
+      : [here ? `Cash partner ${short(o.lp)} accepted: they come to collect ${inr(o.inr)}.` : `A cash partner accepts it on their phone${o.expires < 4e9 ? ` (expires in ${expiresIn(o.expires, now)})` : ''}.`,
+        'Scan the cash partner\'s code, then hand over the cash.',
+        'The cash partner\'s USDC is locked with the union, or the union\'s comes back; the cash at the office goes down.'];
     // Step 2 carries the scan (25 Oct, as the repay card's "Show your QR"); the state is the title.
     steps[1] = (
       <>
         <span>{steps[1]}</span>
-        <button type="button" style={{ ...(here ? primary : secondary), alignSelf: 'flex-start', height: 40, padding: '0 16px', width: 'auto' }} onClick={onScanLp}>Scan the LP's code</button>
+        <button type="button" style={{ ...(here ? primary : secondary), alignSelf: 'flex-start', height: 40, padding: '0 16px', width: 'auto' }} onClick={onScanLp}>Scan the cash partner's code</button>
       </>
     );
     const verb = bring ? 'bring' : 'collect';
     slides.push(
       <section key={`lp-${o.id}`} aria-label="LP offer" style={card}>
-        <Title Icon={LpBadge}>{here ? `LP ${short(o.lp)} comes to ${verb} ${inr(o.inr)}` : `Waiting for an LP to ${verb} ${inr(o.inr)}`}</Title>
+        <Title Icon={LpBadge}>{here ? `Cash partner ${short(o.lp)} comes to ${verb} ${inr(o.inr)}` : `Waiting for a cash partner to ${verb} ${inr(o.inr)}`}</Title>
         <Steps items={steps} />
       </section>,
     );
