@@ -168,10 +168,10 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
     ));
   }
   if (scanning) {
-    return page('Register a machine', () => setScanning(false), (
+    return page('Scan the owner\'s QR', () => setScanning(false), (
       <Card label="Scan the owner's wallet QR">
         {/* Her wallet QR or her help QR (NILA:S:, 3 Nov): the scan only names the owner, so no session starts. */}
-        <CameraView mode="qr" title="Scan the owner's QR" onText={async (t) => {
+        <CameraView mode="qr" onText={async (t) => {
           setScanning(false);
           const a = accountOfQr(t) || await accountFromQr(cfg, t);
           if (a === null) setError('This is not a Nila account.'); else register(a);
