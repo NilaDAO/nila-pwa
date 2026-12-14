@@ -43,7 +43,7 @@ export default function LeaderSettings({ onBack, onIdCheck, onIdLeader, onOffers
   if (screen === 'scan') return <UnionKeyScan onBack={() => setScreen()} />;
   return (
     <MapCard style={{ padding: '0 8px', fontFamily: FONT, color: C.text, display: 'flex', flexDirection: 'column', gap: 16 }} header={{ title: 'Settings', onBack, settings: false }}>
-      <UnionCard extra={<><IdentityRow checked={!!lp.data?.idChecked} onClick={onIdLeader} /><PrintQrsRow /></>} />
+      <UnionCard top={<PrintQrsRow />} extra={<IdentityRow checked={!!lp.data?.idChecked} onClick={onIdLeader} />} />
 
       <SignersCard />
       <ContactBookCard onShow={() => setScreen('key')} onScan={() => setScreen('scan')} />

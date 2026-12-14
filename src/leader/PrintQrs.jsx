@@ -1,7 +1,7 @@
 // Print member QRs (14 Dec, executive decision): one row in Settings → Your credit union, rarely used. One tap prints
 // every member with a title, a page each (Save as PDF on a phone): the account number as a QR, for the leader to scan
 // at the office when the member has no phone with her.
-import { C, FONT, R } from '../shell/tokens';
+import { C } from '../shell/tokens';
 import { usePlanClient } from '../plan/hooks';
 import { useContactBook } from '../union/hooks';
 import { Row, useUnionInfo } from '../shell/SettingsParts';
@@ -22,8 +22,12 @@ export default function PrintQrsRow() {
     text: ['Show this paper at the union office. The leader scans the code to find your account.'] })));
   return (
     <Row k="Member QRs" v={
-      <button type="button" disabled={!list.length} onClick={print}
-        style={{ height: 30, padding: '0 12px', borderRadius: R.round, border: 0, background: C.raised, color: C.text, fontFamily: FONT, fontSize: 13, fontWeight: 700,
-          cursor: 'pointer', opacity: list.length ? 1 : 0.5 }}>{members.isLoading ? '…' : `Print all ${list.length}`}</button>} />
+      <button type="button" aria-label={`Print the QRs of all ${list.length} members`} disabled={!list.length} onClick={print}
+        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 44, minHeight: 36, borderRadius: 12, border: 0, background: C.raised,
+          cursor: 'pointer', opacity: list.length ? 1 : 0.5 }}>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={C.text} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M6 9V2h12v7" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect x="6" y="14" width="12" height="8" />
+        </svg>
+      </button>} />
   );
 }

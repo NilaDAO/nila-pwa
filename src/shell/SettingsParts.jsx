@@ -131,12 +131,13 @@ export function useUnionInfo() {
 
 /** "Your credit union": the union's Stellar address, representative and name; `extra` for the leader's identity row.
  *  DESIGN GAP: Change union has no flow (one union today), shown disabled. */
-export function UnionCard({ extra }) {
+export function UnionCard({ extra, top }) {
   const { data: cfg } = useStellarConfig();
   const u = useUnionInfo();
   return (
     <Card title="Your credit union">
       <Row k="Union address" v={<CopyChip label="Copy union address" value={u.stellar || cfg?.union} />} />
+      {top}
       <Row k="Representative" v={u.rep || '—'} />
       <Row k="Union" v={u.name || '—'} />
       {extra}
