@@ -154,6 +154,17 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
     </MapCard>
   );
   if (tx.status !== 'idle') return <TxScreens tx={tx} onClose={() => tx.reset()} onRetry={() => tx.retry()} />;
+  // 14 Dec (executive decision): every photo on its own screen, back to the form with the arrow.
+  const shot = shooting ? { title: `Photo: ${shooting}`, hint: 'Stand back so the whole machine is in the picture.', on: onPhoto, close: () => setShooting(undefined) }
+    : shootingSerial ? { title: 'The serial number', hint: 'The serial number must be clearly visible in the photo.', on: onSerial, close: () => setShootingSerial(false) }
+      : shootingPaper ? { title: 'The signed agreement', hint: 'The whole page, flat, with all signatures readable.', on: onPaper, close: () => setShootingPaper(false) } : null;
+  if (shot) {
+    return page(shot.title, shot.close, (
+      <Card label={shot.title}>
+        <CameraView mode="photo" title={shot.title} hint={shot.hint} onPhoto={shot.on} />
+      </Card>
+    ));
+  }
   if (scanning) {
     return page('Register a machine', () => setScanning(false), (
       <Card label="Scan the owner's wallet QR">
@@ -195,12 +206,7 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
       <Card label="Photos" style={{ gap: 12 }}>
         <CardTitle right={<span style={{ fontSize: 14, fontWeight: 700, color: C.gold }}>{taken} of 8</span>}>Photos</CardTitle>
         <span style={sub}>Walk around the machine: one photo every 45°.</span>
-        {shooting ? (
-          <>
-            <CameraView mode="photo" title={shooting} onPhoto={onPhoto} />
-            <button type="button" onClick={() => setShooting(undefined)} style={{ border: 0, background: 'none', color: C.muted, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>Cancel</button>
-          </>
-        ) : (
+        {(
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
             {GRID.map((l, i) => (l ? (
               <button key={l} type="button" aria-label={`${l}, ${photos[l] ? 'photo taken' : 'take photo'}`} onClick={() => setShooting(l)}
@@ -242,25 +248,15 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
       <Card label="Machine agreement" style={{ gap: 12 }}>
           <CardTitle>Machine agreement</CardTitle>
           <span style={sub}>Print the agreement; the owner, the driver and you sign it. Then photograph the signed paper: the photo stays on this phone, only its fingerprint is registered with the machine.</span>
-          {shootingSerial ? (
-            <>
-              <CameraView mode="photo" title="The serial number" onPhoto={onSerial} />
-              <button type="button" onClick={() => setShootingSerial(false)} style={{ border: 0, background: 'none', color: C.muted, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>Cancel</button>
-            </>
-          ) : (
+          {(
             <button type="button" onClick={() => setShootingSerial(true)}
               style={{ ...{ height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
                 ...(serial ? { height: 120, background: `linear-gradient(rgba(18,18,18,.45), rgba(18,18,18,.45)), center / cover url(${serial.url})`, color: C.accent } : {}) }}>
               <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z" /><circle cx="12" cy="13" r="3" /></svg>{serial ? 'Serial number photographed · retake' : 'Photograph the serial number'}</button>
           )}
           <span style={sub}>The serial number must be clearly visible in the photo.</span>
-          <button type="button" onClick={printAgreement} style={{ ...{ height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}}>{printed ? 'Print again' : 'Print agreement'}</button>
-          {printed && (shootingPaper ? (
-            <>
-              <CameraView mode="photo" title="The signed agreement" onPhoto={onPaper} />
-              <button type="button" onClick={() => setShootingPaper(false)} style={{ border: 0, background: 'none', color: C.muted, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>Cancel</button>
-            </>
-          ) : (
+          <button type="button" disabled={!serial} onClick={printAgreement} style={{ opacity: serial ? 1 : 0.5, ...{ height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}}>{printed ? 'Print again' : 'Print agreement'}</button>
+          {printed && ((
             <button type="button" onClick={() => setShootingPaper(true)}
               style={{ ...{ height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }, ...(paper ? { height: 120, background: `linear-gradient(rgba(18,18,18,.45), rgba(18,18,18,.45)), center / cover url(${paper.url})`, color: C.accent } : {}) }}>
               {paper ? 'Signed agreement photographed · retake' : 'Photograph the signed agreement'}</button>
