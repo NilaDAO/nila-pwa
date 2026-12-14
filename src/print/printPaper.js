@@ -6,7 +6,7 @@ import QRCode from 'qrcode';
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /** paper: { title, subtitle, rows: [[label, value]], text: [paragraphs], qr: string (encoded as a QR), qrCaption,
- *  signatures: [who] (a blank line each, with name and date), footer }. */
+ *  signatures: [who] (a blank line each, with name and date), footer, drawing: an SVG string (trusted: made in the app) }. */
 // One paper or a list of them (14 Dec): a list prints as one document, a page each.
 export async function printPaper(input) {
   const papers = Array.isArray(input) ? input : [input];
@@ -23,6 +23,7 @@ export async function printPaper(input) {
     .sign { border-top: 1px solid #111; padding-top: 4pt; font-size: 10pt; color: #333; }
     .foot { margin-top: 24pt; font-size: 9pt; color: #777; }
     .page + .page { break-before: page; }
+    .drawing { margin: 6pt 0 12pt; } .qr img { width: 55mm; height: 55mm; }
   </style></head><body>${pages.join('')}</body></html>`;
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
@@ -42,6 +43,7 @@ async function page(paper) {
     <h1>${esc(paper.title)}</h1>${paper.subtitle ? `<p class="sub">${esc(paper.subtitle)}</p>` : ''}
     ${paper.rows?.length ? `<table>${paper.rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>` : ''}
     ${(paper.text || []).map((t) => `<p>${esc(t)}</p>`).join('')}
+    ${paper.drawing ? `<div class="drawing">${paper.drawing}</div>` : ''}
     ${qr ? `<div class="qr"><img src="${qr}" alt=""><div class="cap">${esc(paper.qrCaption ?? paper.qr)}</div></div>` : ''}
     ${paper.signatures?.length ? `<div class="signs">${paper.signatures.map((w) => `<div><div style="height:36pt"></div><div class="sign">${esc(w)} — name, signature, date</div></div>`).join('')}</div>` : ''}
     <div class="foot">${esc(paper.footer || `Printed ${new Date().toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })} from the Nila app.`)}</div>

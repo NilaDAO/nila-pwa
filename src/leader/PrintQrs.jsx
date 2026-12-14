@@ -1,5 +1,6 @@
 // Print all account data (14 Dec, executive decision): one row in Settings → Your credit union, rarely used.
-// Each page: the contact book's name, phone and tenure (when this phone holds the union key), the farm, the land title. One tap prints
+// Each page: the contact book's name, phone and tenure (when this phone holds the union key), the farm, the land title,
+// and the land as a line drawing (property shape, farm name, field names). One tap prints
 // every member with a title, a page each (Save as PDF on a phone): the account number as a QR, for the leader to scan
 // at the office when the member has no phone with her.
 import { C } from '../shell/tokens';
@@ -8,6 +9,7 @@ import { useContactBook } from '../union/hooks';
 import { Row, useUnionInfo } from '../shell/SettingsParts';
 import { useUnionMembers } from './unionMembers';
 import { printPaper } from '../print/printPaper';
+import { landDrawing } from '../print/landDrawing';
 
 export default function PrintQrsRow() {
   const api = usePlanClient();
@@ -22,6 +24,7 @@ export default function PrintQrsRow() {
     title: nameOf(m), subtitle: `Member of ${union.name || 'the union'}`,
     rows: [['Farm', m.label], ['Phone', entry(m)?.phone || '—'], ['Land', entry(m) ? (entry(m).tenant ? 'Tenant' : 'Owned') : '—'],
       ['Land title', m.titleId != null ? `#${m.titleId}` : '—']], qr: m.address,
+    drawing: landDrawing({ outlines: m.outlines || [], fields: m.fields || [], farm: m.label }),
     text: ['Show this paper at the union office. The leader scans the code to find your account.'] })));
   return (
     <Row k="Print all account data" v={
