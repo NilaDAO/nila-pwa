@@ -110,7 +110,7 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
       rows: [['Union', unionInfo.name || '—'], ['Machine', rate?.name || '—']],
       // 14 Dec: the machine from the front and its serial number plate on the paper itself.
       images: [[photos.Front?.url, 'The machine, front'], [serial?.url, 'Serial number plate']],
-      text: ['DRAFT, NOT FOR USE. The agreement text follows once the insurer and counsel have given it.',
+      text: ['DRAFT, NOT FOR USE.',
         'The owner operates the machine with a licensed driver, keeps it insured, and is responsible for the machine and its driver while working on members\' fields.',
         'Nila provides the software only. Nila does not own, operate, insure or inspect the machine, and is not responsible for any accident, injury, damage or loss caused by or to the machine, its driver or anyone else while it is used. That responsibility lies with the owner, the driver and the union as set out above.'],
       signatures: ['Machine owner', 'Driver', 'Union leader'], stamp: 'Union stamp or revenue stamp, signed across' });
