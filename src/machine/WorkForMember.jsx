@@ -19,6 +19,7 @@ import { Card } from '../loan/AssetParts';
 import MapCard from '../shell/MapCard';
 import CameraView from '../shell/CameraView';
 import CodeBoxes from '../shell/CodeBoxes';
+import PhoneField, { phoneOk, phoneValue } from '../register/PhoneField';
 import { InfoFooter } from '../plan/ActivePlan';
 import { usePlanClient } from '../plan/hooks';
 import { claimMaxCenti } from './claim';
@@ -56,13 +57,14 @@ function useMemberVouchers(member) {
 }
 
 
-export default function WorkForMember({ machine, onBack }) {
+/** `onVoucherCode(text)`: a self-mode member's own voucher code was scanned; the owner's claim takes it from there. */
+export default function WorkForMember({ machine, onBack, onVoucherCode }) {
   const s = useNilaSigner();
   const { data: cfg } = useStellarConfig();
   const api = usePlanClient();
   const tx = useSorobanTx();
   const [member, setMember] = useState();          // { address, label }
-  const [phone, setPhone] = useState('');
+  const [phone, setPhone] = useState('+91');
   const [scanning, setScanning] = useState(false);
   const [voucher, setVoucher] = useState();
   const [price, setPrice] = useState();            // { price, tractor, max }
@@ -93,14 +95,17 @@ export default function WorkForMember({ machine, onBack }) {
   const units = price ? unitsOf(acres, price.price.total, price.tractor) : 0;
   const body = () => ({ member: member.address, machine_id: Number(machine.id), token: voucher.token, max_units: units, acres: centi(acres) });
   const find = () => run(async () => {
-    const { member: a } = await api.memberByPhone(Number(machine.id), phone);
-    setMember({ address: a, label: phone });
+    const { member: a } = await api.memberByPhone(Number(machine.id), phoneValue(phone));
+    setMember({ address: a, label: phoneValue(phone) });
   });
   // The printed paper's QR (the account itself) or the member's help QR: its session is sent (this phone's XLM pays),
   // which is the member's consent for the code in assist mode.
   const scanned = (t) => run(async () => {
     setScanning(false);
     const text = (t || '').trim();
+    // 14 Dec: one scanner. A self-mode member's voucher code goes to the claim as it is (no SMS).
+    if (/^NILA:V:/i.test(text)) { onVoucherCode(text); return; }
+    if (/^G[A-Z2-7]{55}$/.test(text)) throw new Error('This member uses the app: ask the member for a code under Machine vouchers.');
     if (/^C[A-Z2-7]{55}$/.test(text)) { setMember({ address: text }); return; }
     if (!isSessionQr(text)) throw new Error('This QR is not a member\'s account.');
     const q = readSessionQr(text);
@@ -144,9 +149,8 @@ export default function WorkForMember({ machine, onBack }) {
           </>
         ) : (
           <>
-            <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="The member's phone number"
-              aria-label="The member's phone number" style={input} />
-            <Primary disabled={busy || phone.replace(/\D/g, '').length < 10} onClick={find}>{busy ? 'One moment…' : 'Find'}</Primary>
+            <PhoneField id="start-work-phone" value={phone} onChange={setPhone} label="The member's phone number" />
+            <Primary disabled={busy || !phoneOk(phone)} onClick={find}>{busy ? 'One moment…' : 'Find'}</Primary>
             <button type="button" onClick={() => setScanning(true)} style={sec}>Scan the member's QR</button>
           </>
         )}
@@ -194,7 +198,5 @@ export default function WorkForMember({ machine, onBack }) {
   );
 }
 
-const input = { height: 44, borderRadius: 12, border: 0, background: C.raised, color: C.text, fontSize: 16, padding: '0 14px',
-  width: '100%', boxSizing: 'border-box', outline: 'none' };
 const sec = { height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' };
 const link = { minHeight: 44, border: 0, background: 'none', color: C.muted, fontSize: 14, width: '100%', textDecoration: 'underline' };

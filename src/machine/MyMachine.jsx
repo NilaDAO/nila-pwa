@@ -11,7 +11,7 @@
 // no per-job names (no member names on the node; jobs are kept on her phone from her claims,
 // no indexer yet); photos are shown as the 8 positions, not the images; the hold switch sits here, not in
 // Settings (A11 #machine); the claim screen has no board.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNilaSigner } from '../wallet/signer';
 import { useStellarConfig } from '../stellar/hooks';
@@ -71,9 +71,9 @@ export default function MyMachine({ onBack, pick: first }) {
   const dues = useOwnerDues(me);
   const rates = useRates();
   const tx = useSorobanTx();
-  const [claiming, setClaiming] = useState(false);
   const [holding, setHolding] = useState(false);
   const [working, setWorking] = useState(false);
+  const [code, setCode] = useState();   // a voucher code scanned under Start work
   const m = machine.data;
   const rate = rates.data?.find((r) => r.type === m?.machine_type);
   const call = (label, fn, args, rows = []) => tx.run({ label, rows, contractName: 'machinery', fn, args,
@@ -81,8 +81,8 @@ export default function MyMachine({ onBack, pick: first }) {
   if (tx.status !== 'idle') return <TxScreens tx={tx} onClose={() => tx.reset()} onRetry={() => tx.retry()} />;
   if (machine.isLoading) return <Page title="Your machine" onBack={onBack}><p style={muted}>…</p></Page>;
   if (!m) return <Page title="Your machine" onBack={onBack}><p style={muted}>No machine registered for you. Your union leader registers it at your farm.</p></Page>;
-  if (working) return <WorkForMember machine={m} onBack={() => setWorking(false)} />;
-  if (claiming) return <Claim machine={m} rate={rate} tractor={rates.data?.find((r) => r.type === TRACTOR)?.total || 0} onBack={() => setClaiming(false)} />;
+  if (code) return <Claim machine={m} rate={rate} tractor={rates.data?.find((r) => r.type === TRACTOR)?.total || 0} initial={code} onBack={() => { setCode(undefined); setWorking(false); }} />;
+  if (working) return <WorkForMember machine={m} onBack={() => setWorking(false)} onVoucherCode={setCode} />;
 
   if (holding) {
     return (
@@ -114,8 +114,8 @@ export default function MyMachine({ onBack, pick: first }) {
             <span style={muted}>{m.on_hold ? HOLD_REASONS[m.hold_reason] : `${m.acres_per_week} acres a week`}</span>
           </span>
         </div>
-        {!m.on_hold && <Primary disabled={!tx.ready || left === 0} onClick={() => setClaiming(true)}>Scan a voucher code</Primary>}
-        {!m.on_hold && <button type="button" disabled={!tx.ready || left === 0} style={sec} onClick={() => setWorking(true)}>Start work</button>}
+        {/* 14 Dec: one button; its scanner takes a voucher code, the member's paper or the help QR. */}
+        {!m.on_hold && <Primary disabled={!tx.ready || left === 0} onClick={() => setWorking(true)}>Start work</Primary>}
         <button type="button" disabled={!tx.ready} style={sec}
           onClick={() => (m.on_hold ? call('Available again', 'set_hold', [sv.address(me), sv.u64(m.id), sv.bool(false), sv.u32(0)]) : setHolding(true))}>{m.on_hold ? 'Available again' : 'Put on hold'}</button>
       </Card>
@@ -185,7 +185,7 @@ function Costs({ parts, acres, split }) {
 
 /** Scan her code → the acres worked (the crop agreement's area, from its token id; the owner may lower it for a part
  *  done) → machinery.claim (27 Oct: acres, not hours; the price for the share's crop when the union set one). */
-function Claim({ machine, rate, tractor, onBack }) {
+function Claim({ machine, rate, tractor, onBack, initial }) {
   const s = useNilaSigner();
   const { data: cfg } = useStellarConfig();
   const qc = useQueryClient();
@@ -224,6 +224,8 @@ function Claim({ machine, rate, tractor, onBack }) {
       setAcres(max);   // the share's area, as a rule; the owner can lower it for a part done (27 Oct)
     } catch (e) { setError(e.message); setTries((t) => t + 1); }
   };
+  // Start work's scanner read a voucher code: read it here once.
+  useEffect(() => { if (initial && cfg) read(initial); }, [initial, cfg]); // eslint-disable-line react-hooks/exhaustive-deps
   const claim = async () => {
     const out = await tx.run({
       label: `Claim ${acresText(acres)}`, rows: [['Acres worked', acresText(acres)], ['Machine', typeName(machine.machine_type)],
