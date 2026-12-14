@@ -312,7 +312,16 @@ function CashPlan({ cash, members, bring }) {
       if (take > 0) { kept += take; d.cash -= take; if (d.t > x.expires) late = true; }
     }
     return { ...x, kept, late };
-  });
+  }).reduce((out, x) => {
+    // 14 Dec: counts due the same day, kept the same way, in one row with their total.
+    const label = (y) => (y.kept >= y.remaining ? 'crop' : y.kept > 0 ? 'part' : 'spare');
+    const p = out[out.length - 1];
+    if (p && label(p) !== 'part' && label(p) === label(x) && p.late === x.late
+      && new Date(p.expires * 1000).toDateString() === new Date(x.expires * 1000).toDateString()) {
+      out[out.length - 1] = { ...p, remaining: p.remaining + x.remaining, kept: p.kept + x.kept };
+    } else out.push(x);
+    return out;
+  }, []);
   const verdict = kind === BRING ? `Short ${inr(short)} by ${dayOf(end)}` : kind === COLLECT ? `Spare ${inr(spare)}` : 'No cash to move';
   return (
     <>
