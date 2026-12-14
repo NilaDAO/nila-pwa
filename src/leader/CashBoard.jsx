@@ -310,8 +310,9 @@ function CashPlan({ cash, members, bring }) {
   // Cancel while no partner has accepted it.
   const asked = (k) => offers.filter((o) => o.kind === k && o.state <= 1);
   const askRow = (o) => (
-    <div key={`ask-${o.id}`} style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 44, background: TONE.ok, borderRadius: R.button, paddingLeft: 12 }}>
-      <span style={{ fontWeight: 700, flex: 1 }}>{inr(o.inr)}</span>
+    <div key={`ask-${o.id}`} style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 44 }}>
+      <span style={{ fontWeight: 700, flex: 1, minWidth: 0, height: 44, display: 'flex', alignItems: 'center', padding: '0 12px', boxSizing: 'border-box',
+        background: TONE.ok, borderRadius: R.button }}>{inr(o.inr)}</span>
       <span style={{ width: USE_W, flexShrink: 0, textAlign: 'right', fontSize: 14 }}>{o.state === 1 ? 'Accepted' : 'Asked'}</span>
       {o.state === 0 ? <button type="button" disabled={!tx.ready || !me} onClick={() => cancel(o)} style={{ ...tableBtn, width: BTN_W, height: 44, padding: 0 }}>Cancel</button>
         : <span style={{ width: BTN_W, flexShrink: 0 }} />}
