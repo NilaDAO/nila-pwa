@@ -35,6 +35,8 @@ const ends = (ts) => ts < 4e9;   // an offer posted with an end (before 31 Oct);
 const hexBytes = (h) => Uint8Array.from(h.match(/../g).map((x) => parseInt(x, 16)));
 const button = { height: 44, borderRadius: R.button, border: 0, background: C.accent, color: C.ink, fontWeight: 700, fontFamily: FONT,
   fontSize: 14, cursor: 'pointer' };
+// 14 Dec: the two currency buttons are secondary (raised, white text).
+const secondary = { ...button, background: C.raised, color: C.text };
 
 /** The LP's code for the leader, made again before it runs out (10 min), so only the LP who accepted can show it. */
 function OfferQr({ id }) {
@@ -103,6 +105,9 @@ function OfferCard({ o }) {
   return (
     <section aria-label="Cash offer" style={card}>
       <Title Icon={RupeeIcon}>{title}</Title>
+      <span style={{ ...small, color: C.muted }}>
+        {bring ? `Go to the office as quickly as possible and hand over ${inr(o.inr)}.` : `Go to the office as quickly as possible and receive ${inr(o.inr)}.`}
+      </span>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {q && <KV k="In USDC" v={`${q.usdc.toFixed(2)} USDC`} />}
         {n && <KV k="In nIN" v={`${n.nin.toLocaleString('en-IN')} nIN`} />}
@@ -112,9 +117,9 @@ function OfferCard({ o }) {
       {short && <span style={{ ...small, color: C.coral }}>You have {lp.data.free.toFixed(2)} USDC free: not enough.</span>}
       {error && <span style={{ ...small, color: C.coral }}>{error}</span>}
       <div style={{ display: 'flex', gap: 8 }}>
-        <button type="button" disabled={offUsdc} onClick={accept} style={{ ...button, flex: 1, opacity: offUsdc ? 0.5 : 1 }}>
+        <button type="button" disabled={offUsdc} onClick={accept} style={{ ...secondary, flex: 1, opacity: offUsdc ? 0.5 : 1 }}>
           {busy ? '…' : bring ? 'Collect in USDC' : 'Pay in USDC'}</button>
-        <button type="button" disabled={offNin} onClick={acceptNin} style={{ ...button, flex: 1, opacity: offNin ? 0.5 : 1 }}>
+        <button type="button" disabled={offNin} onClick={acceptNin} style={{ ...secondary, flex: 1, opacity: offNin ? 0.5 : 1 }}>
           {bring ? 'Collect in nIN' : 'Pay in nIN'}</button>
       </div>
     </section>
