@@ -12,18 +12,18 @@ export async function printPaper(input) {
   const papers = Array.isArray(input) ? input : [input];
   const pages = await Promise.all(papers.map(page));
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(papers[0]?.title)}</title><style>
-    @page { size: A4; margin: 18mm; }
-    body { font-family: Inter, Arial, sans-serif; color: #111; font-size: 12pt; line-height: 1.45; margin: 0; }
-    h1 { font-size: 20pt; margin: 0 0 4pt; } .sub { color: #555; margin: 0 0 18pt; }
-    table { border-collapse: collapse; width: 100%; margin: 0 0 16pt; }
-    td { border-bottom: 1px solid #ccc; padding: 6pt 4pt; vertical-align: top; } td:first-child { color: #555; width: 38%; }
-    p { margin: 0 0 10pt; } .qr { text-align: center; margin: 12pt 0; } .qr img { width: 70mm; height: 70mm; image-rendering: pixelated; }
+    @page { size: A4; margin: 10mm; }
+    body { font-family: Inter, Arial, sans-serif; color: #111; font-size: 11pt; line-height: 1.35; margin: 0; }
+    h1 { font-size: 18pt; margin: 0 0 2pt; } .sub { color: #555; margin: 0 0 8pt; }
+    table { border-collapse: collapse; width: 100%; margin: 0 0 8pt; }
+    td { border-bottom: 1px solid #ccc; padding: 3pt 4pt; vertical-align: top; } td:first-child { color: #555; width: 38%; }
+    p { margin: 0 0 6pt; } .qr { text-align: center; margin: 6pt 0; } .qr img { width: 70mm; height: 70mm; image-rendering: pixelated; }
     .cap { font-family: monospace; font-size: 9pt; word-break: break-all; color: #333; }
     .signs { display: grid; grid-template-columns: 1fr 1fr; gap: 28pt 24pt; margin-top: 28pt; }
     .sign { border-top: 1px solid #111; padding-top: 4pt; font-size: 10pt; color: #333; }
-    .foot { margin-top: 24pt; font-size: 9pt; color: #777; }
-    .page + .page { break-before: page; }
-    .drawing { margin: 6pt 0 12pt; } .qr img { width: 55mm; height: 55mm; }
+    .foot { margin-top: 8pt; font-size: 9pt; color: #777; }
+    .page { break-inside: avoid; } .page + .page { break-before: page; }
+    .drawing { margin: 4pt 0 6pt; } .drawing svg { max-height: 110mm; } .qr img { width: 50mm; height: 50mm; }
   </style></head><body>${pages.join('')}</body></html>`;
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
