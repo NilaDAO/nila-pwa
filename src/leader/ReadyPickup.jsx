@@ -51,7 +51,9 @@ export function useReadyPickup(members, api, book, order, sub) {
   let run = 0;
   for (const r of list) { run += r.total; r.tone = !cash ? null : run <= cash.atHand ? 'ok' : run <= cash.atHand + asked ? 'soon' : 'short'; }
   const byKey = new Map(list.map((r) => [r.m.key, r]));
-  const item = (r) => ({ phone: (r.m.address && book?.names.get(r.m.address)?.phone) || '', account: r.m.address || '', title_id: r.m.titleId != null ? Number(r.m.titleId) : null, amount: Math.floor(r.total),
+  // 14 Dec: her name for the message, as the members list shows it (contact book, else the farm's name).
+  const item = (r) => ({ name: (r.m.address && book?.names.get(r.m.address)?.name) || r.m.label || '',
+    phone: (r.m.address && book?.names.get(r.m.address)?.phone) || '', account: r.m.address || '', title_id: r.m.titleId != null ? Number(r.m.titleId) : null, amount: Math.floor(r.total),
     by: Number.isFinite(r.last) ? new Date(r.last * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '' });
   const keyOf = (it) => `${it.account}|${it.title_id}`;
   const howOf = (r) => reach?.[keyOf(item(r))]?.how || '';
@@ -151,18 +153,19 @@ export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
     const sel = list.filter((r) => picked[r.m.key]).map(howOf);
     const sms = sel.filter((x) => x === 'sms').length;
     const push = sel.filter((x) => x === 'push').length;
-    // The example as the node writes it (union_loans._ready_text), for the first member ticked.
-    const rs = Math.floor(list.find((r) => picked[r.m.key])?.total || 0).toLocaleString('en-IN');
-    const example = lang === 'ta'
-      ? `Nila: உங்கள் பயிர் பணம் ₹${rs} மற்றும் வவுச்சர்கள் தயாராக உள்ளன. ${whenText} அன்று சங்க அலுவலகத்தில் பெற்றுக்கொள்ளுங்கள்.`
-      : `Nila: your crop cash Rs ${rs} and your vouchers are ready. Pick them up at the union office on ${whenText}.`;
+    // 14 Dec (executive decision): the message with {name} and {amount} filled in for each member by the node, and what
+    // the first member ticked gets. Rs in English (an SMS in GSM characters), ₹ in Tamil (a Unicode SMS anyway).
+    const first = list.find((r) => picked[r.m.key]);
+    const it0 = first ? item(first) : null;
+    const rs = Math.floor(first?.total || 0).toLocaleString('en-IN');
+    const template = lang === 'ta'
+      ? `Nila: {name}, உங்கள் பயிர் பணம் {amount} மற்றும் வவுச்சர்கள் தயாராக உள்ளன. ${whenText} அன்று சங்க அலுவலகத்தில் பெற்றுக்கொள்ளுங்கள்.`
+      : `Nila: {name}, your crop cash {amount} and your vouchers are ready. Pick them up at the union office on ${whenText}.`;
+    const text = draft ?? template;
+    const filled = text.split('{name}').join(it0?.name || '').split('{amount}').join(lang === 'ta' ? `₹${rs}` : `Rs ${rs}`);
     return (
       <ConfirmCard title={`Message ${sel.length} member${sel.length > 1 ? 's' : ''}?`} ok="Send message" okDisabled={!when} onCancel={() => { setConfirm(false); setDraft(null); }}
-        onOk={() => {
-          // Each member's own amount: the first member's amount in the edited text becomes {amount} for the node.
-          const text = draft === null ? '' : draft.split(`Rs ${rs}`).join('Rs {amount}').split(`₹${rs}`).join('₹{amount}');
-          setConfirm(false); setDraft(null); send(whenText, lang, text);
-        }}>
+        onOk={() => { setConfirm(false); setDraft(null); send(whenText, lang, text); }}>
         {second && (
           <div style={{ display: 'flex', gap: 6 }}>
             {[['en', 'English'], second].map(([k, t]) => (
@@ -175,10 +178,20 @@ export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
           <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)}
             style={{ height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, colorScheme: 'dark', fontFamily: FONT, fontSize: 16, padding: '0 12px' }} />
         </label>
-        <span style={{ color: C.muted }}>{[sms && `${sms} by SMS`, push && `${push} by notification (only shown if the phone has them on)`].filter(Boolean).join(', ')}. The message:</span>
-        <textarea aria-label="The message" value={draft ?? example} onChange={(e) => setDraft(e.target.value)} rows={4} maxLength={600}
-          style={{ background: C.raised, borderRadius: 12, border: 0, padding: '10px 12px', lineHeight: 1.4, color: C.text, fontFamily: FONT,
-            fontSize: 16, resize: 'vertical', outline: 'none' }} />
+        <span style={{ color: C.muted }}>{[sms && `${sms} by SMS`, push && `${push} by notification (only shown if the phone has them on)`].filter(Boolean).join(', ')}.</span>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: 6, color: C.muted }}>
+          <span>The message</span>
+          <textarea aria-label="The message" value={text} onChange={(e) => setDraft(e.target.value)} rows={4} maxLength={600}
+            style={{ background: C.raised, borderRadius: 12, border: 0, padding: '10px 12px', lineHeight: 1.4, color: C.text, fontFamily: FONT,
+              fontSize: 16, resize: 'vertical', outline: 'none' }} />
+          <span>{'{name} and {amount} are filled in for each member.'}</span>
+        </label>
+        {it0 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <span style={{ color: C.muted }}>{it0.name || 'The first member'} gets:</span>
+            <span style={{ lineHeight: 1.4 }}>{filled}</span>
+          </div>
+        )}
       </ConfirmCard>
     );
   })();
