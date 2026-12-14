@@ -6,6 +6,7 @@
 // Union signers, contact book and voucher prices (1 Nov): src/union/UnionCards.jsx. Still disabled: "Change signers"
 // (an operator step); voucher factors against a market price (none: a signer proposes a price an acre instead).
 import MapCard from '../shell/MapCard';
+import PrintQrs from './PrintQrs';
 import { useStellarConfig } from '../stellar/hooks';
 import { useLpStatus } from '../anchor/hooks';
 import { useState } from 'react';
@@ -40,6 +41,7 @@ export default function LeaderSettings({ onBack, onIdCheck, onIdLeader, onOffers
   const [screen, setScreen] = useState();
   if (screen === 'key') return <UnionKeyQr onBack={() => setScreen()} />;
   if (screen === 'scan') return <UnionKeyScan onBack={() => setScreen()} />;
+  if (screen === 'qrs') return <PrintQrs onBack={() => setScreen()} />;
   return (
     <MapCard style={{ padding: '0 8px', fontFamily: FONT, color: C.text, display: 'flex', flexDirection: 'column', gap: 16 }} header={{ title: 'Settings', onBack, settings: false }}>
       <UnionCard extra={<IdentityRow checked={!!lp.data?.idChecked} onClick={onIdLeader} />} />
@@ -56,6 +58,11 @@ export default function LeaderSettings({ onBack, onIdCheck, onIdLeader, onOffers
       )}
 
       <NotificationsCard />
+      {/* 14 Dec: rarely used, so here and not on the members list. */}
+      <Card title="Member QRs">
+        <span style={{ color: C.muted, fontSize: 14, lineHeight: 1.5 }}>A page per member with the code to find their account at the office.</span>
+        <CardButton onClick={() => setScreen('qrs')}>Print member QRs</CardButton>
+      </Card>
       <AccountCard leader />
       <ResetCard leader />
     </MapCard>
