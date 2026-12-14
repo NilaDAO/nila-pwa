@@ -113,7 +113,6 @@ const pill = (on) => ({ flexShrink: 0, whiteSpace: 'nowrap', height: 26, padding
 // 12 Dec (executive decision): the filter's options depend on the main sort; no main sort, no filter icon.
 const SUBS = {
   new: [['newest', 'Newest first'], ['smallest', 'Smallest amount first'], ['closing', 'Window closing first']],
-  joining: [['sms', 'SMS sent'], ['fields', 'Fields sent'], ['joined', 'Joined']],
 };
 
 export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
@@ -161,7 +160,7 @@ export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
     <>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: C.muted, fontSize: 13, minHeight: 32 }}>
         <span style={{ marginRight: 4, whiteSpace: 'nowrap' }}>Sort by</span>
-        {[['abc', 'ABC'], ['new', 'Agreements'], ['joining', 'Joining']].map(([k, t]) => (
+        {[['abc', 'ABC'], ['new', 'Agreements'], ['mode', 'Mode']].map(([k, t]) => (
           <button key={k} type="button" aria-pressed={order === k} onClick={() => { if (order !== k) { setOrder(k); setSub(''); } setNote(''); setMore(!!SUBS[k]); }} style={pill(order === k)}>{t}</button>
         ))}
         {/* 12 Dec: a main sort opens its options in the info bar (no filter icon); a tap on it again opens them again; another sort switches (no sort off). */}

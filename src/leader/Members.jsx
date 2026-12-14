@@ -5,6 +5,9 @@
 // Data: src/leader/unionMembers.js.
 import { useContactBook } from '../union/hooks';
 import { useLayoutEffect, useMemo, useState } from 'react';
+import { useQueries } from '@tanstack/react-query';
+import { readContract } from '../stellar/soroban';
+import { useKeypadMembers } from '../keypad/hooks';
 import { lastStop, openNextLow } from '../shell/useSheetDrag';
 import { usePlanClient } from '../plan/hooks';
 import { C, FONT, R, SHADOW } from '../shell/tokens';
@@ -32,6 +35,22 @@ const MORE = 20;
 function owedText(m) {
   const owed = m.loans.reduce((a, x) => a + (x.left || 0), 0);
   return owed > 0 ? `${inr(owed)} owed${m.loans.some((x) => x.overdue) ? ' · overdue' : ''}` : '';
+}
+// 14 Dec: the Mode sort, in this order: joining, SMS only, assist mode (a key on her phone, smartphone or keypad),
+// self mode (Privy). From her account's signer on chain (as G2's "Account" row) and the node's keypad row.
+const MODES = ['joining', 'sms', 'assist', 'self'];
+const MODE_TEXT = { sms: 'SMS only', assist: 'Assist mode', self: 'Self mode' };
+function useModes(members, on) {
+  const { data: cfg } = useStellarConfig();
+  const keypads = useKeypadMembers();
+  const accounts = on && cfg ? members.map((m) => m.address).filter((a) => /^C/.test(a || '')) : [];
+  const signers = useQueries({ queries: accounts.map((a) => ({
+    queryKey: ['stellar', 'signerKind', a], staleTime: 300_000,
+    queryFn: async () => { const v = await readContract(cfg, a, 'signer', []).catch(() => null); return Array.isArray(v) ? v[0] : null; },
+  })) });
+  const kind = new Map(accounts.map((a, i) => [a, signers[i]?.data]));
+  const sms = new Set((keypads.data || []).filter((k) => k.account && k.phone_type === 'sms' && k.recovery?.state !== 'pending').map((k) => k.account));
+  return (m) => (sms.has(m.address) ? 'sms' : kind.get(m.address) === 'Ed25519' ? 'self' : kind.get(m.address) === 'P256' ? 'assist' : '');
 }
 export default function Members({ go }) {
   const api = usePlanClient();
@@ -81,16 +100,16 @@ export default function Members({ go }) {
   const ready = useReadyPickup(all, api, book.data, order, sub);
   const cashSort = order === 'new';
   const sorted = cashSort ? [...ready.list.map((r) => r.m), ...membersAll.filter((m) => !ready.byKey.has(m.key))] : membersAll;
-  // 12 Dec: members joining in the one list, last; first with the Joining chip. A "Joining" label marks their rows.
-  // With Joining, a step from the filter puts the members at that step first (their row's note).
-  const stepOf = (m) => (/^Fields sent/.test(m.note || '') ? 'fields' : m.note === 'Joined' ? 'joined' : !m.note || /^SMS sent/.test(m.note) ? 'sms' : '');
-  const joiningAll = all.filter(joiningOf).sort((a, b) => (order === 'joining' && sub ? (stepOf(b) === sub) - (stepOf(a) === sub) : 0));
+  // 12 Dec: members joining in the one list, last; first with the Mode chip (14 Dec). A "Joining" label marks their rows.
+  const joiningAll = all.filter(joiningOf);
   const isJoining = new Set(joiningAll.map((m) => m.key));
+  const modeOf = useModes(membersAll, order === 'mode');
+  const rank = (m) => { const i = MODES.indexOf(isJoining.has(m.key) ? 'joining' : modeOf(m)); return i < 0 ? MODES.length : i; };
   // 12 Dec: ABC = every row by its title (the contact book's name, else the farm name), joining members among them.
   const abc = (a, b) => personal(a).localeCompare(personal(b), undefined, { sensitivity: 'base' });
   const list = (ready.picking ? ready.list.map((r) => r.m)
     : order === 'abc' ? [...sorted, ...joiningAll].sort(abc)
-      : order === 'joining' ? [...joiningAll, ...sorted] : [...sorted, ...joiningAll]).filter(match);
+      : order === 'mode' ? [...joiningAll, ...sorted].sort((a, b) => rank(a) - rank(b) || abc(a, b)) : [...sorted, ...joiningAll]).filter(match);
   const left = ready.picking ? 0 : list.length - n;
   const onQr = async (text) => {
     setScan(false);
@@ -172,7 +191,11 @@ export default function Members({ go }) {
             const r = ready.byKey.get(m.key);
             const owed = <span style={{ color: m.loans.some((x) => x.overdue) ? C.coral : C.muted }}>{owedText(m)}</span>;
             if (!r) {
+              const mode = order === 'mode' && MODE_TEXT[modeOf(m)];
               return <ListRow key={m.key} first={i === 0} title={personal(m)} sub={<span style={{ color: m.loans.some((x) => x.overdue) ? C.coral : C.muted }}>{owedText(m) ? `${m.label} · ${owedText(m)}` : m.label}</span>}
+                trailing={mode ? <span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ height: 24, padding: '0 10px', borderRadius: R.round, border: `1px solid ${C.muted}`, color: C.muted, fontSize: 12, fontWeight: 600,
+                    display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>{mode}</span><ChevronIcon color={C.muted} /></span> : undefined}
                 onClick={() => pick(m.key)} />;
             }
             // Cash ready: the crop dots in place of the farm name, the amount in place of the chevron, and the row
