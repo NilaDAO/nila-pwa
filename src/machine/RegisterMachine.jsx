@@ -108,8 +108,8 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
     setPrinted(true); setPaper(undefined);
     await printPaper({ title: 'Machine agreement (draft)', subtitle: `${unionInfo.name || 'The union'} and the machine owner`,
       rows: [['Union', unionInfo.name || '—'], ['Machine', rate?.name || '—']],
-      // 14 Dec: the serial number plate on the paper itself.
-      image: serial?.url, imageCaption: 'Serial number plate',
+      // 14 Dec: the machine from the front and its serial number plate on the paper itself.
+      images: [[photos.Front?.url, 'The machine, front'], [serial?.url, 'Serial number plate']],
       text: ['DRAFT, NOT FOR USE. The agreement text follows once the insurer and counsel have given it.',
         'The owner operates the machine with a licensed driver, keeps it insured, and is responsible for the machine and its driver while working on members\' fields.',
         'Nila provides the software only. Nila does not own, operate, insure or inspect the machine, and is not responsible for any accident, injury, damage or loss caused by or to the machine, its driver or anyone else while it is used. That responsibility lies with the owner, the driver and the union as set out above.'],
@@ -249,7 +249,7 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
       </Card>
       <Card label="Machine agreement" style={{ gap: 12 }}>
           <CardTitle>Machine agreement</CardTitle>
-          <span style={sub}>Print the agreement; the owner, the driver and you sign it. Then photograph the signed paper: the photo stays on this phone, only its fingerprint is registered with the machine.</span>
+          <span style={sub}>Print the agreement once the front photo and the serial number are taken; the owner, the driver and you sign it. Then photograph the signed paper: the photo stays on this phone, only its fingerprint is registered with the machine.</span>
           {(
             <button type="button" onClick={() => setShootingSerial(true)}
               style={{ ...{ height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
@@ -257,7 +257,7 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
               <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z" /><circle cx="12" cy="13" r="3" /></svg>{serial ? 'Serial number photographed · retake' : 'Photograph the serial number'}</button>
           )}
           <span style={sub}>The serial number must be clearly visible in the photo.</span>
-          <button type="button" disabled={!serial} onClick={printAgreement} style={{ opacity: serial ? 1 : 0.5, ...{ height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}}>{printed ? 'Print again' : 'Print agreement'}</button>
+          <button type="button" disabled={!serial || !photos.Front} onClick={printAgreement} style={{ opacity: serial && photos.Front ? 1 : 0.5, ...{ height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}}>{printed ? 'Print again' : 'Print agreement'}</button>
           {printed && ((
             <button type="button" onClick={() => setShootingPaper(true)}
               style={{ ...{ height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }, ...(paper ? { height: 120, background: `linear-gradient(rgba(18,18,18,.45), rgba(18,18,18,.45)), center / cover url(${paper.url})`, color: C.accent } : {}) }}>
