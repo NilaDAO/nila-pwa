@@ -107,10 +107,12 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
   const printAgreement = async () => {
     setPrinted(true); setPaper(undefined);
     await printPaper({ title: 'Machine agreement (draft)', subtitle: `${unionInfo.name || 'The union'} and the machine owner`,
-      rows: [['Union', unionInfo.name || '—'], ['Machine', rate?.name || '—'], ['Acres a week', `${hours} ac`],
-        ...(rate ? [['Price an acre', inr(rate.total)]] : [])],
+      rows: [['Union', unionInfo.name || '—'], ['Machine', rate?.name || '—'], ['Acres a week', `${hours} ac`]],
+      // 14 Dec: the serial number plate on the paper itself.
+      image: serial?.url, imageCaption: 'Serial number plate',
       text: ['DRAFT, NOT FOR USE. The agreement text follows once the insurer and counsel have given it.',
-        'The owner operates the machine with a licensed driver, keeps it insured, and is responsible for the machine and its driver while working on members\' fields.'],
+        'The owner operates the machine with a licensed driver, keeps it insured, and is responsible for the machine and its driver while working on members\' fields.',
+        'Nila provides the software only. Nila does not own, operate, insure or inspect the machine, and is not responsible for any accident, injury, damage or loss caused by or to the machine, its driver or anyone else while it is used. That responsibility lies with the owner, the driver and the union as set out above.'],
       signatures: ['Machine owner', 'Driver', 'Union leader', 'Witness'] });
   };
   const onSerial = async (blob) => {

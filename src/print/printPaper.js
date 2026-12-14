@@ -6,7 +6,7 @@ import QRCode from 'qrcode';
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /** paper: { title, subtitle, rows: [[label, value]], text: [paragraphs], qr: string (encoded as a QR), qrCaption,
- *  signatures: [who] (a blank line each, with name and date), footer, drawing: an SVG string (trusted: made in the app) }. */
+ *  signatures: [who] (a blank line each, with name and date), footer, drawing: an SVG string (trusted: made in the app), image: a photo URL, imageCaption }. */
 // One paper or a list of them (14 Dec): a list prints as one document, a page each.
 export async function printPaper(input) {
   const papers = Array.isArray(input) ? input : [input];
@@ -23,7 +23,7 @@ export async function printPaper(input) {
     .sign { border-top: 1px solid #111; padding-top: 4pt; font-size: 10pt; color: #333; }
     .foot { margin-top: 8pt; font-size: 9pt; color: #777; }
     .page { break-inside: avoid; } .page + .page { break-before: page; }
-    .drawing { margin: 4pt 0 6pt; } .drawing svg { max-height: 110mm; } .qr img { width: 50mm; height: 50mm; }
+    .drawing { margin: 4pt 0 6pt; } .photo { text-align: center; margin: 6pt 0; } .photo img { max-width: 100%; max-height: 70mm; } .drawing svg { max-height: 110mm; } .qr img { width: 50mm; height: 50mm; }
   </style></head><body>${pages.join('')}</body></html>`;
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
@@ -44,6 +44,7 @@ async function page(paper) {
     ${paper.rows?.length ? `<table>${paper.rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>` : ''}
     ${(paper.text || []).map((t) => `<p>${esc(t)}</p>`).join('')}
     ${paper.drawing ? `<div class="drawing">${paper.drawing}</div>` : ''}
+    ${paper.image ? `<div class="photo"><img src="${esc(paper.image)}" alt=""><div class="cap">${esc(paper.imageCaption || '')}</div></div>` : ''}
     ${qr ? `<div class="qr"><img src="${qr}" alt=""><div class="cap">${esc(paper.qrCaption ?? paper.qr)}</div></div>` : ''}
     ${paper.signatures?.length ? `<div class="signs">${paper.signatures.map((w) => `<div><div style="height:36pt"></div><div class="sign">${esc(w)} — name, signature, date</div></div>`).join('')}</div>` : ''}
     <div class="foot">${esc(paper.footer || `Printed ${new Date().toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })} from the Nila app.`)}</div>
