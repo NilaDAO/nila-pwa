@@ -264,8 +264,8 @@ const within = (t, now) => (t - now < 86400 ? `within ${Math.max(1, Math.ceil((t
  *  cash partner takes it and pays the union in USDC). Then the cash counts, one row per
  *  day they are due, oldest first as the chain uses them, each for crop cash or spare with its time left; a tap on its
  *  line says why its time is red (due before the crop cash it is kept for; after its date the
- *  treasury covers it, fx_pool.burn_expired_escrow). Each row (14 Dec): the amount, its preset as the placeholder,
- *  and Get cash or Give cash. */
+ *  treasury covers it, fx_pool.burn_expired_escrow). Short and the count closest to its date (14 Dec): the amount, its preset as the
+ *  placeholder, and Get cash or Give cash; the other counts: amount, time left, Give cash. */
 function CashPlan({ cash, members, bring }) {
   const [period, setPeriod] = useState('week');
   const offers = useUnionOffers().data || [];
@@ -361,17 +361,30 @@ function CashPlan({ cash, members, bring }) {
       </div>
       {days.length > 0 && <SubHead>Cash counts (used oldest first)</SubHead>}
       <div style={{ ...rows, gap: 14 }}>
-        {days.map((x) => {
+        {days.map((x, i) => {
           const warn = x.late && x.expires > now ? `Lend it by ${dayOf(x.expires + 1)} or give it to a cash partner; after that the treasury covers it.` : '';
+          const amt = Math.min(Math.floor(x.remaining), outMax);
+          const time = <span style={{ color: warn || x.expires - now < 86400 ? C.coral : C.muted }}>
+            {x.expires > now ? `use ${within(x.expires, now)}` : 'Treasury covers it'}</span>;
+          // 14 Dec: only the row closest to its date has the amount field; the others are amount, time left, Give cash.
+          if (i > 0) {
+            return (
+              <div key={x.day} style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 44 }}>
+                <span style={{ fontWeight: 700, flex: 1 }}>{inr(x.remaining)}</span>
+                <button type="button" disabled={!warn} onClick={() => setNote(warn)}
+                  style={{ border: 0, background: 'none', padding: 0, fontFamily: FONT, fontSize: 14, cursor: warn ? 'pointer' : 'default' }}>{time}</button>
+                {x.expires > now && <button type="button" disabled={!tx.ready || amt <= 0} onClick={() => go(COLLECT, amt)} style={{ ...wide, height: 44 }}>Give cash</button>}
+              </div>
+            );
+          }
           return (
             <div key={x.day} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <button type="button" disabled={!warn} onClick={() => setNote(warn)}
                 style={{ ...rowBtn, minHeight: 0, color: C.muted, cursor: warn ? 'pointer' : 'default' }}>
                 <span style={{ flex: 1 }}>{x.kept >= x.remaining ? 'For crop cash' : x.kept > 0 ? `${inr(x.remaining - x.kept)} spare` : 'Spare'}</span>
-                <span style={{ color: warn || x.expires - now < 86400 ? C.coral : C.muted }}>
-                  {x.expires > now ? `use ${within(x.expires, now)}` : 'Treasury covers it'}</span>
+                {time}
               </button>
-              {x.expires > now && edit(x.day, COLLECT, Math.min(Math.floor(x.remaining), outMax))}
+              {x.expires > now && edit(x.day, COLLECT, amt)}
             </div>
           );
         })}
