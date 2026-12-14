@@ -15,7 +15,7 @@ import { isSessionQr, readSessionQr, setSession } from '../stellar/session';
 import { TxScreens, useSorobanTx } from '../stellar/TxStatus';
 import { Choice, Primary, muted } from '../plan/ui';
 import { C, R } from '../shell/tokens';
-import { Card } from '../loan/AssetParts';
+import { Card, KV } from '../loan/AssetParts';
 import MapCard from '../shell/MapCard';
 import CameraView from '../shell/CameraView';
 import CodeBoxes from '../shell/CodeBoxes';
@@ -191,11 +191,14 @@ export default function WorkForMember({ machine, start = {}, onBack, onVoucherCo
           <>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, margin: '12px 0' }}>
               <button type="button" aria-label="Less" style={b} onClick={() => setAcres(Math.max(Math.min(0.01, price.max), Math.round((acres - 0.1) * 100) / 100))}>−</button>
-              <span style={{ minWidth: 96, textAlign: 'center', fontWeight: 700, fontSize: 20 }}>{acresText(acres)}</span>
+              <span style={{ minWidth: 96, textAlign: 'center', fontWeight: 700, fontSize: 20 }}>{acreWord(acres)}</span>
               <button type="button" aria-label="More" style={b} onClick={() => setAcres(Math.min(price.max, Math.round((acres + 0.1) * 100) / 100))}>+</button>
             </div>
-            <p style={{ ...muted, textAlign: 'center', margin: 0 }}>
-              {`Crop agreement ${acresText(voucher.centiAcres / 100)} · one ${typeName(machine.machine_type)} pass · uses ${ta(units)} vouchers`}</p>
+            {/* 14 Dec: the work as a table, then the cost list with the owner's prepaid / postpaid parts and total. */}
+            <KV k="Crop agreement" v={acreWord(voucher.centiAcres / 100)} />
+            <KV k="Machine" v={`${typeName(machine.machine_type)}, one pass`} />
+            <KV k="Vouchers used" v={`${ta(units)} tractor acres`} />
+            <div style={{ height: 1, background: C.raised }} />
             {price.price?.parts && <Costs parts={price.price.parts} acres={acres} split={split} />}
             <Primary disabled={busy || price.max <= 0 || acres <= 0} onClick={sendCode}>{busy ? 'One moment…' : 'Send the code'}</Primary>
           </>
@@ -212,5 +215,6 @@ export default function WorkForMember({ machine, start = {}, onBack, onVoucherCo
   );
 }
 
+const acreWord = (a) => { const n = Math.round(Number(a || 0) * 100) / 100; return `${n} ${n === 1 ? 'acre' : 'acres'}`; };
 const sec = { height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' };
 const link = { minHeight: 44, border: 0, background: 'none', color: C.muted, fontSize: 14, width: '100%', textDecoration: 'underline' };

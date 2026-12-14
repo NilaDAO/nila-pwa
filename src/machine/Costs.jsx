@@ -21,6 +21,7 @@ export default function Costs({ parts, acres, split }) {
       <div style={{ height: 1, background: C.raised }} />
       <KV k="Paid to you now" v={inr(x.now)} />
       {x.later > 0 && <KV k="Paid when the member repays" v={inr(x.later)} />}
+      <KV k="Total for you" v={inr(x.now + x.later)} />
     </div>
   );
 }
