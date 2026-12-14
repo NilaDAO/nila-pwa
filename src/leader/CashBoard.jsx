@@ -312,7 +312,7 @@ function CashNeeded({ cash, members, bring }) {
  *  Assets (its slide). */
 function CashCounts({ cash }) {
   const { tx, post } = usePost();
-  const [ask, setAsk] = useState(null);   // the count to collect, while its confirm shows
+  const [ask, setAsk] = useState(null);   // the day's counts to collect, while its confirm shows
   const open = cash.escrows.filter((e) => e.remaining > 0);
   if (tx.status !== 'idle') {
     return createPortal(<TxScreens tx={tx} onRetry={() => tx.retry()}
@@ -322,12 +322,19 @@ function CashCounts({ cash }) {
   const now = Date.now() / 1000;
   const when = (t) => (t - now < 86400 ? `in ${Math.max(1, Math.ceil((t - now) / 3600))} h`
     : new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }));
+  // 14 Dec: the counts that settle on the same day in one row, their total (the treasury's ones in one row too).
+  const days = [];
+  for (const e of [...open].sort((a, b) => a.expires - b.expires)) {
+    const key = e.expires > now ? new Date(e.expires * 1000).toDateString() : 'covered';
+    const d = days.find((x) => x.key === key);
+    if (d) d.remaining += e.remaining; else days.push({ key, expires: e.expires, remaining: e.remaining });
+  }
   return (
     <>
       <SubHead>Collects pending</SubHead>
       <div style={rows}>
-        {open.map((e) => (
-          <div key={e.id} style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 40 }}>
+        {days.map((e) => (
+          <div key={e.key} style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 40 }}>
             <span style={{ fontWeight: 700, flex: 1 }}>{inr(e.remaining)}</span>
             <span style={{ color: e.expires - now < 86400 ? C.coral : C.muted }}>{e.expires > now ? when(e.expires) : 'Treasury covers it'}</span>
             {e.expires > now && (
@@ -340,6 +347,57 @@ function CashCounts({ cash }) {
         <ConfirmCard title={`Ask an LP to collect ${inr(ask.remaining)}?`} ok="Ask an LP" onCancel={() => setAsk(null)}
           onOk={() => { const a = ask.remaining; setAsk(null); post(COLLECT, Math.floor(a)); }}>
           <span style={{ color: C.muted }}>An LP collects the cash at the office and pays the union in USDC.</span>
+        </ConfirmCard>
+      )}
+    </>
+  );
+}
+
+/** 14 Dec (executive decision): an amount the leader types, its own row with Collect | Bring, each after the same
+ *  confirm as the rows above. Collect at most the cash at the office; Bring at most what the union's USDC can pay LPs. */
+function ManualCash({ cash }) {
+  const { tx, post } = usePost();
+  const offers = useUnionOffers().data || [];
+  const room = useBringRoom().data || 0;
+  const [open, setOpen] = useState(false);
+  const [v, setV] = useState('');
+  const [ask, setAsk] = useState(null);   // COLLECT or BRING, while its confirm shows
+  const [note, setNote] = useState('');
+  if (tx.status !== 'idle') {
+    return createPortal(<TxScreens tx={tx} onRetry={() => tx.retry()}
+      onClose={() => { const ok = tx.status === 'success'; tx.reset(); if (ok) { setOpen(false); setV(''); window.location.hash = '#/assets'; } }} />, document.body);
+  }
+  const a = Math.floor(Number(v) || 0);
+  const asked = offers.filter((o) => o.kind === BRING && o.state <= 1).reduce((t, o) => t + o.inr, 0);
+  const bringMax = Math.max(0, Math.floor(room) - asked);
+  const tryAsk = (kind) => {
+    if (a <= 0) return;
+    if (kind === COLLECT && a > cash.atHand) { setNote(`At most ${inr(cash.atHand)}: the cash at the office.`); return; }
+    if (kind === BRING && a > bringMax) { setNote(`At most ${inr(bringMax)}: what the union's USDC can pay LPs.`); return; }
+    setNote(''); setAsk(kind);
+  };
+  return (
+    <>
+      {!open ? (
+        <button type="button" onClick={() => setOpen(true)} style={{ ...pill, borderRadius: R.round, alignSelf: 'flex-start' }}>Add an amount</button>
+      ) : (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 40 }}>
+          <input type="number" inputMode="numeric" min="0" value={v} onChange={(e) => { setV(e.target.value); setNote(''); }} placeholder="Amount (₹)"
+            aria-label="Amount (₹)" autoFocus style={{ flex: 1, minWidth: 0, height: 36, borderRadius: R.button, border: 0, background: C.raised,
+              color: C.text, fontFamily: FONT, fontSize: 14, fontWeight: 700, padding: '0 12px', outline: 'none', boxSizing: 'border-box' }} />
+          <button type="button" disabled={a <= 0} onClick={() => tryAsk(COLLECT)} style={{ ...tableBtn, opacity: a > 0 ? 1 : 0.5 }}>Collect</button>
+          <button type="button" disabled={a <= 0} onClick={() => tryAsk(BRING)} style={{ ...tableBtn, opacity: a > 0 ? 1 : 0.5 }}>Bring</button>
+        </div>
+      )}
+      {note && <InfoFooter text={note} onClose={() => setNote('')} />}
+      {ask === COLLECT && (
+        <ConfirmCard title={`Ask an LP to collect ${inr(a)}?`} ok="Ask an LP" onCancel={() => setAsk(null)} onOk={() => { setAsk(null); post(COLLECT, a); }}>
+          <span style={{ color: C.muted }}>An LP collects the cash at the office and pays the union in USDC.</span>
+        </ConfirmCard>
+      )}
+      {ask === BRING && (
+        <ConfirmCard title={`Ask an LP to bring ${inr(a)}?`} ok="Ask an LP" onCancel={() => setAsk(null)} onOk={() => { setAsk(null); post(BRING, a); }}>
+          <span style={{ color: C.muted }}>An LP brings the cash to the office and is paid in USDC.</span>
         </ConfirmCard>
       )}
     </>
@@ -427,6 +485,7 @@ export default function CashBoard({ settle, bring, onScanLp, tasks }) {
           </div>
           <CashNeeded cash={cash} members={members.data} bring={bring} />
           <CashCounts cash={cash} />
+          <ManualCash cash={cash} />
         </section>
         {tasks}
       </div>
