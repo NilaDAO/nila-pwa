@@ -409,13 +409,13 @@ function CashPlan({ cash, members, bring }) {
       </div>
       {note && <InfoFooter text={note} onClose={() => setNote('')} />}
       {ask && ask.kind === BRING && (
-        <ConfirmCard title={`Ask a cash partner to bring ${inr(ask.amount)}?`} ok="Ask a cash partner" onCancel={() => setAsk(null)}
+        <ConfirmCard title={`Ask a cash partner to bring ${inr(ask.amount)}?`} ok="Ask" onCancel={() => setAsk(null)}
           onOk={() => { const a = ask.amount; setAsk(null); post(BRING, a); }}>
           <span style={{ color: C.muted }}>A cash partner brings the cash to the office and is paid in USDC.</span>
         </ConfirmCard>
       )}
       {ask && ask.kind === COLLECT && (
-        <ConfirmCard title={`Ask a cash partner to take ${inr(ask.amount)}?`} ok="Ask a cash partner" onCancel={() => setAsk(null)}
+        <ConfirmCard title={`Ask a cash partner to take ${inr(ask.amount)}?`} ok="Ask" onCancel={() => setAsk(null)}
           onOk={() => { const a = ask.amount; setAsk(null); post(COLLECT, a); }}>
           <span style={{ color: C.muted }}>Ask the network to collect the cash if they hold enough digital cash.</span>
         </ConfirmCard>
