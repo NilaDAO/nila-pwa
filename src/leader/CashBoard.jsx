@@ -231,8 +231,8 @@ function Adjust({ cash, dir, onClose }) {
 
 // A part of the Cash card (11 Dec): a divider with its name.
 // 11 Dec: a full-width line above it, the name under it.
-const SubHead = ({ children }) => (
-  <div style={{ display: 'flex', flexDirection: 'column', gap: 14, color: C.muted, fontSize: 14, fontWeight: 700 }}>
+const SubHead = ({ children, white }) => (
+  <div style={{ display: 'flex', flexDirection: 'column', gap: 14, color: white ? C.text : C.muted, fontSize: 14, fontWeight: 700 }}>
     <span style={divider} />
     <span style={{ whiteSpace: 'nowrap' }}>{children}</span>
   </div>
@@ -254,8 +254,10 @@ function periodEnd(k) {
 const dayOf = (t) => new Date((t - 1) * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
 // A count's time left (14 Dec): "within 5 h" on its last day, else "within 4 days".
-const within = (t, now) => (t - now < 86400 ? `within ${Math.max(1, Math.ceil((t - now) / 3600))} h`
-  : `within ${Math.ceil((t - now) / 86400)} days`);
+const USE_W = 64;   // the cash counts table's columns (14 Dec)
+const BTN_W = 104;
+const within = (t, now) => (t - now < 86400 ? `${Math.max(1, Math.ceil((t - now) / 3600))} h`
+  : `${Math.ceil((t - now) / 86400)} days`);
 
 /** The union's cash plan (14 Dec, executive decision; replaces Brings needed / Collects pending of 11 Dec). Crop cash
  *  due by today, tomorrow or the end of the week (a tap steps them): the cash part of every crop agreement not taken up
@@ -328,7 +330,7 @@ function CashPlan({ cash, members, bring }) {
     fontFamily: FONT, fontSize: 14, textAlign: 'left', cursor: 'pointer', width: '100%' };
   // 14 Dec: each row is its amount (its preset as the placeholder; a typed amount replaces it) and Get cash or Give cash.
   // Tapped, the amount gets − and + beside it, as the app's amount field (Stepper), ₹100 a step.
-  const edit = (key, k, preset) => {
+  const edit = (key, k, preset, middle = null) => {
     const v = typed[key] ?? '';
     const a = v === '' ? preset : Math.floor(Number(v) || 0);
     const on = active === key;
@@ -342,7 +344,8 @@ function CashPlan({ cash, members, bring }) {
           onFocus={() => setActive(key)} onChange={(ev) => { setTyped({ ...typed, [key]: ev.target.value }); setNote(''); }}
           style={{ ...field, height: 44, textAlign: on ? 'center' : 'left' }} />
         {on && <button type="button" aria-label="More" style={step} onClick={() => set(a + 100)}>+</button>}
-        <button type="button" disabled={!tx.ready || a <= 0} onClick={() => go(k, a)} style={{ ...wide, height: 44, opacity: a > 0 ? 1 : 0.5 }}>
+        {middle}
+        <button type="button" disabled={!tx.ready || a <= 0} onClick={() => go(k, a)} style={{ ...wide, height: 44, width: BTN_W, padding: 0, opacity: a > 0 ? 1 : 0.5 }}>
           {k === BRING ? 'Get cash' : 'Give cash'}</button>
       </div>
     );
@@ -364,36 +367,39 @@ function CashPlan({ cash, members, bring }) {
       {/* 14 Dec: a subtitle, as the cash counts', in place of the red Short line and the text under the row. */}
       {moves && (
         <div ref={here} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <SubHead>{kind === BRING ? 'Ask partners to bring cash' : 'Ask partners to take cash'}</SubHead>
+          <SubHead white>{kind === BRING ? 'Ask partners to bring cash' : 'Ask partners to take cash'}</SubHead>
           {edit('verdict', kind, suggested)}
         </div>
       )}
-      {days.length > 0 && <SubHead>Cash counts (used oldest first)</SubHead>}
-      <div style={{ ...rows, gap: 14 }}>
+      {/* 14 Dec: the cash counts as a table, Amount | Use within | Give cash; only the first (closest to its date) has
+          the amount field. */}
+      {days.length > 0 && (
+        <>
+          <SubHead white>Ask partners to collect cash</SubHead>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: C.muted, fontSize: 13, fontWeight: 600 }}>
+            <span style={{ flex: 1 }}>Amount</span>
+            <span style={{ width: USE_W, textAlign: 'right' }}>Use within</span>
+            <span style={{ width: BTN_W }} />
+          </div>
+        </>
+      )}
+      <div style={{ ...rows, gap: 10 }}>
         {days.map((x, i) => {
           const warn = x.late && x.expires > now ? `Lend it by ${dayOf(x.expires + 1)} or give it to a cash partner; after that the treasury covers it.` : '';
           const amt = Math.min(Math.floor(x.remaining), outMax);
-          const time = <span style={{ color: warn || x.expires - now < 86400 ? C.coral : C.muted }}>
-            {x.expires > now ? `use ${within(x.expires, now)}` : 'Treasury covers it'}</span>;
-          // 14 Dec: only the row closest to its date has the amount field; the others are amount, time left, Give cash.
-          if (i > 0) {
-            return (
-              <div key={x.day} style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 44 }}>
-                <span style={{ fontWeight: 700, flex: 1 }}>{inr(x.remaining)}</span>
-                <button type="button" disabled={!warn} onClick={() => setNote(warn)}
-                  style={{ border: 0, background: 'none', padding: 0, fontFamily: FONT, fontSize: 14, cursor: warn ? 'pointer' : 'default' }}>{time}</button>
-                {x.expires > now && <button type="button" disabled={!tx.ready || amt <= 0} onClick={() => go(COLLECT, amt)} style={{ ...wide, height: 44 }}>Give cash</button>}
-              </div>
-            );
-          }
+          const time = (
+            <button type="button" disabled={!warn} onClick={() => setNote(warn)}
+              style={{ width: USE_W, flexShrink: 0, textAlign: 'right', border: 0, background: 'none', padding: 0, fontFamily: FONT, fontSize: 14,
+                color: warn || x.expires - now < 86400 ? C.coral : C.text, cursor: warn ? 'pointer' : 'default' }}>
+              {x.expires > now ? within(x.expires, now) : 'Treasury covers it'}</button>
+          );
+          if (i === 0 && x.expires > now) return <div key={x.day}>{edit(x.day, COLLECT, amt, time)}</div>;
           return (
-            <div key={x.day} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <button type="button" disabled={!warn} onClick={() => setNote(warn)}
-                style={{ ...rowBtn, minHeight: 0, color: C.muted, cursor: warn ? 'pointer' : 'default' }}>
-                <span style={{ flex: 1 }}>{x.kept >= x.remaining ? 'For crop cash' : x.kept > 0 ? `${inr(x.remaining - x.kept)} spare` : 'Spare'}</span>
-                {time}
-              </button>
-              {x.expires > now && edit(x.day, COLLECT, amt)}
+            <div key={x.day} style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 44 }}>
+              <span style={{ fontWeight: 700, flex: 1, paddingLeft: 12 }}>{inr(x.remaining)}</span>
+              {time}
+              {x.expires > now ? <button type="button" disabled={!tx.ready || amt <= 0} onClick={() => go(COLLECT, amt)} style={{ ...wide, height: 44, width: BTN_W, padding: 0 }}>Give cash</button>
+                : <span style={{ width: BTN_W }} />}
             </div>
           );
         })}
