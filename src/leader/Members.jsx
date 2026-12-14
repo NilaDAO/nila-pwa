@@ -188,7 +188,8 @@ export default function Members({ go }) {
                     display: 'flex', alignItems: 'center' }}>Joining</span><ChevronIcon color={C.muted} /></span>}
                 onClick={() => pick(m.key)} />;
             }
-            const r = ready.byKey.get(m.key);
+            // 14 Dec: in the Mode sort every row shows its mode, also a member with cash ready.
+            const r = order === 'mode' ? null : ready.byKey.get(m.key);
             const owed = <span style={{ color: m.loans.some((x) => x.overdue) ? C.coral : C.muted }}>{owedText(m)}</span>;
             if (!r) {
               const mode = order === 'mode' && MODE_TEXT[modeOf(m)];
