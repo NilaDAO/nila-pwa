@@ -417,7 +417,7 @@ function CashPlan({ cash, members, bring }) {
       {ask && ask.kind === COLLECT && (
         <ConfirmCard title={`Ask a cash partner to take ${inr(ask.amount)}?`} ok="Ask a cash partner" onCancel={() => setAsk(null)}
           onOk={() => { const a = ask.amount; setAsk(null); post(COLLECT, a); }}>
-          <span style={{ color: C.muted }}>A cash partner takes the cash from the office and pays the union in USDC.</span>
+          <span style={{ color: C.muted }}>Ask the network to collect the cash if they hold enough digital cash.</span>
         </ConfirmCard>
       )}
     </>
