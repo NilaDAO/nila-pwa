@@ -257,26 +257,29 @@ const dayOf = (t) => new Date((t - 1) * 1000).toLocaleDateString('en-GB', { day:
 const within = (t, now) => (t - now < 86400 ? `within ${Math.max(1, Math.ceil((t - now) / 3600))} h`
   : `within ${Math.ceil((t - now) / 86400)} days`);
 
-/** The union's cash plan (14 Dec, executive decision; replaces Brings needed / Collects pending / Add an amount of
- *  11-14 Dec). Crop cash due by today, tomorrow or the end of the week (a tap steps them): the cash part of every crop
- *  agreement not taken up whose draw window opens by then. Against the cash at the office one verdict: Short (Get cash:
- *  an LP brings cash, paid in USDC; at most what the union's USDC can pay LPs, less what LPs are asked already) or
- *  Spare (Send out: an LP takes the spare cash and pays the union in USDC); a tap on the amount changes it. Then the
- *  cash counts, oldest first as the chain uses them, each for crop cash or spare, with its time left; one whose date
- *  comes before the crop cash it is kept for has its time in red, and a tap says why in the info bar: after its date the treasury covers it (fx_pool.burn_expired_escrow). */
+/** The union's cash plan (14 Dec, executive decision; replaces Brings needed / Collects pending of 11 Dec). Crop cash
+ *  due by today, tomorrow or the end of the week (a tap steps them): the cash part of every crop agreement not taken up
+ *  whose draw window opens by then. Against the cash at the office one verdict: Short (Get cash: a cash partner, an LP,
+ *  brings it, paid in USDC; at most what the union's USDC can pay, less what is asked already) or Spare (Send out: a
+ *  cash partner takes it and pays the union in USDC); a tap on the amount changes it. Then the cash counts, one row per
+ *  day they are due, oldest first as the chain uses them, each for crop cash or spare with its time left; a tap on a
+ *  row shows Send out for it, and why its time is red (due before the crop cash it is kept for; after its date the
+ *  treasury covers it, fx_pool.burn_expired_escrow). Last, Another amount: a typed amount, Get cash or Send out. */
 function CashPlan({ cash, members, bring }) {
   const [period, setPeriod] = useState('week');
   const offers = useUnionOffers().data || [];
   const room = useBringRoom().data || 0;
   const { tx, post } = usePost();
-  const [ask, setAsk] = useState(false);
-  const [edit, setEdit] = useState(null);   // the typed amount, while the amount is changed
+  const [ask, setAsk] = useState(null);   // { kind, amount } while its confirm shows
+  const [edit, setEdit] = useState(null);   // the verdict's typed amount
+  const [pick, setPick] = useState(null);   // a count row's day, or 'other', opened by a tap
+  const [other, setOther] = useState('');
   const [note, setNote] = useState('');
   const here = useRef(null);
   useEffect(() => { if (bring != null) setTimeout(() => here.current?.scrollIntoView({ block: 'center' }), 450); }, [bring]);
   if (tx.status !== 'idle') {
     return createPortal(<TxScreens tx={tx} onRetry={() => tx.retry()}
-      onClose={() => { const ok = tx.status === 'success'; tx.reset(); setEdit(null); if (ok) window.location.hash = '#/assets'; }} />, document.body);
+      onClose={() => { const ok = tx.status === 'success'; tx.reset(); setEdit(null); setPick(null); setOther(''); if (ok) window.location.hash = '#/assets'; }} />, document.body);
   }
   const now = Date.now() / 1000;
   const end = periodEnd(period);
@@ -284,45 +287,49 @@ function CashPlan({ cash, members, bring }) {
   const dues = (members || []).flatMap((m) => (m.shareList || []).filter((x) => ['ready', 'early'].includes(x.state) && x.cash > 0
     && !(x.final && x.final < now) && ahead(x) < end).map((x) => ({ t: ahead(x), cash: x.cash }))).sort((a, b) => a.t - b.t);
   const need = dues.reduce((u, x) => u + x.cash, 0);
-  const open = (kind) => offers.filter((o) => o.kind === kind && o.state <= 1).reduce((u, o) => u + o.inr, 0);
+  const open = (k) => offers.filter((o) => o.kind === k && o.state <= 1).reduce((u, o) => u + o.inr, 0);
   const askedIn = open(BRING);
   const askedOut = open(COLLECT);
   const short = Math.max(0, Math.ceil(need - cash.atHand - askedIn));
   const spare = Math.max(0, Math.floor(cash.atHand - need - askedOut));
   const inMax = Math.max(0, Math.floor(room) - askedIn);
+  const outMax = Math.max(0, Math.floor(cash.atHand - askedOut));
   const kind = short > 0 ? BRING : spare > 0 ? COLLECT : null;   // BRING is 0: test against null
   const moves = kind !== null;
   const suggested = kind === BRING ? Math.min(short, inMax) : spare;
   const amount = edit !== null ? Math.floor(Number(edit) || 0) : suggested;
   const name = PERIODS.find(([k]) => k === period)[1];
-  const go = () => {
-    if (amount <= 0) return;
-    if (kind === BRING && amount > inMax) { setNote(`At most ${inr(inMax)}: what the union's USDC can pay LPs.`); return; }
-    if (kind === COLLECT && amount > Math.floor(cash.atHand - askedOut)) { setNote(`At most ${inr(cash.atHand - askedOut)}: the cash at the office.`); return; }
-    setNote(''); setAsk(true);
+  const go = (k, a) => {
+    if (a <= 0) return;
+    if (k === BRING && a > inMax) { setNote(`At most ${inr(inMax)}: what the union's USDC can pay cash partners.`); return; }
+    if (k === COLLECT && a > outMax) { setNote(`At most ${inr(outMax)}: the cash at the office.`); return; }
+    setNote(''); setAsk({ kind: k, amount: a });
   };
-  // The cash counts, oldest first, matched to the crop cash due (soonest first).
+  // The cash counts, oldest first, matched to the crop cash due (soonest first); one row per day they are due.
   const counts = [...cash.escrows.filter((x) => x.remaining > 0)].sort((a, b) => a.expires - b.expires);
   const left = dues.map((d) => ({ ...d }));
-  const rowsOf = counts.map((x) => {
+  const days = [];
+  for (const x of counts) {
     let kept = 0; let late = false;
     for (const d of left) {
       if (kept >= x.remaining) break;
       const take = Math.min(d.cash, x.remaining - kept);
       if (take > 0) { kept += take; d.cash -= take; if (d.t > x.expires) late = true; }
     }
-    return { ...x, kept, late };
-  }).reduce((out, x) => {
-    // 14 Dec: counts due the same day, kept the same way, in one row with their total.
-    const label = (y) => (y.kept >= y.remaining ? 'crop' : y.kept > 0 ? 'part' : 'spare');
-    const p = out[out.length - 1];
-    if (p && label(p) !== 'part' && label(p) === label(x) && p.late === x.late
-      && new Date(p.expires * 1000).toDateString() === new Date(x.expires * 1000).toDateString()) {
-      out[out.length - 1] = { ...p, remaining: p.remaining + x.remaining, kept: p.kept + x.kept };
-    } else out.push(x);
-    return out;
-  }, []);
+    const day = x.expires > now ? new Date(x.expires * 1000).toDateString() : 'past';
+    const p = days.find((y) => y.day === day);
+    if (p) Object.assign(p, { remaining: p.remaining + x.remaining, kept: p.kept + kept, late: p.late || late });
+    else days.push({ day, expires: x.expires, remaining: x.remaining, kept, late });
+  }
   const verdict = kind === BRING ? `Short ${inr(short)} by ${dayOf(end)}` : kind === COLLECT ? `Spare ${inr(spare)}` : 'No cash to move';
+  const how = kind === BRING ? 'Get it from a cash partner, paid in USDC.' : kind === COLLECT ? 'Send it to a cash partner, paid to the union in USDC.' : '';
+  const field = { flex: 1, minWidth: 0, height: 36, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: FONT,
+    fontSize: 14, fontWeight: 700, padding: '0 12px', outline: 'none', boxSizing: 'border-box' };
+  const wide = { ...tableBtn, width: 'auto', padding: '0 16px' };
+  const rowBtn = { display: 'flex', alignItems: 'center', gap: 12, minHeight: 36, border: 0, background: 'none', padding: 0, color: C.text,
+    fontFamily: FONT, fontSize: 14, textAlign: 'left', cursor: 'pointer', width: '100%' };
+  const toggle = (k, warn) => { setPick(pick === k ? null : k); setNote(pick === k ? '' : warn || ''); };
+  const otherA = Math.floor(Number(other) || 0);
   return (
     <>
       <div style={rows}>
@@ -334,55 +341,72 @@ function CashPlan({ cash, members, bring }) {
           </button>
           <span style={{ fontWeight: 700 }}>{members ? inr(need) : '…'}</span>
         </div>
-        {askedIn > 0 && <Row k="Asked of LPs to bring" v={inr(askedIn)} />}
-        {askedOut > 0 && <Row k="Asked of LPs to take" v={inr(askedOut)} />}
+        {askedIn > 0 && <Row k="Asked of cash partners to bring" v={inr(askedIn)} />}
+        {askedOut > 0 && <Row k="Asked of cash partners to take" v={inr(askedOut)} />}
       </div>
       <span style={divider} />
-      <div ref={here} style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 40 }}>
-        {edit === null ? (
-          <button type="button" disabled={!moves} onClick={() => setEdit(String(suggested))} aria-label={moves ? `${verdict}; tap to change the amount` : verdict}
-            style={{ flex: 1, border: 0, background: 'none', padding: 0, color: kind === BRING ? C.coral : C.text, fontFamily: FONT, fontSize: 14,
-              fontWeight: 700, textAlign: 'left', cursor: moves ? 'pointer' : 'default' }}>{members ? verdict : '…'}</button>
-        ) : (
-          <input type="number" inputMode="numeric" min="0" value={edit} autoFocus aria-label="Amount (₹)" placeholder="Amount (₹)"
-            onChange={(ev) => { setEdit(ev.target.value); setNote(''); }}
-            style={{ flex: 1, minWidth: 0, height: 36, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: FONT,
-              fontSize: 14, fontWeight: 700, padding: '0 12px', outline: 'none', boxSizing: 'border-box' }} />
-        )}
-        {moves && (
-          <button type="button" disabled={!tx.ready || amount <= 0} onClick={go} style={{ ...tableBtn, width: 'auto', padding: '0 16px', opacity: amount > 0 ? 1 : 0.5 }}>
-            {kind === BRING ? 'Get cash' : 'Send out'}</button>
-        )}
+      <div ref={here} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 40 }}>
+          {edit === null ? (
+            <button type="button" disabled={!moves} onClick={() => setEdit(String(suggested))} aria-label={moves ? `${verdict}; tap to change the amount` : verdict}
+              style={{ flex: 1, border: 0, background: 'none', padding: 0, color: kind === BRING ? C.coral : C.text, fontFamily: FONT, fontSize: 14,
+                fontWeight: 700, textAlign: 'left', cursor: moves ? 'pointer' : 'default' }}>{members ? verdict : '…'}</button>
+          ) : (
+            <input type="number" inputMode="numeric" min="0" value={edit} autoFocus aria-label="Amount (₹)" placeholder="Amount (₹)"
+              onChange={(ev) => { setEdit(ev.target.value); setNote(''); }} style={field} />
+          )}
+          {moves && (
+            <button type="button" disabled={!tx.ready || amount <= 0} onClick={() => go(kind, amount)} style={{ ...wide, opacity: amount > 0 ? 1 : 0.5 }}>
+              {kind === BRING ? 'Get cash' : 'Send out'}</button>
+          )}
+        </div>
+        {how && <span style={{ color: C.muted }}>{how}</span>}
       </div>
-      {rowsOf.length > 0 && (
-        <>
-          <SubHead>Cash counts (used oldest first)</SubHead>
-          <div style={rows}>
-            {rowsOf.map((x) => {
-              const warn = x.late && x.expires > now ? `Lend it by ${dayOf(x.expires + 1)} or send it out; after that the treasury covers it.` : '';
-              return (
-                <button key={x.id} type="button" onClick={() => setNote(warn)} disabled={!warn}
-                  style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 32, border: 0, background: 'none', padding: 0, color: C.text,
-                    fontFamily: FONT, fontSize: 14, textAlign: 'left', cursor: warn ? 'pointer' : 'default' }}>
-                  <span style={{ fontWeight: 700, flex: 1 }}>{inr(x.remaining)}</span>
-                  <span style={{ color: C.muted }}>{x.kept >= x.remaining ? 'For crop cash' : x.kept > 0 ? `${inr(x.remaining - x.kept)} spare` : 'Spare'}</span>
-                  <span style={{ color: warn || x.expires - now < 86400 ? C.coral : C.muted, minWidth: 92, textAlign: 'right' }}>
-                    {x.expires > now ? `use ${within(x.expires, now)}` : 'Treasury covers it'}</span>
-                </button>
-              );
-            })}
-          </div>
-        </>
-      )}
+      <SubHead>Cash counts (used oldest first)</SubHead>
+      <div style={rows}>
+        {days.map((x) => {
+          const warn = x.late && x.expires > now ? `Lend it by ${dayOf(x.expires + 1)} or send it out; after that the treasury covers it.` : '';
+          const on = pick === x.day;
+          const amt = Math.min(Math.floor(x.remaining), outMax);
+          return (
+            <div key={x.day} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <button type="button" aria-expanded={on} onClick={() => toggle(x.day, warn)} style={rowBtn}>
+                <span style={{ fontWeight: 700, flex: 1 }}>{inr(x.remaining)}</span>
+                <span style={{ color: C.muted }}>{x.kept >= x.remaining ? 'For crop cash' : x.kept > 0 ? `${inr(x.remaining - x.kept)} spare` : 'Spare'}</span>
+                <span style={{ color: warn || x.expires - now < 86400 ? C.coral : C.muted, minWidth: 92, textAlign: 'right' }}>
+                  {x.expires > now ? `use ${within(x.expires, now)}` : 'Treasury covers it'}</span>
+              </button>
+              {on && x.expires > now && (
+                <button type="button" disabled={!tx.ready || amt <= 0} onClick={() => go(COLLECT, amt)} style={{ ...wide, alignSelf: 'flex-end' }}>
+                  Send out {inr(amt)}</button>
+              )}
+            </div>
+          );
+        })}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          {pick !== 'other' ? (
+            <button type="button" onClick={() => toggle('other')} style={{ ...rowBtn, color: C.muted }}>Another amount</button>
+          ) : (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 36 }}>
+              <input type="number" inputMode="numeric" min="0" value={other} autoFocus aria-label="Another amount (₹)" placeholder="Amount (₹)"
+                onChange={(ev) => { setOther(ev.target.value); setNote(''); }} style={field} />
+              <button type="button" disabled={!tx.ready || otherA <= 0} onClick={() => go(BRING, otherA)} style={{ ...tableBtn, opacity: otherA > 0 ? 1 : 0.5 }}>Get cash</button>
+              <button type="button" disabled={!tx.ready || otherA <= 0} onClick={() => go(COLLECT, otherA)} style={{ ...tableBtn, opacity: otherA > 0 ? 1 : 0.5 }}>Send out</button>
+            </div>
+          )}
+        </div>
+      </div>
       {note && <InfoFooter text={note} onClose={() => setNote('')} />}
-      {ask && kind === BRING && (
-        <ConfirmCard title={`Ask an LP to bring ${inr(amount)}?`} ok="Ask an LP" onCancel={() => setAsk(false)} onOk={() => { setAsk(false); post(BRING, amount); }}>
-          <span style={{ color: C.muted }}>An LP brings the cash to the office and is paid in USDC.</span>
+      {ask && ask.kind === BRING && (
+        <ConfirmCard title={`Ask a cash partner to bring ${inr(ask.amount)}?`} ok="Ask a cash partner" onCancel={() => setAsk(null)}
+          onOk={() => { const a = ask.amount; setAsk(null); post(BRING, a); }}>
+          <span style={{ color: C.muted }}>A cash partner brings the cash to the office and is paid in USDC.</span>
         </ConfirmCard>
       )}
-      {ask && kind === COLLECT && (
-        <ConfirmCard title={`Ask an LP to take ${inr(amount)}?`} ok="Ask an LP" onCancel={() => setAsk(false)} onOk={() => { setAsk(false); post(COLLECT, amount); }}>
-          <span style={{ color: C.muted }}>An LP takes the spare cash from the office and pays the union in USDC.</span>
+      {ask && ask.kind === COLLECT && (
+        <ConfirmCard title={`Ask a cash partner to take ${inr(ask.amount)}?`} ok="Ask a cash partner" onCancel={() => setAsk(null)}
+          onOk={() => { const a = ask.amount; setAsk(null); post(COLLECT, a); }}>
+          <span style={{ color: C.muted }}>A cash partner takes the cash from the office and pays the union in USDC.</span>
         </ConfirmCard>
       )}
     </>
