@@ -15,6 +15,8 @@ export function borderClient(signer) {
     leaderPoints: ({ account, polygon, name, phone, farm, points }) =>
       call('POST', '/border/points/leader', { account: account || '', polygon: polygon || '', name: name || '', phone: phone || '', farm: farm || '', points }).then(jobOf),
     mine: () => call('GET', '/border/mine').then(jobOf),
+    // 12 Dec: her own job (or a leader's) deleted before the mint ("I farm land myself" off).
+    deleteJob: (id) => call('POST', `/border/job/${id}/delete`, {}),
     jobs: () => call('GET', '/border/jobs').then(listOf),
     job: (id) => call('GET', `/border/job/${id}`).then(jobOf),
     // Sign later (plan 050): a new member's holding address paired with her account at the scan of her QR.

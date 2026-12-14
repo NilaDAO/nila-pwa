@@ -5,6 +5,7 @@
 // more (→ the desk); Redeem from the plan (her crop agreements not drawn yet; Ready → L11); her record.
 // DESIGN GAPs (left out, no data or no call yet): crop health, Batches (the Harvests tab), the lending chart and the
 // repayment outlook, the rate on her investment, Plan next year, refreshing the record.
+import { goBack } from '../shell/goBack';
 import BorderMap from '../border/BorderMap';
 import { useBorderClient, useBorderJob } from '../border/hooks';
 import { useEffect, useMemo, useState } from 'react';
@@ -14,7 +15,7 @@ import { Keypair } from '@stellar/stellar-sdk';
 import { CardButton, ConfirmCard, Text, useUnionInfo } from '../shell/SettingsParts';
 import PhoneField, { phoneOk, phoneValue } from '../register/PhoneField';
 import { useStellarConfig, useInvestment } from '../stellar/hooks';
-import { readContract, signedUpdate, sv } from '../stellar/soroban';
+import { readContract, signedAllowSmsClaims, signedUpdate, sv } from '../stellar/soroban';
 import { PendingScreen, TxScreens, useSorobanTx } from '../stellar/TxStatus';
 import { usePendingApprovals, usePlanClient } from '../plan/hooks';
 import { C, FONT, R } from '../shell/tokens';
@@ -75,6 +76,8 @@ function stateOf(x, loans) {
   // 18 Nov: held until her land is checked (open cash above ₹1 lakh): listed, no Get the cash.
   if (x.held === 'land_check') return { label: 'Land check first', bg: 'rgba(230,146,131,0.18)', fg: C.coral };
   if (x.ready) return { take: true };
+  // 12 Dec: on Polygon but not attested on Stellar yet: no opening date to show (was "From 1 Jan", the zero date).
+  if (!x.from) return { label: 'Not attested yet', bg: C.ink, fg: C.muted };
   return { label: fromLabel(x.from), bg: C.ink, fg: C.muted };
 }
 
@@ -213,7 +216,7 @@ export default function MemberStatus({ id, go }) {
   // 23 Oct): the skeleton, never "not in your union's list".
   if (members.isLoading || (!found && (members.isFetching || members.isPlaceholderData))) {
     return (
-      <MapCard map={<span />} header={{ title: '', onBack: () => go('members'), onSettings: () => go('settings') }} style={{ padding: '0 8px', fontFamily: FONT, color: C.text }}>
+      <MapCard map={<span />} header={{ title: '', onBack: () => goBack('members'), onSettings: () => go('settings') }} style={{ padding: '0 8px', fontFamily: FONT, color: C.text }}>
         <SkeletonRows rows={4} />
       </MapCard>
     );
@@ -221,7 +224,7 @@ export default function MemberStatus({ id, go }) {
   const back = () => go('members');
   if (!m) {
     return (
-      <MapCard map={<span />} header={{ title: 'Member', onBack: back, onSettings: () => go('settings') }} style={{ padding: '0 8px', fontFamily: FONT, color: C.text }}>
+      <MapCard map={<span />} header={{ title: 'Member', onBack: () => goBack('members'), onSettings: () => go('settings') }} style={{ padding: '0 8px', fontFamily: FONT, color: C.text }}>
         <p style={{ color: C.muted, padding: '0 14px' }}>This member is not in your union's list.</p>
       </MapCard>
     );
@@ -274,7 +277,7 @@ export default function MemberStatus({ id, go }) {
   const zoneName = Object.fromEntries((m.record?.zones || []).filter((z) => z.name).map((z) => [z.zone_id, z.name]));
   const fieldsOf = (x) => {
     const nos = String(x.area ?? '').split(' + ');
-    return x.zones.length ? areaNames(x.zones.map((z, i) => zoneName[z] || `Area ${nos.length === x.zones.length ? nos[i] : (areas.findIndex((y) => y.zone_id === z) + 1 || '')}`.trim())) : `Area ${x.area}`;
+    return x.zones.length ? areaNames(x.zones.map((z, i) => zoneName[z] || `Area ${nos.length === x.zones.length ? nos[i] : (areas.findIndex((y) => y.zone_id === z) + 1 || '')}`.trim())) : x.area != null ? `Area ${x.area}` : '';   // 12 Dec: a crop agreement the node does not know has no area
   };
   // 17 Nov: what a crop agreement gives to collect: its attested cash (else the plan's) and its vouchers' value (the plan's).
   const collectLine = (x) => {
@@ -374,7 +377,7 @@ export default function MemberStatus({ id, go }) {
     return <RouteToField fields={routeFields} office={office} onBack={() => setStep()} />;
   }
   return (
-    <MapCard full={false} map={map} tools={onUnionMap ? <LegendChips legend={legend} onChange={setLegend} /> : undefined} toolsEnd={onUnionMap ? <StyleSwitch /> : undefined} header={{ title: (m.address && book.data?.names.get(m.address)?.name) || m.label, onBack: back, onSettings: () => go('settings'), busy: refreshing,
+    <MapCard full={false} map={map} tools={onUnionMap ? <LegendChips legend={legend} onChange={setLegend} /> : undefined} toolsEnd={onUnionMap ? <StyleSwitch /> : undefined} header={{ title: (m.address && book.data?.names.get(m.address)?.name) || m.label, onBack: () => goBack('members'), onSettings: () => go('settings'), busy: refreshing,
       onRefresh: refresh }}
       style={{ fontFamily: FONT, color: C.text, fontSize: 14, lineHeight: 1.5 }}>
       {/* The card's 22 px side padding (MapCard takes the sheet's padding back for screens with cards of their own). */}
@@ -699,8 +702,11 @@ function RecoverChoice({ k, account, onScan, onCancel }) {
       // Plan 057: the one-time key also signs the update of her smart account to the new code (the node sends it once
       // the recovery made that key the signer); then the key is forgotten. Nothing to sign while no new code is set.
       const once = Keypair.random();
-      const upgrade = await signedUpdate(cfg, k.account || account, async (p) => once.sign(Buffer.from(p)), 'Ed25519');
-      await api.recoverKey(k.id, code, once.publicKey(), upgrade);   // the private key is never kept
+      const oneSign = async (p) => once.sign(Buffer.from(p));
+      const upgrade = await signedUpdate(cfg, k.account || account, oneSign, 'Ed25519');
+      // Plan 058: and allows machine work by code (owner + the code Nila texts the member).
+      const allow = await signedAllowSmsClaims(cfg, k.account || account, oneSign, 'Ed25519');
+      await api.recoverKey(k.id, code, once.publicKey(), upgrade, false, allow);   // the private key is never kept
       await rec.mutateAsync();
       clearRecoverScan(k.id);
       qc.invalidateQueries({ queryKey: ['oracle', 'keypad', 'members'] });

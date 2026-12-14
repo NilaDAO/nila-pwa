@@ -54,7 +54,7 @@ const ROW_TABS = [['crops', 'Crops'], ['vegetables', 'Vegetables'], ['greens', '
 const TAB_OF_GROUP = { vegetable: 'vegetables', greens: 'greens', flower: 'flowers' };
 const tabOf = (c) => TAB_OF_GROUP[c?.group] || 'crops';
 // What is on the land now (6 Dec): the same crop tabs, and the land covers (Empty, trees, water …) on their own tab.
-const NOW_TABS = [...ROW_TABS.filter(([v]) => v !== 'manures'), ['covers', 'Land cover']];
+const NOW_TABS = [...ROW_TABS.filter(([v]) => v !== 'manures' && v !== 'intercrops'), ['covers', 'Land cover']];   // 14 Dec: no Intercrops tab here (it was empty)
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 

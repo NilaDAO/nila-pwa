@@ -1,6 +1,7 @@
 // The new app shell (P1): the bottom tab bar instead of the cards. Shown in Stellar mode (a moved wallet)
 // and to leaders who chose "New Nila". Today's cards stay for Polygon wallets (StellarGate).
 // Tabs are kept in the URL hash (#/assets …) so the phone's back button works.
+import { goBack } from './goBack';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNilaSigner } from '../wallet/signer';
@@ -25,6 +26,7 @@ import { halfFrom, resetLegend } from '../leader/MapLegend';
 import { ShellLookCtx } from './stageCtx';
 import keepFocusInView from './keepFocusInView';
 import { firstTab, screenToOpen } from './start';
+import { useOwnLandOff } from './ownLand';
 import { HarvestGroup, HarvestList } from '../leader/Harvests';
 import MapCard from './MapCard';
 import { SlideBar } from '../plan/PlanResult';
@@ -193,6 +195,7 @@ export default function Shell({ leader }) {
       if (localStorage.getItem('nila.mode') !== 'self') { localStorage.setItem('nila.mode', 'self'); window.location.reload(); }
     } catch { /* private mode: stays in assist mode */ }
   }, [leader, me, idCheck.data?.idChecked, s?.kind, signsHere]);
+  const ownOffSet = useOwnLandOff(s?.stellarAddress);
   const tabs = leader ? LEADER_TABS : assisted() || signsHere === false ? ASSISTED_TABS : MEMBER_TABS;
   const [view, setView] = useState(() => readTab() || 'assets');
   const [, setHash] = useState(window.location.hash);
@@ -205,9 +208,13 @@ export default function Shell({ leader }) {
   const go = (v) => { window.location.hash = `#/${v}`; };
   // Her land title on Polygon or on Stellar (src/register/titles.js) decides registration.
   const titleCount = useTitleCount(s?.evmAddress, s?.stellarAddress);
+  // 12 Dec: a leader who farms no land herself (Settings → Account) has no Crop plan tab; a title brings it back.
+  const ownOff = !!leader && ownOffSet && !titleCount.count;
+  const shown = ownOff ? tabs.filter(([id]) => id !== 'crop') : tabs;
+  useEffect(() => { if (ownOff && readTab() === 'crop') window.location.hash = '#/assets'; }, [ownOff, view]);
   // No land title (28 Oct): the app opens on the Crop plan, where the title is minted; a link to another tab stays.
   useEffect(() => {
-    if (!readTab() && firstTab({ titles: titleCount }) === 'crop') window.location.hash = '#/crop';
+    if (!readTab() && !ownOff && firstTab({ titles: titleCount }) === 'crop') window.location.hash = '#/crop';
   }, [titleCount.loading, titleCount.count]); // eslint-disable-line react-hooks/exhaustive-deps
   // The start steps end without a reload (28 Oct): the shell reads onboarded() again.
   const [, setStarted] = useState(0);
@@ -232,10 +239,10 @@ export default function Shell({ leader }) {
       onTreasury={() => go('cash')} onSettle={() => go('cash/settle')} onScanLp={() => go('cash/lpscan')} onRegisterMachine={() => go('cash/machine')} />;
   } else if (view === 'settings') {
     body = leader
-      ? <LeaderSettings onBack={() => go('assets')} onIdCheck={() => go('idcheck')} onIdLeader={() => go('idleader')} onOffers={() => go('assets')} />
-      : <Settings onBack={() => go('assets')} onIdCheck={() => go('idcheck')} onOffers={() => go('assets')} />;
+      ? <LeaderSettings onBack={() => goBack('assets')} onIdCheck={() => go('idcheck')} onIdLeader={() => go('idleader')} onOffers={() => go('assets')} />
+      : <Settings onBack={() => goBack('assets')} onIdCheck={() => go('idcheck')} onOffers={() => go('assets')} />;
   }
-  else if (view === 'history') body = <History onBack={() => go('assets')} />;
+  else if (view === 'history') body = <History onBack={() => goBack('assets')} />;
   else if (view === 'idcheck') body = <IdCheck onBack={() => go('settings')} onOffers={() => go('assets')} />;
   else if (view === 'idleader' && leader) body = <IdCheck kind="leader" onBack={() => go('settings')} onAccepted={() => go('assets')} />;
   // The leader app is the member app, extended (notes leader-missing): her Crop plan tab is her own plan (CP13 with
@@ -278,7 +285,7 @@ export default function Shell({ leader }) {
   // the Crop plan tab (21 Oct).
   // nIN and nIN invested (A7, A3) are Assets screens (boards MemberAssetNin, StNinWithdraw).
   const tabOf = view === 'cropshare' || view === 'croparea' || view === 'share' ? 'crop' : view === 'cashout' || view === 'invested' || view === 'usdc' || view === 'lpcode' ? 'assets' : view;
-  const active = tabs.some(([id]) => id === tabOf) ? tabOf : undefined;
+  const active = shown.some(([id]) => id === tabOf) ? tabOf : undefined;
   return (
     // Every non-map screen sits on the boards' gradient (executive decision 21 Oct); map screens cover it with their map.
     // The map stage lies under the shell (map-central trial): a map sheet makes the shell see-through while it is open.
@@ -293,7 +300,7 @@ export default function Shell({ leader }) {
         <Fragment key={view}>{body}</Fragment>
         {leader && <KeypadAccounts />}
         {!leader && <KeepMyNumber />}
-        {!look.noBar && <BottomTabBar tabs={tabs} active={active} onSelect={(v) => { keepLowOnTab(); resetA1Scroll(); resetLegend(v); if (v === 'members') halfFrom(active); go(v); }} />}
+        {!look.noBar && <BottomTabBar tabs={shown} active={active} onSelect={(v) => { keepLowOnTab(); resetA1Scroll(); resetLegend(v); if (v === 'members') halfFrom(active); go(v); }} />}
       </div>
     </MapStage>
     </ShellLookCtx.Provider>

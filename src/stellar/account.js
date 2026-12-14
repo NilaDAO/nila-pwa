@@ -29,9 +29,9 @@ export const accountOf = (cfg, g) => accountOfKey(cfg, StrKey.decodeEd25519Publi
 export const signerVal = (keyBytes) => xdr.ScVal.scvVec([
   xdr.ScVal.scvSymbol(keyBytes.length === 32 ? 'Ed25519' : 'P256'), nativeToScVal(Buffer.from(keyBytes), { type: 'bytes' })]);
 
-/** A signature as the account checks it (`Signature::Ed25519` / `::P256`, 64 bytes; or `::Leader(address)`). */
+/** A signature as the account checks it (`Signature::Ed25519` / `::P256`, 64 bytes; or `::Leader(address)`; plan 058: `::Owner(address)`, a machine owner under her claim grant). */
 export const signatureVal = (kind, value) => xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(kind),
-  kind === 'Leader' ? new Address(value).toScVal() : nativeToScVal(Buffer.from(value), { type: 'bytes' })]);
+  kind === 'Leader' || kind === 'Owner' ? new Address(value).toScVal() : nativeToScVal(Buffer.from(value), { type: 'bytes' })]);
 
 /** Signs every entry of `account` (a smart account) with its signer: `sign(payload)` → 64 bytes, of `kind` 'Ed25519'
  *  (Privy) or 'P256' (device key); valid until ledger `validUntil`. The SDK builds the payload for each credential

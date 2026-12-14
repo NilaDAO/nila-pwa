@@ -7,6 +7,7 @@ import { Sheet } from '../plan/ui';
 import { useStage } from './stageCtx';
 import { homeTop, useHomeMap } from './MapStage';
 import { HeaderRow, ScreenHeader } from './ListRow';
+import { GRADIENT } from './tokens';
 
 const openShare = (t) => { window.location.hash = `#/cropshare/${t}`; };
 
@@ -17,7 +18,8 @@ export default function MapCard({ header, head, map, full = true, top, style, to
   const stage = useStage();
   const home = useHomeMap(openShare, window.innerHeight - homeTop() + 32);
   useEffect(() => { if (stage) window.scrollTo(0, 0); }, [stage]);   // a card opens at its top, not where A1 was scrolled
-  if (!stage) return <div style={style}>{head || <ScreenHeader {...header} />}{children}</div>;
+  // 14 Dec: outside the map stage (before it loads, or with no map) the screen keeps the gradient, never a white page.
+  if (!stage) return <div style={{ background: GRADIENT, minHeight: '100vh', ...style }}>{head || <ScreenHeader {...header} />}{children}</div>;
   // The screen's own cards keep their 8 px gutter: the sheet's 22 px padding is taken back.
   const { padding, ...rest } = style || {};
   return (

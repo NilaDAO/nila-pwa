@@ -169,7 +169,7 @@ export function contractId(cfg, name) {
 
 /** Her call: build → simulate → sign (her Privy wallet) → send to the RPC (her own XLM pays the fee) → wait.
  *  Returns { hash, result }. */
-export async function invokeContract({ cfg, source, account, signHash, contractName, fn, args, auth, session, onSent }) {
+export async function invokeContract({ cfg, source, account, signHash, contractName, fn, args, auth, session, sessionKind = 'Leader', onSent }) {
   if (DEMO_STATIC) { const hash = '0'.repeat(64); onSent?.(hash); await sleep(1500); return { hash, result: null }; }
   const s = server(cfg);
   const id = contractId(cfg, contractName);
@@ -199,11 +199,12 @@ export async function invokeContract({ cfg, source, account, signHash, contractN
     }
     // A leader session (A2, 26 Oct): the member's entries are signed Leader(<this leader's account>); the leader's
     // account approves each one inside the member's check (require_auth_for_args of its payload), an entry of its own.
+    // Plan 058: the same for a machine owner under the member's claim grant (`sessionKind` 'Owner').
     if (session) {
       const ledger = sim.latestLedger + 120;
       for (const e of recorded.filter((a) => credType(a) !== 'sorobanCredentialsSourceAccount' && entryAddress(a) === session)) {
         let payload;
-        signed.push(await authorizeEntry(e, async (_p, pl) => { payload = pl; return { signatureScVal: signatureVal('Leader', account), address: session }; },
+        signed.push(await authorizeEntry(e, async (_p, pl) => { payload = pl; return { signatureScVal: signatureVal(sessionKind, account), address: session }; },
           ledger, cfg.passphrase, session));
         const nested = new xdr.SorobanAuthorizationEntry({
           credentials: xdr.SorobanCredentials.sorobanCredentialsAddress(new xdr.SorobanAddressCredentials({
@@ -273,12 +274,23 @@ const UPDATE_LEDGERS = 7 * 24 * 720;
 export async function signedUpdate(cfg, account, sign, kind) {
   const code = cfg?.account_code;
   if (!code || !/^C[A-Z2-7]{55}$/.test(account || '')) return '';
+  return signedOwnCall(cfg, account, 'upgrade', [nativeToScVal(Buffer.from(code, 'hex'), { type: 'bytes' })], sign, kind);
+}
+
+/** Plan 058: `account.allow_sms_claims()`, signed with the same one-time key as the update, for the node to send once
+ *  the smart account runs the new code: machine owners may then claim with the code Nila texts the member. */
+export async function signedAllowSmsClaims(cfg, account, sign, kind) {
+  if (!cfg?.account_code || !/^C[A-Z2-7]{55}$/.test(account || '')) return '';
+  return signedOwnCall(cfg, account, 'allow_sms_claims', [], sign, kind);
+}
+
+/** One call on the smart account itself, signed by `sign` for later (about 7 days). Base64 XDR. */
+async function signedOwnCall(cfg, account, fn, args, sign, kind) {
   const until = (await server(cfg).getLatestLedger()).sequence + UPDATE_LEDGERS;
   const nonce = BigInt.asIntN(64, BigInt(`0x${Buffer.from(crypto.getRandomValues(new Uint8Array(8))).toString('hex')}`));
   const invocation = new xdr.SorobanAuthorizedInvocation({
     function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(new xdr.InvokeContractArgs({
-      contractAddress: new Address(account).toScAddress(), functionName: 'upgrade',
-      args: [nativeToScVal(Buffer.from(code, 'hex'), { type: 'bytes' })] })),
+      contractAddress: new Address(account).toScAddress(), functionName: fn, args })),
     subInvocations: [],
   });
   const entry = new xdr.SorobanAuthorizationEntry({

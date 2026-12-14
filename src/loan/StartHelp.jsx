@@ -9,6 +9,7 @@ import { PendingScreen, TxScreens, useSorobanTx } from '../stellar/TxStatus';
 import { C } from '../shell/tokens';
 import DeskCard from '../shell/DeskCard';
 import { muted } from '../plan/ui';
+import { InfoFooter } from '../plan/ActivePlan';
 import { isDeskCode } from './deskCode';
 import { ensureKeypadAccount, useStellarConfig } from '../stellar/hooks';
 import { useNilaSigner } from '../wallet/signer';
@@ -74,8 +75,8 @@ export default function StartHelp({ member, label, title, onBack, onStarted, onD
   return (
     <DeskCard title={title || "Scan the member's QR"} onBack={onBack}>
       <CameraView key={tries} mode="qr" onText={read} />
-      <p style={muted}>Scan the QR on the member's phone. With a help QR you can then act for the member for 5 minutes.</p>
-      {error && <p style={{ color: C.coral }}>{error}</p>}
+      {/* 14 Dec: the hint and any message in the info bar, not in the card. */}
+      <InfoFooter tone={error ? 'warn' : undefined} text={error || "Scan the QR on the member's phone. With a help QR you can then act for the member for 5 minutes."} />
       {!member && !onPair && !qrOnly && <button type="button" onClick={() => setOtp(true)} style={{ minHeight: 44, border: 0, background: 'none', color: C.muted, fontSize: 14, width: '100%', textDecoration: 'underline' }}>No QR? Pick the member and send a code</button>}
       {member && otpRow && <button type="button" onClick={() => setOtp(true)} style={{ minHeight: 44, border: 0, background: 'none', color: C.muted, fontSize: 14, width: '100%', textDecoration: 'underline' }}>No QR? Send a code to the member's phone</button>}
     </DeskCard>

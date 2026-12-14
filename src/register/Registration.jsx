@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { isDeployed } from '../stellar/soroban';
 import HelpQr from '../loan/HelpQr';
+import { GRADIENT } from '../shell/tokens';
 import { PHONE_KEY_TEXTS } from '../wallet/phoneKeyTexts';
 import { readAccountUnion, useStellarConfig } from '../stellar/hooks';
 import { checkLeader } from '../shell/leader';
@@ -176,7 +177,8 @@ export function JoinStep({ union, onDone }) {
   useEffect(() => { if (joined.data === true) onDone(); }, [joined.data]); // eslint-disable-line react-hooks/exhaustive-deps
   if (joined.data !== false) return null;
   // 26 Nov: no Later: the step ends only when the leader's scan has joined the account.
-  return <HelpQr union={union} note={PHONE_KEY_TEXTS.joinStepNote} />;
+  // 12 Dec: on the app's gradient; after a recovery (App → RecoverSteps) nothing sits under it, so the page showed white.
+  return <div style={{ minHeight: '100vh', background: GRADIENT }}><HelpQr union={union} note={PHONE_KEY_TEXTS.joinStepNote} /></div>;
 }
 
 /** R10 (board RegNotify-52am): updates (push notifications from her union); Skip asks to confirm. */
