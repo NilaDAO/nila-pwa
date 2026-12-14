@@ -259,7 +259,7 @@ const within = (t, now) => (t - now < 86400 ? `within ${Math.max(1, Math.ceil((t
 
 /** The union's cash plan (14 Dec, executive decision; replaces Brings needed / Collects pending of 11 Dec). Crop cash
  *  due by today, tomorrow or the end of the week (a tap steps them): the cash part of every crop agreement not taken up
- *  whose draw window opens by then. Against the cash at the office one verdict: Short (Get cash: a cash partner, an LP,
+ *  whose draw window opens by then. Against the cash at the office one row under a subtitle (14 Dec): Short (Get cash: a cash partner, an LP,
  *  brings it, paid in USDC; at most what the union's USDC can pay, less what is asked already) or Spare (Give cash: a
  *  cash partner takes it and pays the union in USDC). Then the cash counts, one row per
  *  day they are due, oldest first as the chain uses them, each for crop cash or spare with its time left; a tap on its
@@ -319,8 +319,6 @@ function CashPlan({ cash, members, bring }) {
     if (p) Object.assign(p, { remaining: p.remaining + x.remaining, kept: p.kept + kept, late: p.late || late });
     else days.push({ day, expires: x.expires, remaining: x.remaining, kept, late });
   }
-  const verdict = kind === BRING ? `Short ${inr(short)} by ${dayOf(end)}` : kind === COLLECT ? `Spare ${inr(spare)}` : 'No cash to move';
-  const how = kind === BRING ? 'Get it from a cash partner, paid in USDC.' : kind === COLLECT ? 'Give it to a cash partner, who pays the union in USDC.' : '';
   const field = { flex: 1, minWidth: 0, height: 36, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: FONT,
     fontSize: 14, fontWeight: 700, padding: '0 12px', outline: 'none', boxSizing: 'border-box' };
   const wide = { ...tableBtn, width: 'auto', padding: '0 16px' };
@@ -353,12 +351,13 @@ function CashPlan({ cash, members, bring }) {
         {askedIn > 0 && <Row k="Asked of cash partners to bring" v={inr(askedIn)} />}
         {askedOut > 0 && <Row k="Asked of cash partners to take" v={inr(askedOut)} />}
       </div>
-      <span style={divider} />
-      <div ref={here} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <span style={{ color: kind === BRING ? C.coral : C.text, fontWeight: 700 }}>{members ? verdict : '…'}</span>
-        {moves && edit('verdict', kind, suggested)}
-        {how && <span style={{ color: C.muted }}>{how}</span>}
-      </div>
+      {/* 14 Dec: a subtitle, as the cash counts', in place of the red Short line and the text under the row. */}
+      {moves && (
+        <div ref={here} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <SubHead>{kind === BRING ? 'Ask partners to bring cash' : 'Ask partners to take cash'}</SubHead>
+          {edit('verdict', kind, suggested)}
+        </div>
+      )}
       {days.length > 0 && <SubHead>Cash counts (used oldest first)</SubHead>}
       <div style={{ ...rows, gap: 14 }}>
         {days.map((x, i) => {
