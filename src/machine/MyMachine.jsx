@@ -73,7 +73,8 @@ export default function MyMachine({ onBack, pick: first }) {
   const tx = useSorobanTx();
   const [holding, setHolding] = useState(false);
   const [working, setWorking] = useState();   // Start work: { member } found by number, or {} to scan
-  const [code, setCode] = useState();   // a voucher code scanned under Start work
+  const [code, setCode] = useState();
+  const [starting, setStarting] = useState(false);   // Start work tapped: the number and the scan show in the card   // a voucher code scanned under Start work
   const m = machine.data;
   const rate = rates.data?.find((r) => r.type === m?.machine_type);
   const call = (label, fn, args, rows = []) => tx.run({ label, rows, contractName: 'machinery', fn, args,
@@ -116,7 +117,8 @@ export default function MyMachine({ onBack, pick: first }) {
         </div>
         {/* 14 Dec: Start work in this card: the member's number, or one scanner for a voucher code, the member's paper or
             the help QR. */}
-        {!m.on_hold && <StartWorkFields machine={m} disabled={!tx.ready || left === 0} onMember={(member) => setWorking({ member })} onScan={() => setWorking({})} />}
+        {!m.on_hold && !starting && <Primary disabled={!tx.ready || left === 0} onClick={() => setStarting(true)}>Start work</Primary>}
+        {!m.on_hold && starting && <StartWorkFields machine={m} disabled={!tx.ready || left === 0} onMember={(member) => setWorking({ member })} onScan={() => setWorking({})} />}
         <button type="button" disabled={!tx.ready} style={sec}
           onClick={() => (m.on_hold ? call('Available again', 'set_hold', [sv.address(me), sv.u64(m.id), sv.bool(false), sv.u32(0)]) : setHolding(true))}>{m.on_hold ? 'Available again' : 'Put on hold'}</button>
       </Card>
