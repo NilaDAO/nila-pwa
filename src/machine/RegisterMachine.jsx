@@ -278,12 +278,15 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
             {taken < 8 ? 'Take all 8 photos' : !serial ? 'Photograph the serial number' : !paper ? 'Photograph the signed agreement' : busy ? 'Sending the photos…' : 'Register the machine'}</Primary>
         ) : (
           // 14 Dec: the two choices side by side, on one row.
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 16 }}>
+          <>
+          <span style={{ ...sub, marginTop: 16 }}>Whose machine is it?</span>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
             <button type="button" disabled={!rate || !tx.ready || !api || !s?.stellarAddress} onClick={() => register(s.stellarAddress)}
-              style={{ ...two, background: C.accent, color: C.ink, opacity: !rate || !tx.ready || !api || !s?.stellarAddress ? 0.5 : 1 }}>Union machine: register to me</button>
+              style={{ ...two, background: C.accent, color: C.ink, opacity: !rate || !tx.ready || !api || !s?.stellarAddress ? 0.5 : 1 }}>Union</button>
             <button type="button" disabled={!rate || !tx.ready || !api} onClick={() => setScanning(true)}
-              style={{ ...two, background: C.raised, color: C.text, opacity: !rate || !tx.ready || !api ? 0.5 : 1 }}>A member's machine: scan their QR</button>
+              style={{ ...two, background: C.raised, color: C.text, opacity: !rate || !tx.ready || !api ? 0.5 : 1 }}>Member</button>
           </div>
+          </>
         )}
       </Card>
     </>
