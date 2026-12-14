@@ -69,17 +69,17 @@ export function useLeaderSlides({ on = true, onSettle, onScanLp, onMachine }) {
     const bring = o.kind === 0;
     const here = o.state === 1;
     const steps = bring
-      ? [here ? `Cash partner ${short(o.lp)} accepted: they bring ${inr(o.inr)} to the office.` : `A cash partner accepts it on their phone${o.expires < 4e9 ? ` (expires in ${expiresIn(o.expires, now)})` : ''}.`,
-        'Take the cash, then scan the cash partner\'s code.',
-        'The cash partner gets USDC: back from its position, or the union\'s, locked in their wallet.']
-      : [here ? `Cash partner ${short(o.lp)} accepted: they come to collect ${inr(o.inr)}.` : `A cash partner accepts it on their phone${o.expires < 4e9 ? ` (expires in ${expiresIn(o.expires, now)})` : ''}.`,
-        'Scan the cash partner\'s code, then hand over the cash.',
-        'The cash partner\'s USDC is locked with the union, or the union\'s comes back; the cash at the office goes down.'];
+      ? [here ? `Partner ${short(o.lp)} accepted: they bring ${inr(o.inr)} to the office.` : `A partner accepts it on their phone${o.expires < 4e9 ? ` (expires in ${expiresIn(o.expires, now)})` : ''}.`,
+        'Take the cash, then scan the partner\'s code.',
+        'The partner gets USDC: back from its position, or the union\'s, locked in their wallet.']
+      : [here ? `Partner ${short(o.lp)} accepted: they come to collect ${inr(o.inr)}.` : `A partner accepts it on their phone${o.expires < 4e9 ? ` (expires in ${expiresIn(o.expires, now)})` : ''}.`,
+        'Scan the partner\'s code, then hand over the cash.',
+        'The partner\'s USDC is locked with the union, or the union\'s comes back; the cash at the office goes down.'];
     // Step 2 carries the scan (25 Oct, as the repay card's "Show your QR"); the state is the title.
     steps[1] = (
       <>
         <span>{steps[1]}</span>
-        <button type="button" style={{ ...(here ? primary : secondary), alignSelf: 'flex-start', height: 40, padding: '0 16px', width: 'auto' }} onClick={onScanLp}>Scan the cash partner's code</button>
+        <button type="button" style={{ ...(here ? primary : secondary), alignSelf: 'flex-start', height: 40, padding: '0 16px', width: 'auto' }} onClick={onScanLp}>Scan the partner's code</button>
       </>
     );
     const verb = bring ? 'bring' : 'collect';
