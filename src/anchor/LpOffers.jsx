@@ -8,6 +8,9 @@
 // rest brings the union's USDC to the LP's wallet, locked. Open ended; past a 5% rate move anyone settles.
 // Accept = SEP-38 firm quote → SEP-24 at the trust's anchor, which records it and signs the accept without a page of
 // its own → fx_pool.accept, sent by the LP's own account (its own XLM pays the fee, 4 Nov). Never says sell, buy or swap.
+// 14 Dec (executive decision): the same offer in nIN, the LP's choice per offer: Collect in USDC | Collect in nIN on a Bring,
+// Pay in USDC | Pay in nIN on a Take. In nIN: fx_pool.accept_nin, no anchor, no quote; the LP's nIN position works as a USDC
+// position at one rupee a nIN (the opposite offer closes it at 2%).
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -24,7 +27,7 @@ import { muted } from '../plan/ui';
 import { KV, QrCircle } from '../loan/AssetParts';
 import { RupeeIcon } from '../shell/icons';
 import { C, FONT, R } from '../shell/tokens';
-import { CODE_TTL, saveSwap, signedCode, useAnchorInfo, useLpQuote, useLpStatus, useSep10Token, useUnionOffers } from './hooks';
+import { CODE_TTL, saveSwap, signedCode, useAnchorInfo, useLpQuote, useLpStatus, useNinQuote, useSep10Token, useUnionOffers } from './hooks';
 import { BRING, firmQuote, openSwap } from './sep';
 
 const by = (ts) => new Date(ts * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -58,6 +61,19 @@ function OfferCard({ o }) {
   const bring = o.kind === BRING;
   const q = useLpQuote(o.kind, o.inr, !mine).data;
   const short = !bring && q && lp.data && lp.data.free < q.open;
+  // 14 Dec: the same offer in nIN (accept_nin): no anchor, no quote; Pay in nIN only with enough nIN in the wallet.
+  const n = useNinQuote(o.kind, o.inr, !mine).data;
+  const ninShort = !bring && n && n.have < n.nin;
+  const acceptNin = async () => {
+    setError(undefined);
+    const out = await tx.run({
+      label: bring ? `Bring ${inr(o.inr)}` : `Take ${inr(o.inr)}`,
+      rows: [['nIN', `${n.nin.toLocaleString('en-IN')} nIN`], ...(ends(o.expires) ? [['By', by(o.expires)]] : [])],
+      contractName: 'fx_pool', fn: 'accept_nin', args: [sv.address(me), sv.u64(o.id)],
+      invalidate: [['stellar', 'offers'], ['stellar', 'ninQuote']],
+    });
+    if (out) { tx.reset(); window.location.hash = `#/lpcode/${o.id}`; }
+  };
   const accept = async () => {
     setBusy(true); setError(undefined);
     try {
@@ -80,20 +96,27 @@ function OfferCard({ o }) {
   // Over the whole app, not inside the card (a fixed screen inside the A1 card showed the map stage's logo above it).
   if (tx.status !== 'idle') return createPortal(<TxScreens tx={tx} onClose={() => tx.reset()} onRetry={() => tx.retry()} />, document.body);
   const title = bring ? `Bring ${inr(o.inr)} to the office` : `Take ${inr(o.inr)} at the office`;
-  const fee = q?.fee || 0;
+  // A fee only when the offer closes a position (USDC's, else nIN's).
+  const fee = q?.fee || n?.fee || 0;
+  const offUsdc = busy || !tx.ready || !info.data || !q || short;
+  const offNin = busy || !tx.ready || !n || ninShort;
   return (
     <section aria-label="Cash offer" style={card}>
       <Title Icon={RupeeIcon}>{title}</Title>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {q && fee > 0 && <KV k={bring ? 'You hand over (less your 2% fee)' : 'Of which your 2% fee'} v={inr(bring ? o.inr - fee : fee)} />}
-        {q && q.close > 0 && <KV k={bring ? 'USDC back to you' : 'Your locked USDC back to the union'} v={q.close.toFixed(2)} />}
-        {q && q.open > 0 && <KV k={bring ? 'USDC to your wallet, locked' : 'Your USDC locked with the union'} v={q.open.toFixed(2)} />}
+        {q && <KV k="In USDC" v={`${q.usdc.toFixed(2)} USDC`} />}
+        {n && <KV k="In nIN" v={`${n.nin.toLocaleString('en-IN')} nIN`} />}
+        {fee > 0 && <KV k={bring ? 'You hand over (less your 2% fee)' : 'Of which your 2% fee'} v={inr(bring ? o.inr - fee : fee)} />}
         {ends(o.expires) && <KV k="By" v={by(o.expires)} />}
       </div>
       {short && <span style={{ ...small, color: C.coral }}>You have {lp.data.free.toFixed(2)} USDC free: not enough.</span>}
       {error && <span style={{ ...small, color: C.coral }}>{error}</span>}
-      <button type="button" disabled={busy || !tx.ready || !info.data || !q || short} onClick={accept}
-        style={{ ...button, opacity: busy || !tx.ready || !q || short ? 0.5 : 1 }}>{busy ? '…' : 'Accept'}</button>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button type="button" disabled={offUsdc} onClick={accept} style={{ ...button, flex: 1, opacity: offUsdc ? 0.5 : 1 }}>
+          {busy ? '…' : bring ? 'Collect in USDC' : 'Pay in USDC'}</button>
+        <button type="button" disabled={offNin} onClick={acceptNin} style={{ ...button, flex: 1, opacity: offNin ? 0.5 : 1 }}>
+          {bring ? 'Collect in nIN' : 'Pay in nIN'}</button>
+      </div>
     </section>
   );
 }
