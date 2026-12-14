@@ -290,7 +290,8 @@ function CashPlan({ cash, members, bring }) {
   const short = Math.max(0, Math.ceil(need - cash.atHand - askedIn));
   const spare = Math.max(0, Math.floor(cash.atHand - need - askedOut));
   const inMax = Math.max(0, Math.floor(room) - askedIn);
-  const kind = short > 0 ? BRING : spare > 0 ? COLLECT : null;
+  const kind = short > 0 ? BRING : spare > 0 ? COLLECT : null;   // BRING is 0: test against null
+  const moves = kind !== null;
   const suggested = kind === BRING ? Math.min(short, inMax) : spare;
   const amount = edit !== null ? Math.floor(Number(edit) || 0) : suggested;
   const name = PERIODS.find(([k]) => k === period)[1];
@@ -330,16 +331,16 @@ function CashPlan({ cash, members, bring }) {
       <span style={divider} />
       <div ref={here} style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 40 }}>
         {edit === null ? (
-          <button type="button" disabled={!kind} onClick={() => setEdit(String(suggested))} aria-label={kind ? `${verdict}; tap to change the amount` : verdict}
+          <button type="button" disabled={!moves} onClick={() => setEdit(String(suggested))} aria-label={moves ? `${verdict}; tap to change the amount` : verdict}
             style={{ flex: 1, border: 0, background: 'none', padding: 0, color: kind === BRING ? C.coral : C.text, fontFamily: FONT, fontSize: 14,
-              fontWeight: 700, textAlign: 'left', cursor: kind ? 'pointer' : 'default' }}>{members ? verdict : '…'}</button>
+              fontWeight: 700, textAlign: 'left', cursor: moves ? 'pointer' : 'default' }}>{members ? verdict : '…'}</button>
         ) : (
           <input type="number" inputMode="numeric" min="0" value={edit} autoFocus aria-label="Amount (₹)" placeholder="Amount (₹)"
             onChange={(ev) => { setEdit(ev.target.value); setNote(''); }}
             style={{ flex: 1, minWidth: 0, height: 36, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: FONT,
               fontSize: 14, fontWeight: 700, padding: '0 12px', outline: 'none', boxSizing: 'border-box' }} />
         )}
-        {kind && (
+        {moves && (
           <button type="button" disabled={!tx.ready || amount <= 0} onClick={go} style={{ ...tableBtn, width: 'auto', padding: '0 16px', opacity: amount > 0 ? 1 : 0.5 }}>
             {kind === BRING ? 'Get cash' : 'Send out'}</button>
         )}
