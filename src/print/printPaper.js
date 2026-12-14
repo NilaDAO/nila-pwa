@@ -7,9 +7,11 @@ const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 
 /** paper: { title, subtitle, rows: [[label, value]], text: [paragraphs], qr: string (encoded as a QR), qrCaption,
  *  signatures: [who] (a blank line each, with name and date), footer }. */
-export async function printPaper(paper) {
-  const qr = paper.qr ? await QRCode.toDataURL(paper.qr, { width: 600, margin: 1, errorCorrectionLevel: 'M' }) : '';
-  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(paper.title)}</title><style>
+// One paper or a list of them (14 Dec): a list prints as one document, a page each.
+export async function printPaper(input) {
+  const papers = Array.isArray(input) ? input : [input];
+  const pages = await Promise.all(papers.map(page));
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(papers[0]?.title)}</title><style>
     @page { size: A4; margin: 18mm; }
     body { font-family: Inter, Arial, sans-serif; color: #111; font-size: 12pt; line-height: 1.45; margin: 0; }
     h1 { font-size: 20pt; margin: 0 0 4pt; } .sub { color: #555; margin: 0 0 18pt; }
@@ -20,22 +22,28 @@ export async function printPaper(paper) {
     .signs { display: grid; grid-template-columns: 1fr 1fr; gap: 28pt 24pt; margin-top: 28pt; }
     .sign { border-top: 1px solid #111; padding-top: 4pt; font-size: 10pt; color: #333; }
     .foot { margin-top: 24pt; font-size: 9pt; color: #777; }
-  </style></head><body>
-    <h1>${esc(paper.title)}</h1>${paper.subtitle ? `<p class="sub">${esc(paper.subtitle)}</p>` : ''}
-    ${paper.rows?.length ? `<table>${paper.rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>` : ''}
-    ${(paper.text || []).map((t) => `<p>${esc(t)}</p>`).join('')}
-    ${qr ? `<div class="qr"><img src="${qr}" alt=""><div class="cap">${esc(paper.qrCaption ?? paper.qr)}</div></div>` : ''}
-    ${paper.signatures?.length ? `<div class="signs">${paper.signatures.map((w) => `<div><div style="height:36pt"></div><div class="sign">${esc(w)} — name, signature, date</div></div>`).join('')}</div>` : ''}
-    <div class="foot">${esc(paper.footer || `Printed ${new Date().toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })} from the Nila app.`)}</div>
-  </body></html>`;
+    .page + .page { break-before: page; }
+  </style></head><body>${pages.join('')}</body></html>`;
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
   Object.assign(frame.style, { position: 'fixed', right: 0, bottom: 0, width: 0, height: 0, border: 0 });
   document.body.appendChild(frame);
   const doc = frame.contentWindow.document;
   doc.open(); doc.write(html); doc.close();
-  await new Promise((ok) => { const img = doc.querySelector('img'); if (!img || img.complete) ok(); else { img.onload = ok; img.onerror = ok; } });
+  await Promise.all([...doc.images].map((img) => (img.complete ? null : new Promise((ok) => { img.onload = ok; img.onerror = ok; }))));
   frame.contentWindow.focus();
   frame.contentWindow.print();
   setTimeout(() => frame.remove(), 60_000);
+}
+
+async function page(paper) {
+  const qr = paper.qr ? await QRCode.toDataURL(paper.qr, { width: 600, margin: 1, errorCorrectionLevel: 'M' }) : '';
+  return `<section class="page">
+    <h1>${esc(paper.title)}</h1>${paper.subtitle ? `<p class="sub">${esc(paper.subtitle)}</p>` : ''}
+    ${paper.rows?.length ? `<table>${paper.rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>` : ''}
+    ${(paper.text || []).map((t) => `<p>${esc(t)}</p>`).join('')}
+    ${qr ? `<div class="qr"><img src="${qr}" alt=""><div class="cap">${esc(paper.qrCaption ?? paper.qr)}</div></div>` : ''}
+    ${paper.signatures?.length ? `<div class="signs">${paper.signatures.map((w) => `<div><div style="height:36pt"></div><div class="sign">${esc(w)} — name, signature, date</div></div>`).join('')}</div>` : ''}
+    <div class="foot">${esc(paper.footer || `Printed ${new Date().toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })} from the Nila app.`)}</div>
+  </section>`;
 }

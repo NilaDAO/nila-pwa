@@ -83,7 +83,7 @@ export function planClient(signer) {
     mintList: (planId) => call('GET', `/plan/${planId}/mint`),
     gas: (planId) => call('POST', `/plan/${planId}/gas`, {}),
     // P6 / O13: the 8 machine photos of L13 → their hash for machinery.register_machine.
-    machinePhotos: (photos) => call('POST', '/machines/photos', { photos }),
+    machinePhotos: (photos, agreementHash = '') => call('POST', '/machines/photos', { photos, agreement_hash: agreementHash }),
     // P10 / O15: the union's loan list (the async list) and C2's event search, one window per tap.
     unionLoans: () => call('GET', '/stellar/union/loans'),
     unionTitles: () => call('GET', '/stellar/union/titles'),
