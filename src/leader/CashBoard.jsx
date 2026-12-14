@@ -254,7 +254,7 @@ function periodEnd(k) {
 const dayOf = (t) => new Date((t - 1) * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
 // A count's time left (14 Dec): "within 5 h" on its last day, else "within 4 days".
-const USE_W = 64;   // the cash counts table's columns (14 Dec)
+const USE_W = 80;   // the cash counts table's columns (14 Dec)
 const BTN_W = 104;
 const within = (t, now) => (t - now < 86400 ? `${Math.max(1, Math.ceil((t - now) / 3600))} h`
   : `${Math.ceil((t - now) / 86400)} days`);
@@ -378,7 +378,7 @@ function CashPlan({ cash, members, bring }) {
           <SubHead white>Ask partners to collect cash</SubHead>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: C.muted, fontSize: 13, fontWeight: 600 }}>
             <span style={{ flex: 1 }}>Amount</span>
-            <span style={{ width: USE_W, textAlign: 'right' }}>Use within</span>
+            <span style={{ width: USE_W, textAlign: 'right', whiteSpace: 'nowrap' }}>Use within</span>
             <span style={{ width: BTN_W }} />
           </div>
         </>
