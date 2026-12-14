@@ -30,6 +30,7 @@ import { LeaderTasksButton } from '../shell/A1';
 import Segmented from '../shell/Segmented';
 import { SEARCH_WINDOWS, useUnionBook, useUnionCash } from './hooks';
 import { useUnionMembers } from './unionMembers';
+import { TONE } from './ReadyPickup';
 import { timeLeft } from '../shell/timeLeft';
 import { InfoFooter } from '../plan/ActivePlan';
 import { ConfirmCard } from '../shell/SettingsParts';
@@ -273,6 +274,10 @@ function CashPlan({ cash, members, bring }) {
   const offers = useUnionOffers().data || [];
   const room = useBringRoom().data || 0;
   const { tx, post } = usePost();
+  const me = useNilaSigner()?.stellarAddress;
+  // 14 Dec: an ask not yet accepted can be cancelled from its row.
+  const cancel = (o) => tx.run({ label: `Cancel the ask for ${inr(o.inr)}`, rows: [['Amount', inr(o.inr)]],
+    contractName: 'fx_pool', fn: 'cancel_offer', args: [sv.address(me), sv.u64(o.id)], invalidate: [['stellar', 'offers']] });
   const [ask, setAsk] = useState(null);   // { kind, amount } while its confirm shows
   const [typed, setTyped] = useState({});
   const [active, setActive] = useState(null);   // the row whose amount was tapped: it shows − and +   // each row's amount as typed; empty = its preset, shown as the placeholder
@@ -301,6 +306,17 @@ function CashPlan({ cash, members, bring }) {
   // 14 Dec: the placeholder is the whole shortfall; what the union's USDC can pay is checked at the tap (info bar).
   const suggested = kind === BRING ? short : spare;
   const name = PERIODS.find(([k]) => k === period)[1];
+  // 14 Dec (executive decision): each open ask a row in its table (bring / collect), in the Agreements sort's tint, with
+  // Cancel while no partner has accepted it.
+  const asked = (k) => offers.filter((o) => o.kind === k && o.state <= 1);
+  const askRow = (o) => (
+    <div key={`ask-${o.id}`} style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 44, background: TONE.ok, borderRadius: R.button, paddingLeft: 12 }}>
+      <span style={{ fontWeight: 700, flex: 1 }}>{inr(o.inr)}</span>
+      <span style={{ width: USE_W, flexShrink: 0, textAlign: 'right', fontSize: 14 }}>{o.state === 1 ? 'Accepted' : 'Asked'}</span>
+      {o.state === 0 ? <button type="button" disabled={!tx.ready || !me} onClick={() => cancel(o)} style={{ ...tableBtn, width: BTN_W, height: 44, padding: 0 }}>Cancel</button>
+        : <span style={{ width: BTN_W, flexShrink: 0 }} />}
+    </div>
+  );
   const go = (k, a) => {
     if (a <= 0) return;
     if (k === BRING && a > inMax) { setNote(inMax > 0 ? `At most ${inr(inMax)}: what the union's USDC can pay partners.` : 'The union has no USDC to pay partners for cash.'); return; }
@@ -361,19 +377,18 @@ function CashPlan({ cash, members, bring }) {
           </button>
           <span style={{ fontWeight: 700 }}>{members ? inr(need) : '…'}</span>
         </div>
-        {askedIn > 0 && <Row k="Asked of cash partners to bring" v={inr(askedIn)} />}
-        {askedOut > 0 && <Row k="Asked of cash partners to take" v={inr(askedOut)} />}
       </div>
       {/* 14 Dec: a subtitle, as the cash counts', in place of the red Short line and the text under the row. */}
-      {moves && (
+      {(moves || asked(BRING).length > 0) && (
         <div ref={here} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <SubHead white>{kind === BRING ? 'Ask partners to bring cash' : 'Ask partners to take cash'}</SubHead>
-          {edit('verdict', kind, suggested)}
+          <SubHead white>{kind === COLLECT ? 'Ask partners to take cash' : 'Ask partners to bring cash'}</SubHead>
+          {moves && edit('verdict', kind, suggested)}
+          {asked(BRING).map(askRow)}
         </div>
       )}
       {/* 14 Dec: the cash counts as a table, Amount | Use within | Give cash; only the first (closest to its date) has
           the amount field. */}
-      {days.length > 0 && (
+      {(days.length > 0 || asked(COLLECT).length > 0) && (
         <>
           <SubHead white>Ask partners to collect cash</SubHead>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: C.muted, fontSize: 13, fontWeight: 600 }}>
@@ -384,6 +399,7 @@ function CashPlan({ cash, members, bring }) {
         </>
       )}
       <div style={{ ...rows, gap: 10 }}>
+        {asked(COLLECT).map(askRow)}
         {days.map((x, i) => {
           const warn = x.late && x.expires > now ? `Lend it by ${dayOf(x.expires + 1)} or give it to a cash partner; after that the treasury covers it.` : '';
           const amt = Math.min(Math.floor(x.remaining), outMax);
