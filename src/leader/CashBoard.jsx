@@ -393,9 +393,12 @@ function CashPlan({ cash, members, bring }) {
                 color: warn || x.expires - now < 86400 ? C.coral : C.text, cursor: warn ? 'pointer' : 'default' }}>
               {x.expires > now ? within(x.expires, now) : 'Treasury covers it'}</button>
           );
+          const off = i > 0 && active === days[0].day;
           if (i === 0 && x.expires > now) return <div key={x.day}>{edit(x.day, COLLECT, amt, time)}</div>;
           return (
-            <div key={x.day} style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 44 }}>
+            // 14 Dec: while the first count's amount is tapped the other rows are grey; a tap on one ends it.
+            <div key={x.day} onClickCapture={(ev) => { if (off) { ev.stopPropagation(); setActive(null); } }}
+              style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 44, opacity: off ? 0.4 : 1 }}>
               <span style={{ fontWeight: 700, flex: 1, paddingLeft: 12 }}>{inr(x.remaining)}</span>
               {time}
               {x.expires > now ? <button type="button" disabled={!tx.ready || amt <= 0} onClick={() => go(COLLECT, amt)} style={{ ...wide, height: 44, width: BTN_W, padding: 0 }}>Give cash</button>
