@@ -13,6 +13,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import QRCode from 'qrcode';
 import { Keypair } from '@stellar/stellar-sdk';
 import { CardButton, ConfirmCard, Text, useUnionInfo } from '../shell/SettingsParts';
+import { printPaper } from '../print/printPaper';
 import PhoneField, { phoneOk, phoneValue } from '../register/PhoneField';
 import { useStellarConfig, useInvestment } from '../stellar/hooks';
 import { readContract, signedUpdate, sv } from '../stellar/soroban';
@@ -741,6 +742,7 @@ const rowStyle = { display: 'flex', alignItems: 'center', gap: 10, background: C
  *  delete button, each opening the same confirm card as before, then her record. Recover is disabled while a recovery
  *  waits out the union's wait or the app must finish it (its status under her name says which). */
 function Account({ m, inv, go, onSync, onScan }) {
+  const unionInfo = useUnionInfo();
   const [card, setCard] = useState();       // 'recover' | 'keypad' | 'remove' | 'delete' | 'record'
   const [, bump] = useState(0);             // Cancel of a recovery's QR/code step: draw again
   const rcv = useRecovery(m.address);
@@ -780,6 +782,10 @@ function Account({ m, inv, go, onSync, onScan }) {
           {move && <button type="button" style={btn()} onClick={() => setCard('keypad')}>Move</button>}
           {/* "Sync" (13 Nov "Sync with phone"; 27 Nov "Sync", only for a keypad phone): what it does for her, not how. */}
           {lite && <button type="button" style={btn()} onClick={onSync}>Sync</button>}
+          {/* 14 Dec: her account number as a QR on paper, for the leader to scan when she has no phone with her. */}
+          {m.address && <button type="button" style={btn()} onClick={() => printPaper({ title: m.name || m.label, subtitle: `Member of ${unionInfo.name || 'the union'}`,
+            rows: [['Farm', m.label], ['Land title', titleId != null ? `#${titleId}` : '—']], qr: m.address,
+            text: ['Show this paper at the union office. The leader scans the code to find your account.'] })}>Print QR</button>}
           {/* Her record as a square button before the bin (13 Nov; was a "Record" row): the hash is for checking, not
               reading, so it opens in a card with Copy. Disabled without a record. */}
           <button type="button" aria-label="Field record" disabled={!m.recordHash} onClick={() => setCard('record')}

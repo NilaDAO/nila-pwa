@@ -1,0 +1,41 @@
+// Print a paper from the app (14 Dec, executive decision): a form filled with data from the chain, printed by the
+// browser (Print / Save as PDF on a phone). Built in a hidden iframe, so the app's own styles never reach the paper;
+// no node, works offline. The agreement text is a placeholder until the insurer's fields or counsel's draft are in.
+import QRCode from 'qrcode';
+
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/** paper: { title, subtitle, rows: [[label, value]], text: [paragraphs], qr: string (encoded as a QR), qrCaption,
+ *  signatures: [who] (a blank line each, with name and date), footer }. */
+export async function printPaper(paper) {
+  const qr = paper.qr ? await QRCode.toDataURL(paper.qr, { width: 600, margin: 1, errorCorrectionLevel: 'M' }) : '';
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(paper.title)}</title><style>
+    @page { size: A4; margin: 18mm; }
+    body { font-family: Inter, Arial, sans-serif; color: #111; font-size: 12pt; line-height: 1.45; margin: 0; }
+    h1 { font-size: 20pt; margin: 0 0 4pt; } .sub { color: #555; margin: 0 0 18pt; }
+    table { border-collapse: collapse; width: 100%; margin: 0 0 16pt; }
+    td { border-bottom: 1px solid #ccc; padding: 6pt 4pt; vertical-align: top; } td:first-child { color: #555; width: 38%; }
+    p { margin: 0 0 10pt; } .qr { text-align: center; margin: 12pt 0; } .qr img { width: 70mm; height: 70mm; image-rendering: pixelated; }
+    .cap { font-family: monospace; font-size: 9pt; word-break: break-all; color: #333; }
+    .signs { display: grid; grid-template-columns: 1fr 1fr; gap: 28pt 24pt; margin-top: 28pt; }
+    .sign { border-top: 1px solid #111; padding-top: 4pt; font-size: 10pt; color: #333; }
+    .foot { margin-top: 24pt; font-size: 9pt; color: #777; }
+  </style></head><body>
+    <h1>${esc(paper.title)}</h1>${paper.subtitle ? `<p class="sub">${esc(paper.subtitle)}</p>` : ''}
+    ${paper.rows?.length ? `<table>${paper.rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>` : ''}
+    ${(paper.text || []).map((t) => `<p>${esc(t)}</p>`).join('')}
+    ${qr ? `<div class="qr"><img src="${qr}" alt=""><div class="cap">${esc(paper.qrCaption ?? paper.qr)}</div></div>` : ''}
+    ${paper.signatures?.length ? `<div class="signs">${paper.signatures.map((w) => `<div><div style="height:36pt"></div><div class="sign">${esc(w)} — name, signature, date</div></div>`).join('')}</div>` : ''}
+    <div class="foot">${esc(paper.footer || `Printed ${new Date().toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })} from the Nila app.`)}</div>
+  </body></html>`;
+  const frame = document.createElement('iframe');
+  frame.setAttribute('aria-hidden', 'true');
+  Object.assign(frame.style, { position: 'fixed', right: 0, bottom: 0, width: 0, height: 0, border: 0 });
+  document.body.appendChild(frame);
+  const doc = frame.contentWindow.document;
+  doc.open(); doc.write(html); doc.close();
+  await new Promise((ok) => { const img = doc.querySelector('img'); if (!img || img.complete) ok(); else { img.onload = ok; img.onerror = ok; } });
+  frame.contentWindow.focus();
+  frame.contentWindow.print();
+  setTimeout(() => frame.remove(), 60_000);
+}

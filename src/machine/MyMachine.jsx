@@ -26,6 +26,8 @@ import CameraView from '../shell/CameraView';
 import { HOLD_REASONS, PARTS, TRACTOR, UNION_PART_BITS, acresText, centi, rateForCrop, readRate, saveJob, shareOfToken, splitOf, ta, typeName, unitsOf, useMyMachine, useOwnerDues, useRates, useUnionSplit } from './hooks';
 import { sessionQrPhone } from '../stellar/session';
 import MapCard from '../shell/MapCard';
+import { printPaper } from '../print/printPaper';
+import { useUnionInfo } from '../shell/SettingsParts';
 
 const svgT = (size, color) => <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 17a3 3 0 1 0 6 0a3 3 0 1 0-6 0M16 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0M10 17h6M4 14V7h7l2 5h6v4M8 7V4" /></svg>;
 const tractor = svgT(32, C.ink);
@@ -72,6 +74,7 @@ export default function MyMachine({ onBack, pick: first }) {
   const tx = useSorobanTx();
   const [claiming, setClaiming] = useState(false);
   const [holding, setHolding] = useState(false);
+  const unionInfo = useUnionInfo();
   const m = machine.data;
   const rate = rates.data?.find((r) => r.type === m?.machine_type);
   const call = (label, fn, args, rows = []) => tx.run({ label, rows, contractName: 'machinery', fn, args,
@@ -114,6 +117,16 @@ export default function MyMachine({ onBack, pick: first }) {
         {!m.on_hold && <Primary disabled={!tx.ready || left === 0} onClick={() => setClaiming(true)}>Scan a voucher code</Primary>}
         <button type="button" disabled={!tx.ready} style={sec}
           onClick={() => (m.on_hold ? call('Available again', 'set_hold', [sv.address(me), sv.u64(m.id), sv.bool(false), sv.u32(0)]) : setHolding(true))}>{m.on_hold ? 'Available again' : 'Put on hold'}</button>
+        {/* 14 Dec (executive decision): the machine agreement on paper, for the insurer. A placeholder text until the
+            insurer's fields or counsel's draft are in. */}
+        <button type="button" style={sec} onClick={() => printPaper({
+          title: 'Machine agreement (draft)', subtitle: `${unionInfo.name || 'The union'} and the machine owner`,
+          rows: [['Union', unionInfo.name || '—'], ['Machine', typeName(m.machine_type)], ['Machine number', `#${m.id}`],
+            ['Owner account', me], ['Acres a week', `${m.acres_per_week} ac`],
+            ...(rate ? [['Price an acre', inr(rate.total)]] : []), ['Photos (hash)', ph || '—']],
+          text: ['DRAFT, NOT FOR USE. The agreement text follows once the insurer and counsel have given it.',
+            'The owner operates the machine with a licensed driver, keeps it insured, and is responsible for the machine and its driver while working on members\' fields.'],
+          signatures: ['Machine owner', 'Driver', 'Union leader', 'Witness'] })}>Print agreement</button>
       </Card>
       <Card label="Photos" style={{ gap: 12 }}>
         <CardTitle>Photos</CardTitle>
