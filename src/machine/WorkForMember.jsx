@@ -23,7 +23,8 @@ import PhoneField, { phoneOk, phoneValue } from '../register/PhoneField';
 import { InfoFooter } from '../plan/ActivePlan';
 import { usePlanClient } from '../plan/hooks';
 import { claimMaxCenti } from './claim';
-import { TRACTOR, acresText, centi, rateForCrop, readRate, saveJob, shareOfToken, ta, typeName, unitsOf } from './hooks';
+import Costs from './Costs';
+import { TRACTOR, acresText, centi, rateForCrop, readRate, saveJob, shareOfToken, ta, typeName, unitsOf, useUnionSplit } from './hooks';
 
 const hexBytes = (h) => Uint8Array.from(h.match(/../g), (x) => parseInt(x, 16));
 const b64 = (sig) => btoa(String.fromCharCode(...new Uint8Array(sig)));
@@ -101,6 +102,7 @@ export default function WorkForMember({ machine, start = {}, onBack, onVoucherCo
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState();
   const vouchers = useMemberVouchers(member?.address);
+  const split = useUnionSplit().data;
   // One crop agreement: picked at once.
   useEffect(() => { if (!voucher && vouchers.data?.length === 1) setVoucher(vouchers.data[0]); }, [vouchers.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const run = async (f) => { setBusy(true); setMsg(undefined); try { await f(); } catch (e) { setMsg({ tone: 'warn', text: e.message }); } finally { setBusy(false); } };
@@ -194,6 +196,7 @@ export default function WorkForMember({ machine, start = {}, onBack, onVoucherCo
             </div>
             <p style={{ ...muted, textAlign: 'center', margin: 0 }}>
               {`Crop agreement ${acresText(voucher.centiAcres / 100)} · one ${typeName(machine.machine_type)} pass · uses ${ta(units)} vouchers`}</p>
+            {price.price?.parts && <Costs parts={price.price.parts} acres={acres} split={split} />}
             <Primary disabled={busy || price.max <= 0 || acres <= 0} onClick={sendCode}>{busy ? 'One moment…' : 'Send the code'}</Primary>
           </>
         )}

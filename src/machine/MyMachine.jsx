@@ -21,12 +21,13 @@ import { claimMaxCenti } from './claim';
 import { TxScreens, useSorobanTx } from '../stellar/TxStatus';
 import { Choice, Primary, inr, muted } from '../plan/ui';
 import { C, FONT, R } from '../shell/tokens';
-import { Card, CardTitle, KV } from '../loan/AssetParts';
+import { Card, CardTitle } from '../loan/AssetParts';
 import CameraView from '../shell/CameraView';
-import { HOLD_REASONS, PARTS, TRACTOR, UNION_PART_BITS, acresText, centi, rateForCrop, readRate, saveJob, shareOfToken, splitOf, ta, typeName, unitsOf, useMyMachine, useOwnerDues, useRates, useUnionSplit } from './hooks';
+import { HOLD_REASONS, TRACTOR, acresText, centi, rateForCrop, readRate, saveJob, shareOfToken, ta, typeName, unitsOf, useMyMachine, useOwnerDues, useRates, useUnionSplit } from './hooks';
 import { sessionQrPhone } from '../stellar/session';
 import MapCard from '../shell/MapCard';
 import WorkForMember, { StartWorkFields } from './WorkForMember';
+import Costs from './Costs';
 
 const svgT = (size, color) => <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 17a3 3 0 1 0 6 0a3 3 0 1 0-6 0M16 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0M10 17h6M4 14V7h7l2 5h6v4M8 7V4" /></svg>;
 const tractor = svgT(32, C.ink);
@@ -150,27 +151,6 @@ export default function MyMachine({ onBack, pick: first }) {
       )}
       </>)}
     </Page>
-  );
-}
-
-/** The cost list for the acres worked (27 Oct): each part of the price an acre × acres; the union's parts marked as
- *  the union's (2 Nov), then what the owner is paid now and what when the member repays (owner split, 1 Nov). */
-function Costs({ parts, acres, split }) {
-  const mask = split?.mask ?? 48;
-  const rows = PARTS.filter(([k]) => parts[k] > 0).map(([k, name]) => [name, parts[k] * acres, !!(mask & (UNION_PART_BITS[k] || 0))]);
-  const x = splitOf(parts, acres, split);
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14, lineHeight: 1.5 }}>
-      {rows.map(([name, all, union]) => (
-        <div key={name} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span style={{ flexGrow: 1, color: C.muted }}>{name}{union ? ' · to the union' : ''}</span>
-          <b>{inr(all)}</b>
-        </div>
-      ))}
-      <div style={{ height: 1, background: C.raised }} />
-      <KV k="Paid to you now" v={inr(x.now)} />
-      {x.later > 0 && <KV k="Paid when the member repays" v={inr(x.later)} />}
-    </div>
   );
 }
 
