@@ -344,7 +344,7 @@ function CashPlan({ cash, members, bring }) {
           onFocus={() => setActive(key)} onChange={(ev) => { setTyped({ ...typed, [key]: ev.target.value }); setNote(''); }}
           style={{ ...field, height: 44, textAlign: on ? 'center' : 'left' }} />
         {on && <button type="button" aria-label="More" style={step} onClick={() => set(a + 100)}>+</button>}
-        {middle}
+        {!on && middle}
         <button type="button" disabled={!tx.ready || a <= 0} onClick={() => go(k, a)} style={{ ...wide, height: 44, width: BTN_W, padding: 0, opacity: a > 0 ? 1 : 0.5 }}>
           {k === BRING ? 'Get cash' : 'Give cash'}</button>
       </div>
