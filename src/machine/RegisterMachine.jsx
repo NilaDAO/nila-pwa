@@ -107,7 +107,7 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
   const printAgreement = async () => {
     setPrinted(true); setPaper(undefined);
     await printPaper({ title: 'Machine agreement (draft)', subtitle: `${unionInfo.name || 'The union'} and the machine owner`,
-      rows: [['Union', unionInfo.name || '—'], ['Machine', rate?.name || '—'], ['Acres a week', `${hours} ac`]],
+      rows: [['Union', unionInfo.name || '—'], ['Machine', rate?.name || '—']],
       // 14 Dec: the serial number plate on the paper itself.
       image: serial?.url, imageCaption: 'Serial number plate',
       text: ['DRAFT, NOT FOR USE. The agreement text follows once the insurer and counsel have given it.',
