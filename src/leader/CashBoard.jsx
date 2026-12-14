@@ -272,7 +272,8 @@ function CashPlan({ cash, members, bring }) {
   const room = useBringRoom().data || 0;
   const { tx, post } = usePost();
   const [ask, setAsk] = useState(null);   // { kind, amount } while its confirm shows
-  const [typed, setTyped] = useState({});   // each row's amount as typed; empty = its preset, shown as the placeholder
+  const [typed, setTyped] = useState({});
+  const [active, setActive] = useState(null);   // the row whose amount was tapped: it shows − and +   // each row's amount as typed; empty = its preset, shown as the placeholder
   const [note, setNote] = useState('');
   const here = useRef(null);
   useEffect(() => { if (bring != null) setTimeout(() => here.current?.scrollIntoView({ block: 'center' }), 450); }, [bring]);
@@ -325,13 +326,21 @@ function CashPlan({ cash, members, bring }) {
   const rowBtn = { display: 'flex', alignItems: 'center', gap: 12, minHeight: 36, border: 0, background: 'none', padding: 0, color: C.text,
     fontFamily: FONT, fontSize: 14, textAlign: 'left', cursor: 'pointer', width: '100%' };
   // 14 Dec: each row is its amount (its preset as the placeholder; a typed amount replaces it) and Get cash or Give cash.
+  // Tapped, the amount gets − and + beside it, as the app's amount field (Stepper), ₹100 a step.
   const edit = (key, k, preset) => {
     const v = typed[key] ?? '';
     const a = v === '' ? preset : Math.floor(Number(v) || 0);
+    const on = active === key;
+    const set = (n) => { setTyped({ ...typed, [key]: String(Math.max(0, n)) }); setNote(''); };
+    const step = { width: 44, height: 44, flexShrink: 0, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: FONT,
+      fontSize: 18, fontWeight: 700, lineHeight: 1, cursor: 'pointer' };
     return (
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        {on && <button type="button" aria-label="Less" style={step} onClick={() => set(a - 100)}>−</button>}
         <input type="number" inputMode="numeric" min="0" value={v} aria-label={`Amount (₹) to ${k === BRING ? 'get' : 'give'}`} placeholder={inr(preset)}
-          onChange={(ev) => { setTyped({ ...typed, [key]: ev.target.value }); setNote(''); }} style={{ ...field, height: 44 }} />
+          onFocus={() => setActive(key)} onChange={(ev) => { setTyped({ ...typed, [key]: ev.target.value }); setNote(''); }}
+          style={{ ...field, height: 44, textAlign: on ? 'center' : 'left' }} />
+        {on && <button type="button" aria-label="More" style={step} onClick={() => set(a + 100)}>+</button>}
         <button type="button" disabled={!tx.ready || a <= 0} onClick={() => go(k, a)} style={{ ...wide, height: 44, opacity: a > 0 ? 1 : 0.5 }}>
           {k === BRING ? 'Get cash' : 'Give cash'}</button>
       </div>
