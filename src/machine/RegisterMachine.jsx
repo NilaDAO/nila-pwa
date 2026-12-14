@@ -270,12 +270,16 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
         {['Drives the machine.', 'Keeps it working and pays the repairs.', 'Puts it on hold when it cannot work.'].map((t) => (
           <span key={t} style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 14, lineHeight: 1.5 }}><CheckMark color={C.gold} />{t}</span>
         ))}
+        {/* 14 Dec: the steps still to do as unticked rows (no disabled button); the choice shows once all are ticked. */}
+        {[['Take all 8 photos', taken >= 8], ['Photograph the serial number', !!serial], ['Photograph the signed agreement', !!paper]].map(([t, done]) => (
+          <span key={t} style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 14, lineHeight: 1.5, color: done ? C.text : C.muted }}>
+            {done ? <CheckMark color={C.gold} /> : <span aria-hidden="true" style={{ width: 16, height: 16, borderRadius: R.round, border: `1.5px solid ${C.muted}`, boxSizing: 'border-box', flexShrink: 0 }} />}{t}</span>
+        ))}
         {error && <span style={{ ...sub, color: C.coral }}>{error}</span>}
         {/* The owner (executive decision 22 Oct): a union machine is registered to the leader herself (her app holds
             and collects; she deposits the dues into the treasury); a member's machine to her scanned wallet. */}
-        {initialOwner || taken < 8 || !paper || !serial || busy ? (
-          <Primary disabled={!rate || taken < 8 || !paper || !serial || busy || !tx.ready || !api} onClick={() => register(initialOwner)}>
-            {taken < 8 ? 'Take all 8 photos' : !serial ? 'Photograph the serial number' : !paper ? 'Photograph the signed agreement' : busy ? 'Sending the photos…' : 'Register the machine'}</Primary>
+        {taken < 8 || !paper || !serial ? null : busy ? <span style={{ ...sub, marginTop: 16 }}>Sending the photos…</span> : initialOwner ? (
+          <Primary disabled={!rate || !tx.ready || !api} onClick={() => register(initialOwner)}>Register the machine</Primary>
         ) : (
           // 14 Dec: the two choices side by side, on one row.
           <>
