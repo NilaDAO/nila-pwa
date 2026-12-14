@@ -182,6 +182,7 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
   const b = { width: 44, height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontSize: 20, fontWeight: 700, cursor: 'pointer' };
   const field = { height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: 14 };
   const sub = { fontSize: 14, lineHeight: 1.5, color: C.muted };
+  const two = { minHeight: 44, borderRadius: R.button, border: 0, padding: '4px 8px', fontFamily: 'inherit', fontSize: 14, fontWeight: 700, lineHeight: 1.25, cursor: 'pointer' };
   return page('Register a machine', onBack, (
     <>
       <Card label="Machine">
@@ -276,11 +277,13 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
           <Primary disabled={!rate || taken < 8 || !paper || !serial || busy || !tx.ready || !api} onClick={() => register(initialOwner)}>
             {taken < 8 ? 'Take all 8 photos' : !serial ? 'Photograph the serial number' : !paper ? 'Photograph the signed agreement' : busy ? 'Sending the photos…' : 'Register the machine'}</Primary>
         ) : (
-          <>
-            <Primary disabled={!rate || !tx.ready || !api || !s?.stellarAddress} onClick={() => register(s.stellarAddress)}>Union machine: register to me</Primary>
+          // 14 Dec: the two choices side by side, on one row.
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 16 }}>
+            <button type="button" disabled={!rate || !tx.ready || !api || !s?.stellarAddress} onClick={() => register(s.stellarAddress)}
+              style={{ ...two, background: C.accent, color: C.ink, opacity: !rate || !tx.ready || !api || !s?.stellarAddress ? 0.5 : 1 }}>Union machine: register to me</button>
             <button type="button" disabled={!rate || !tx.ready || !api} onClick={() => setScanning(true)}
-              style={{ height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>A member's machine: scan their QR</button>
-          </>
+              style={{ ...two, background: C.raised, color: C.text, opacity: !rate || !tx.ready || !api ? 0.5 : 1 }}>A member's machine: scan their QR</button>
+          </div>
         )}
       </Card>
     </>
