@@ -169,18 +169,20 @@ export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
     // 14 Dec (executive decision): the union speaks; Nila only as the agreement's name.
     const TEMPLATES = {
       take: lang === 'ta'
-        ? `{name}, உங்கள் Nila ஒப்பந்தம் தயார்: {amount} பணம் மற்றும் உங்கள் வவுச்சர்கள். ${whenText} அன்று ${officeTa} வந்து பெற்றுக்கொள்ளுங்கள்.`
-        : `{name}, your Nila agreement is ready: {amount} cash and your vouchers. Please come to ${office} on ${whenText} to take them.`,
+        ? `{name}, உங்கள் Nila ஒப்பந்தம் தயார்: {amount} பணம் மற்றும் உங்கள் வவுச்சர்கள். {date} அன்று ${officeTa} வந்து பெற்றுக்கொள்ளுங்கள்.`
+        : `{name}, your Nila agreement is ready: {amount} cash and your vouchers. Please come to ${office} on {date} to take them.`,
       repay: lang === 'ta'
         ? `{name}, உங்கள் Nila ஒப்பந்தத்தை திருப்பிச் செலுத்த வேண்டும். விரைவில் ${officeTa} வாருங்கள்.`
         : `{name}, you need to repay your Nila agreement. Please come to ${office} as soon as you can.`,
     };
     const text = draft ?? TEMPLATES[tpl] ?? '';
-    const filled = text.split('{name}').join(it0?.name || '').split('{amount}').join(lang === 'ta' ? `₹${rs}` : `Rs ${rs}`);
+    // 14 Dec: {date} = the day and time picked below, the same for every member (filled in here, before sending).
+    const dated = text.split('{date}').join(whenText);
+    const filled = dated.split('{name}').join(it0?.name || '').split('{amount}').join(lang === 'ta' ? `₹${rs}` : `Rs ${rs}`);
     const insert = (k) => !example && setDraft(`${text}${text && !text.endsWith(' ') ? ' ' : ''}{${k}}`);
     return (
-      <ConfirmCard title={`Message ${sel.length} member${sel.length > 1 ? 's' : ''}?`} ok="Send message" okDisabled={!text.trim()} onCancel={() => { setConfirm(false); setDraft(null); setTpl(''); setExample(false); }}
-        onOk={() => { setConfirm(false); setDraft(null); setTpl(''); setExample(false); send(whenText, lang, text); }}>
+      <ConfirmCard title={`Message ${sel.length} member${sel.length > 1 ? 's' : ''}?`} ok="Send message" okDisabled={!text.trim() || (text.includes('{date}') && !when)} onCancel={() => { setConfirm(false); setDraft(null); setTpl(''); setExample(false); }}
+        onOk={() => { setConfirm(false); setDraft(null); setTpl(''); setExample(false); send(whenText, lang, dated); }}>
         {second && (
           <div style={{ display: 'flex', gap: 6 }}>
             {[['en', 'English'], second].map(([k, t]) => (
@@ -195,9 +197,9 @@ export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
               style={{ ...pill(tpl === k), height: 30, padding: '0 12px', fontSize: 14 }}>{l}</button>
           ))}
         </div>
-        {tpl === 'take' && draft === null && (
+        {text.includes('{date}') && (
           <label style={{ display: 'flex', flexDirection: 'column', gap: 6, color: C.muted }}>
-            <span>Pick up on</span>
+            <span>{'{date}'}</span>
             <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)}
               style={{ height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, colorScheme: 'dark', fontFamily: FONT, fontSize: 16, padding: '0 12px' }} />
           </label>
@@ -211,7 +213,7 @@ export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
             style={{ background: C.raised, borderRadius: 12, border: 0, padding: '10px 12px', lineHeight: 1.4, color: C.text, fontFamily: FONT,
               fontSize: 16, resize: 'vertical', outline: 'none' }} />
           <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            {[['name', '{name}'], ['amount', '{amount}']].map(([k, l]) => (
+            {[['name', '{name}'], ['amount', '{amount}'], ['date', '{date}']].map(([k, l]) => (
               <button key={k} type="button" onClick={() => insert(k)} style={{ ...pill(false), height: 26, padding: '0 10px', fontSize: 13 }}>+ {l}</button>
             ))}
             <span>filled in for each member.</span>
