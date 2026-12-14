@@ -1,4 +1,4 @@
-// Export and Print all account data (14 Dec, executive decision): one row in Settings → Your credit union, rarely used.
+// Print all account data (14 Dec, executive decision): one row in Settings → Your credit union, rarely used.
 // Each page: the contact book's name, phone and tenure (when this phone holds the union key), the farm, the land title. One tap prints
 // every member with a title, a page each (Save as PDF on a phone): the account number as a QR, for the leader to scan
 // at the office when the member has no phone with her.
@@ -24,8 +24,8 @@ export default function PrintQrsRow() {
       ['Land title', m.titleId != null ? `#${m.titleId}` : '—']], qr: m.address,
     text: ['Show this paper at the union office. The leader scans the code to find your account.'] })));
   return (
-    <Row k="Export and Print all account data" v={
-      <button type="button" aria-label={`Export and print the account data of all ${list.length} members`} disabled={!list.length} onClick={print}
+    <Row k="Print all account data" v={
+      <button type="button" aria-label={`Print the account data of all ${list.length} members`} disabled={!list.length} onClick={print}
         style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 44, minHeight: 36, borderRadius: 12, border: 0, background: C.raised,
           cursor: 'pointer', opacity: list.length ? 1 : 0.5 }}>
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={C.text} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
