@@ -1,15 +1,17 @@
-// Plan 058 (14 Dec): machine work for a member who cannot show a voucher code (an SMS-key member: no app; later an
-// assist-mode member). The owner finds the member (her printed paper's QR, or the union's list), picks her crop
-// agreement and the acres done, and Nila texts the member a code naming the acres. The member reads it out; the owner
-// types it, signs, and the node adds the union's SMS key: nila-account grant_claim lets this owner make this one claim
-// (this voucher, at most these units, 10 minutes). Then the owner claims with machinery.claim as with a scanned code,
-// signing for the member as Owner(<his account>), and Nila texts the member a receipt.
+// Plan 058 (14 Dec): Start work, machine work for a member who cannot show a voucher code (an SMS-key member: no app;
+// an assist-mode member: offline phone). Self-mode members keep Make code / Scan a voucher code. The owner finds the
+// member by the phone number on record (the node answers only the account), the printed paper's QR, or the member's
+// help QR (its session, signed by her own key, is her consent in assist mode). The crop agreement's acres and the
+// vouchers they use are suggested; the owner confirms and Nila texts the member one code naming the acres. The member
+// reads it out; the owner types it, signs, and the node adds the union's SMS key: nila-account grant_claim lets this
+// owner make this one claim (this voucher, at most these units, 10 minutes). Then machinery.claim, signed for the
+// member as Owner(<his account>). One SMS, no receipt.
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNilaSigner } from '../wallet/signer';
 import { useStellarConfig } from '../stellar/hooks';
 import { readContract, sv } from '../stellar/soroban';
-import { accountOfQr } from '../stellar/session';
+import { isSessionQr, readSessionQr, setSession } from '../stellar/session';
 import { TxScreens, useSorobanTx } from '../stellar/TxStatus';
 import { Choice, Primary, muted } from '../plan/ui';
 import { C, R } from '../shell/tokens';
@@ -18,7 +20,6 @@ import MapCard from '../shell/MapCard';
 import CameraView from '../shell/CameraView';
 import CodeBoxes from '../shell/CodeBoxes';
 import { InfoFooter } from '../plan/ActivePlan';
-import { PickMember } from '../loan/OtpHelp';
 import { usePlanClient } from '../plan/hooks';
 import { claimMaxCenti } from './claim';
 import { TRACTOR, acresText, centi, rateForCrop, readRate, saveJob, shareOfToken, ta, typeName, unitsOf } from './hooks';
@@ -54,12 +55,6 @@ function useMemberVouchers(member) {
   });
 }
 
-/** An account number from a scanned QR: the printed paper's (the account itself) or a help QR's. */
-const accountOfScan = (text) => {
-  const t = (text || '').trim();
-  if (/^C[A-Z2-7]{55}$/.test(t)) return t;
-  return accountOfQr(t);
-};
 
 export default function WorkForMember({ machine, onBack }) {
   const s = useNilaSigner();
@@ -67,7 +62,7 @@ export default function WorkForMember({ machine, onBack }) {
   const api = usePlanClient();
   const tx = useSorobanTx();
   const [member, setMember] = useState();          // { address, label }
-  const [picking, setPicking] = useState(false);
+  const [phone, setPhone] = useState('');
   const [scanning, setScanning] = useState(false);
   const [voucher, setVoucher] = useState();
   const [price, setPrice] = useState();            // { price, tractor, max }
@@ -77,6 +72,8 @@ export default function WorkForMember({ machine, onBack }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState();
   const vouchers = useMemberVouchers(member?.address);
+  // One crop agreement: picked at once.
+  useEffect(() => { if (!voucher && vouchers.data?.length === 1) setVoucher(vouchers.data[0]); }, [vouchers.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const run = async (f) => { setBusy(true); setMsg(undefined); try { await f(); } catch (e) { setMsg({ tone: 'warn', text: e.message }); } finally { setBusy(false); } };
 
   // The price of an acre of this machine on her crop against the tractor's, read when a crop agreement is picked.
@@ -95,6 +92,25 @@ export default function WorkForMember({ machine, onBack }) {
 
   const units = price ? unitsOf(acres, price.price.total, price.tractor) : 0;
   const body = () => ({ member: member.address, machine_id: Number(machine.id), token: voucher.token, max_units: units, acres: centi(acres) });
+  const find = () => run(async () => {
+    const { member: a } = await api.memberByPhone(Number(machine.id), phone);
+    setMember({ address: a, label: phone });
+  });
+  // The printed paper's QR (the account itself) or the member's help QR: its session is sent (this phone's XLM pays),
+  // which is the member's consent for the code in assist mode.
+  const scanned = (t) => run(async () => {
+    setScanning(false);
+    const text = (t || '').trim();
+    if (/^C[A-Z2-7]{55}$/.test(text)) { setMember({ address: text }); return; }
+    if (!isSessionQr(text)) throw new Error('This QR is not a member\'s account.');
+    const q = readSessionQr(text);
+    const out = await tx.run({ label: 'Open the member\'s account', rows: [['For', '5 minutes']], contractName: q.member, fn: 'start_session',
+      args: q.args, auth: [q.entry], invalidate: [] });
+    if (!out) return;
+    setSession(q.member, Number(out.result || 0) || Math.floor(Date.now() / 1000) + 300);
+    tx.reset();
+    setMember({ address: q.member });
+  });
   const sendCode = () => run(async () => {
     const out = await api.claimCode(body());
     setSent(out); setCode('');
@@ -113,29 +129,25 @@ export default function WorkForMember({ machine, onBack }) {
     if (!out) return;
     const [prepay, pending] = Array.isArray(out.result) ? out.result.map((x) => Number(BigInt(x)) / 1e7) : [0, 0];
     saveJob({ owner: s.stellarAddress, token: voucher.token, acres, prepay, pending, ts: Math.floor(Date.now() / 1000) });
-    api.claimDone(member.address, out.hash).catch(() => {});   // the receipt SMS; the claim stands without it
   });
 
   if (tx.status !== 'idle') return <TxScreens tx={tx} onClose={() => { tx.reset(); onBack(); }} onRetry={() => tx.retry()} />;
   const bar = msg ? <InfoFooter tone={msg.tone} text={msg.text} onClose={() => setMsg(undefined)} /> : null;
 
-  if (picking) return <PickMember onBack={() => setPicking(false)} onPick={(m) => { setPicking(false); setMember({ address: m.address, label: m.label }); }} />;
   if (!member) {
     return (
-      <Page title="Find the member" onBack={onBack} bar={bar}>
+      <Page title="Start work" onBack={onBack} bar={bar}>
         {scanning ? (
           <>
-            <CameraView mode="qr" onText={(t) => {
-              const a = accountOfScan(t);
-              if (!a) { setMsg({ tone: 'warn', text: 'This QR is not a member\'s account.' }); return; }
-              setScanning(false); setMember({ address: a });
-            }} />
+            <CameraView mode="qr" onText={scanned} />
             <button type="button" onClick={() => setScanning(false)} style={link}>Cancel</button>
           </>
         ) : (
           <>
-            <Primary onClick={() => setScanning(true)}>Scan the member's paper</Primary>
-            <button type="button" onClick={() => setPicking(true)} style={sec}>Search the members</button>
+            <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="The member's phone number"
+              aria-label="The member's phone number" style={input} />
+            <Primary disabled={busy || phone.replace(/\D/g, '').length < 10} onClick={find}>{busy ? 'One moment…' : 'Find'}</Primary>
+            <button type="button" onClick={() => setScanning(true)} style={sec}>Scan the member's QR</button>
           </>
         )}
       </Page>
@@ -147,7 +159,7 @@ export default function WorkForMember({ machine, onBack }) {
         {vouchers.isLoading && <p style={muted}>…</p>}
         {vouchers.data?.length === 0 && <p style={muted}>This member has no machine vouchers left.</p>}
         {vouchers.data?.map((v) => (
-          <Choice key={v.token} sub={`${ta(v.units - v.used)} tractor acres left`} onClick={() => setVoucher(v)}>
+          <Choice key={v.token} sub={`${ta(v.units - v.used)} vouchers left`} onClick={() => setVoucher(v)}>
             {v.centiAcres > 0 ? `Crop agreement, ${acresText(v.centiAcres / 100)}` : 'Crop agreement'}
           </Choice>
         ))}
@@ -157,7 +169,7 @@ export default function WorkForMember({ machine, onBack }) {
   if (!sent) {
     const b = { width: 44, height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontSize: 20, fontWeight: 700 };
     return (
-      <Page title="Acres done" onBack={() => { setVoucher(undefined); setPrice(undefined); }} bar={bar}>
+      <Page title="Confirm the work" onBack={() => { if (vouchers.data?.length === 1) setMember(undefined); setVoucher(undefined); setPrice(undefined); }} bar={bar}>
         {!price ? <p style={muted}>…</p> : (
           <>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, margin: '12px 0' }}>
@@ -165,7 +177,8 @@ export default function WorkForMember({ machine, onBack }) {
               <span style={{ minWidth: 96, textAlign: 'center', fontWeight: 700, fontSize: 20 }}>{acresText(acres)}</span>
               <button type="button" aria-label="More" style={b} onClick={() => setAcres(Math.min(price.max, Math.round((acres + 0.1) * 100) / 100))}>+</button>
             </div>
-            <p style={{ ...muted, textAlign: 'center', margin: 0 }}>Up to {acresText(price.max)}</p>
+            <p style={{ ...muted, textAlign: 'center', margin: 0 }}>
+              {`Crop agreement ${acresText(voucher.centiAcres / 100)} · one ${typeName(machine.machine_type)} pass · uses ${ta(units)} vouchers`}</p>
             <Primary disabled={busy || price.max <= 0 || acres <= 0} onClick={sendCode}>{busy ? 'One moment…' : 'Send the code'}</Primary>
           </>
         )}
@@ -181,5 +194,7 @@ export default function WorkForMember({ machine, onBack }) {
   );
 }
 
+const input = { height: 44, borderRadius: 12, border: 0, background: C.raised, color: C.text, fontSize: 16, padding: '0 14px',
+  width: '100%', boxSizing: 'border-box', outline: 'none' };
 const sec = { height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' };
 const link = { minHeight: 44, border: 0, background: 'none', color: C.muted, fontSize: 14, width: '100%', textDecoration: 'underline' };

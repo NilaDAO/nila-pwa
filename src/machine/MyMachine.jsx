@@ -115,7 +115,7 @@ export default function MyMachine({ onBack, pick: first }) {
           </span>
         </div>
         {!m.on_hold && <Primary disabled={!tx.ready || left === 0} onClick={() => setClaiming(true)}>Scan a voucher code</Primary>}
-        {!m.on_hold && <button type="button" disabled={!tx.ready || left === 0} style={sec} onClick={() => setWorking(true)}>Work for a member</button>}
+        {!m.on_hold && <button type="button" disabled={!tx.ready || left === 0} style={sec} onClick={() => setWorking(true)}>Start work</button>}
         <button type="button" disabled={!tx.ready} style={sec}
           onClick={() => (m.on_hold ? call('Available again', 'set_hold', [sv.address(me), sv.u64(m.id), sv.bool(false), sv.u32(0)]) : setHolding(true))}>{m.on_hold ? 'Available again' : 'Put on hold'}</button>
       </Card>
