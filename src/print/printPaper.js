@@ -6,7 +6,7 @@ import QRCode from 'qrcode';
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /** paper: { title, subtitle, rows: [[label, value]], text: [paragraphs], qr: string (encoded as a QR), qrCaption,
- *  signatures: [who] (a blank line each, with name and date), footer, drawing: an SVG string (trusted: made in the app), image: a photo URL, imageCaption }. */
+ *  signatures: [who] (a blank line each, with name and date), footer, drawing: an SVG string (trusted: made in the app), image: a photo URL, imageCaption, stamp: the label of an empty box for a stamp }. */
 // One paper or a list of them (14 Dec): a list prints as one document, a page each.
 export async function printPaper(input) {
   const papers = Array.isArray(input) ? input : [input];
@@ -22,7 +22,7 @@ export async function printPaper(input) {
     .signs { display: grid; grid-template-columns: 1fr 1fr; gap: 28pt 24pt; margin-top: 28pt; }
     .sign { border-top: 1px solid #111; padding-top: 4pt; font-size: 10pt; color: #333; }
     .foot { margin-top: 8pt; font-size: 9pt; color: #777; }
-    .page { break-inside: avoid; } .page + .page { break-before: page; }
+    .page { break-inside: avoid; } .stamp { margin: 14pt 0 0 auto; width: 45mm; height: 35mm; border: 1px dashed #777; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 4pt; box-sizing: border-box; font-size: 9pt; color: #555; text-align: center; } .page + .page { break-before: page; }
     .drawing { margin: 4pt 0 6pt; } .photo { text-align: center; margin: 6pt 0; } .photo img { max-width: 100%; max-height: 70mm; } .drawing svg { max-height: 110mm; } .qr img { width: 50mm; height: 50mm; }
   </style></head><body>${pages.join('')}</body></html>`;
   const frame = document.createElement('iframe');
@@ -47,6 +47,7 @@ async function page(paper) {
     ${paper.image ? `<div class="photo"><img src="${esc(paper.image)}" alt=""><div class="cap">${esc(paper.imageCaption || '')}</div></div>` : ''}
     ${qr ? `<div class="qr"><img src="${qr}" alt=""><div class="cap">${esc(paper.qrCaption ?? paper.qr)}</div></div>` : ''}
     ${paper.signatures?.length ? `<div class="signs">${paper.signatures.map((w) => `<div><div style="height:36pt"></div><div class="sign">${esc(w)} — name, signature, date</div></div>`).join('')}</div>` : ''}
+    ${paper.stamp ? `<div class="stamp">${esc(paper.stamp)}</div>` : ''}
     <div class="foot">${esc(paper.footer || `Printed ${new Date().toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })} from the Nila app.`)}</div>
   </section>`;
 }
