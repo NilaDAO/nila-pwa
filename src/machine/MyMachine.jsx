@@ -102,7 +102,7 @@ export default function MyMachine({ onBack, pick: first }) {
   // A13 as the board (MemberMachine): a full page of cards, not a map card (23 Oct); no weekly acres shown.
   const sec = { height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' };
   return (
-    <Page title="" onBack={onBack} bare>
+    <Page title="" onBack={starting ? () => setStarting(false) : onBack} bare>
       <Card label="Your machine" style={{ gap: 16 }}>
         <span style={{ alignSelf: 'center', width: 72, height: 72, borderRadius: R.round, background: C.gold, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{tractor}</span>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
@@ -119,9 +119,11 @@ export default function MyMachine({ onBack, pick: first }) {
             the help QR. */}
         {!m.on_hold && !starting && <Primary disabled={!tx.ready || left === 0} onClick={() => setStarting(true)}>Start work</Primary>}
         {!m.on_hold && starting && <StartWorkFields machine={m} disabled={!tx.ready || left === 0} onMember={(member) => setWorking({ member })} onScan={() => setWorking({})} />}
-        <button type="button" disabled={!tx.ready} style={sec}
-          onClick={() => (m.on_hold ? call('Available again', 'set_hold', [sv.address(me), sv.u64(m.id), sv.bool(false), sv.u32(0)]) : setHolding(true))}>{m.on_hold ? 'Available again' : 'Put on hold'}</button>
+        {/* 14 Dec: while Start work is open, only the machine and the work show (back closes it). */}
+        {!starting && <button type="button" disabled={!tx.ready} style={sec}
+          onClick={() => (m.on_hold ? call('Available again', 'set_hold', [sv.address(me), sv.u64(m.id), sv.bool(false), sv.u32(0)]) : setHolding(true))}>{m.on_hold ? 'Available again' : 'Put on hold'}</button>}
       </Card>
+      {!starting && (<>
       <Card label="Photos" style={{ gap: 12 }}>
         <CardTitle>Photos</CardTitle>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
@@ -161,6 +163,7 @@ export default function MyMachine({ onBack, pick: first }) {
           {m.all.filter((x) => x.id !== m.id).map((x) => <Choice key={x.id} sub={x.on_hold ? 'On hold' : 'Available'} onClick={() => setPick(x.id)}>{typeName(x.machine_type)}</Choice>)}
         </Card>
       )}
+      </>)}
     </Page>
   );
 }

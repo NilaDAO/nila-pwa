@@ -79,7 +79,8 @@ export function StartWorkFields({ machine, disabled, onMember, onScan }) {
           style={{ ...sec, background: C.accent, color: C.ink, opacity: disabled || busy || !phoneOk(phone) ? 0.5 : 1 }}>{busy ? 'One moment…' : 'Find'}</button>
         <button type="button" disabled={disabled} onClick={onScan} style={{ ...sec, opacity: disabled ? 0.5 : 1 }}>Scan the member's QR</button>
       </div>
-      {msg && <InfoFooter tone="warn" text={msg} onClose={() => setMsg(undefined)} />}
+      {msg ? <InfoFooter tone="warn" text={msg} onClose={() => setMsg(undefined)} />
+        : <InfoFooter text="If the member has a smartphone or the printed membership paper, scan the member's QR. If not, enter the member's phone number and tap Find." />}
     </>
   );
 }
