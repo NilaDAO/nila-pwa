@@ -28,6 +28,7 @@ import { accountFromQr } from '../leader/unionMembers';
 import { accountOfQr } from '../stellar/session';
 import { printPaper } from '../print/printPaper';
 import { useUnionInfo } from '../shell/SettingsParts';
+import { InfoFooter } from '../plan/ActivePlan';
 
 // Walk order (machines/photos.py LABELS): Front first, then round. Grid: 3×3 with the machine in the middle.
 const WALK = ['Front', 'Front right', 'Right', 'Back right', 'Back', 'Back left', 'Left', 'Front left'];
@@ -169,6 +170,7 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
   }
   if (scanning) {
     return page('Scan the owner\'s QR', () => setScanning(false), (
+      <>
       <Card label="Scan the owner's wallet QR">
         {/* Her wallet QR or her help QR (NILA:S:, 3 Nov): the scan only names the owner, so no session starts. */}
         <CameraView mode="qr" onText={async (t) => {
@@ -177,6 +179,9 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
           if (a === null) setError('This is not a Nila account.'); else register(a);
         }} />
       </Card>
+      {/* 14 Dec: an ID-checked owner's QR shows the key's G…; the app takes the smart account behind it. */}
+      <InfoFooter text="Scan the QR on the owner's Your account screen." />
+      </>
     ));
   }
   const b = { width: 44, height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontSize: 20, fontWeight: 700, cursor: 'pointer' };
