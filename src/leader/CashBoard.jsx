@@ -33,7 +33,6 @@ import { useUnionMembers } from './unionMembers';
 import { timeLeft } from '../shell/timeLeft';
 import { InfoFooter } from '../plan/ActivePlan';
 import { ConfirmCard } from '../shell/SettingsParts';
-import ClearButton from '../shell/ClearButton';
 
 const U = 10_000_000n;
 const inr = (v) => `₹${Math.round(v).toLocaleString('en-IN')}`;
@@ -263,24 +262,23 @@ const within = (t, now) => (t - now < 86400 ? `within ${Math.max(1, Math.ceil((t
  *  whose draw window opens by then. Against the cash at the office one verdict: Short (Get cash: a cash partner, an LP,
  *  brings it, paid in USDC; at most what the union's USDC can pay, less what is asked already) or Spare (Give cash: a
  *  cash partner takes it and pays the union in USDC). Then the cash counts, one row per
- *  day they are due, oldest first as the chain uses them, each for crop cash or spare with its time left; a tap on a
- *  row opens it as the verdict's does, and says why its time is red (due before the crop cash it is kept for; after its date the
- *  treasury covers it, fx_pool.burn_expired_escrow). An open row (14 Dec): the amount, its preset as the placeholder,
- *  Get cash or Give cash, and the X. */
+ *  day they are due, oldest first as the chain uses them, each for crop cash or spare with its time left; a tap on its
+ *  line says why its time is red (due before the crop cash it is kept for; after its date the
+ *  treasury covers it, fx_pool.burn_expired_escrow). Each row (14 Dec): the amount, its preset as the placeholder,
+ *  and Get cash or Give cash. */
 function CashPlan({ cash, members, bring }) {
   const [period, setPeriod] = useState('week');
   const offers = useUnionOffers().data || [];
   const room = useBringRoom().data || 0;
   const { tx, post } = usePost();
   const [ask, setAsk] = useState(null);   // { kind, amount } while its confirm shows
-  const [pick, setPick] = useState(null);   // the open row: 'verdict' or a count row's day
-  const [typed, setTyped] = useState('');   // its amount as typed; empty = the preset shown as the placeholder
+  const [typed, setTyped] = useState({});   // each row's amount as typed; empty = its preset, shown as the placeholder
   const [note, setNote] = useState('');
   const here = useRef(null);
   useEffect(() => { if (bring != null) setTimeout(() => here.current?.scrollIntoView({ block: 'center' }), 450); }, [bring]);
   if (tx.status !== 'idle') {
     return createPortal(<TxScreens tx={tx} onRetry={() => tx.retry()}
-      onClose={() => { const ok = tx.status === 'success'; tx.reset(); setPick(null); setTyped(''); if (ok) window.location.hash = '#/assets'; }} />, document.body);
+      onClose={() => { const ok = tx.status === 'success'; tx.reset(); setTyped({}); if (ok) window.location.hash = '#/assets'; }} />, document.body);
   }
   const now = Date.now() / 1000;
   const end = periodEnd(period);
@@ -328,18 +326,16 @@ function CashPlan({ cash, members, bring }) {
   const wide = { ...tableBtn, width: 'auto', padding: '0 16px' };
   const rowBtn = { display: 'flex', alignItems: 'center', gap: 12, minHeight: 36, border: 0, background: 'none', padding: 0, color: C.text,
     fontFamily: FONT, fontSize: 14, textAlign: 'left', cursor: 'pointer', width: '100%' };
-  const open_ = (k, warn) => { setPick(k); setTyped(''); setNote(warn || ''); };
-  const close = () => { setPick(null); setTyped(''); setNote(''); };
-  // 14 Dec: an open row is the amount (its preset as the placeholder), Get cash or Give cash, and the X.
-  const edit = (k, preset) => {
-    const a = typed === '' ? preset : Math.floor(Number(typed) || 0);
+  // 14 Dec: each row is its amount (its preset as the placeholder; a typed amount replaces it) and Get cash or Give cash.
+  const edit = (key, k, preset) => {
+    const v = typed[key] ?? '';
+    const a = v === '' ? preset : Math.floor(Number(v) || 0);
     return (
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <input type="number" inputMode="numeric" min="0" value={typed} autoFocus aria-label="Amount (₹)" placeholder={inr(preset)}
-          onChange={(ev) => { setTyped(ev.target.value); setNote(''); }} style={{ ...field, height: 44 }} />
+        <input type="number" inputMode="numeric" min="0" value={v} aria-label={`Amount (₹) to ${k === BRING ? 'get' : 'give'}`} placeholder={inr(preset)}
+          onChange={(ev) => { setTyped({ ...typed, [key]: ev.target.value }); setNote(''); }} style={{ ...field, height: 44 }} />
         <button type="button" disabled={!tx.ready || a <= 0} onClick={() => go(k, a)} style={{ ...wide, height: 44, opacity: a > 0 ? 1 : 0.5 }}>
           {k === BRING ? 'Get cash' : 'Give cash'}</button>
-        <ClearButton label="Close" onClick={close} />
       </div>
     );
   };
@@ -358,27 +354,25 @@ function CashPlan({ cash, members, bring }) {
         {askedOut > 0 && <Row k="Asked of cash partners to take" v={inr(askedOut)} />}
       </div>
       <span style={divider} />
-      <div ref={here} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        {pick === 'verdict' && moves ? edit(kind, suggested) : (
-          <button type="button" disabled={!moves} onClick={() => open_('verdict')} aria-label={moves ? `${verdict}; tap to ${kind === BRING ? 'get' : 'give'} cash` : verdict}
-            style={{ ...rowBtn, minHeight: 44, color: kind === BRING ? C.coral : C.text, fontWeight: 700, cursor: moves ? 'pointer' : 'default' }}>
-            {members ? verdict : '…'}</button>
-        )}
+      <div ref={here} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <span style={{ color: kind === BRING ? C.coral : C.text, fontWeight: 700 }}>{members ? verdict : '…'}</span>
+        {moves && edit('verdict', kind, suggested)}
         {how && <span style={{ color: C.muted }}>{how}</span>}
       </div>
       {days.length > 0 && <SubHead>Cash counts (used oldest first)</SubHead>}
-      <div style={rows}>
+      <div style={{ ...rows, gap: 14 }}>
         {days.map((x) => {
           const warn = x.late && x.expires > now ? `Lend it by ${dayOf(x.expires + 1)} or give it to a cash partner; after that the treasury covers it.` : '';
-          const amt = Math.min(Math.floor(x.remaining), outMax);
-          if (pick === x.day && x.expires > now) return <div key={x.day}>{edit(COLLECT, amt)}</div>;
           return (
-            <button key={x.day} type="button" disabled={!(x.expires > now)} onClick={() => open_(x.day, warn)} style={{ ...rowBtn, minHeight: 44 }}>
-              <span style={{ fontWeight: 700, flex: 1 }}>{inr(x.remaining)}</span>
-              <span style={{ color: C.muted }}>{x.kept >= x.remaining ? 'For crop cash' : x.kept > 0 ? `${inr(x.remaining - x.kept)} spare` : 'Spare'}</span>
-              <span style={{ color: warn || x.expires - now < 86400 ? C.coral : C.muted, minWidth: 92, textAlign: 'right' }}>
-                {x.expires > now ? `use ${within(x.expires, now)}` : 'Treasury covers it'}</span>
-            </button>
+            <div key={x.day} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <button type="button" disabled={!warn} onClick={() => setNote(warn)}
+                style={{ ...rowBtn, minHeight: 0, color: C.muted, cursor: warn ? 'pointer' : 'default' }}>
+                <span style={{ flex: 1 }}>{x.kept >= x.remaining ? 'For crop cash' : x.kept > 0 ? `${inr(x.remaining - x.kept)} spare` : 'Spare'}</span>
+                <span style={{ color: warn || x.expires - now < 86400 ? C.coral : C.muted }}>
+                  {x.expires > now ? `use ${within(x.expires, now)}` : 'Treasury covers it'}</span>
+              </button>
+              {x.expires > now && edit(x.day, COLLECT, Math.min(Math.floor(x.remaining), outMax))}
+            </div>
           );
         })}
       </div>
