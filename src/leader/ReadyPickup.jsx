@@ -7,6 +7,7 @@ import { useCropCatalogue } from '../plan/hooks';
 import { useUnionOffers } from '../anchor/hooks';
 import { BRING } from '../anchor/sep';
 import { useUnionCash } from './hooks';
+import { useUnionInfo } from '../shell/SettingsParts';
 import { C, FONT, R } from '../shell/tokens';
 import { InfoFooter } from '../plan/ActivePlan';
 import { LANGS, useCropLang } from '../plan/cropNames';
@@ -142,6 +143,9 @@ const SUBS = {
 
 export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
   const [confirm, setConfirm] = useState(false);
+  const unionName = useUnionInfo().name;
+  const office = `the ${unionName || 'union'} office`;   // 14 Dec: the templates speak as the union
+  const officeTa = `${unionName ? `${unionName} ` : 'சங்க '}அலுவலகத்திற்கு`;
   const { more, setMore } = ready;
   // The pick-up day and time (11 Dec, executive decision): set on the confirm, tomorrow 10:00 to start.
   const [when, setWhen] = useState(() => { const d = new Date(Date.now() + 86400e3); d.setHours(10, 0, 0, 0);
@@ -163,13 +167,14 @@ export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
     const first = titled.find((m) => picked[m.key]);
     const it0 = first ? item(first) : null;
     const rs = (it0?.amount || 0).toLocaleString('en-IN');
+    // 14 Dec (executive decision): the union speaks; Nila only as the agreement's name.
     const TEMPLATES = {
       take: lang === 'ta'
-        ? `Nila: {name}, உங்கள் பயிர் பணம் {amount} மற்றும் வவுச்சர்கள் தயாராக உள்ளன. ${whenText} அன்று சங்க அலுவலகத்தில் பெற்றுக்கொள்ளுங்கள்.`
-        : `Nila: {name}, your crop cash {amount} and your vouchers are ready. Pick them up at the union office on ${whenText}.`,
+        ? `{name}, உங்கள் Nila ஒப்பந்தம் தயார்: {amount} பணம் மற்றும் உங்கள் வவுச்சர்கள். ${whenText} அன்று ${officeTa} வந்து பெற்றுக்கொள்ளுங்கள்.`
+        : `{name}, your Nila agreement is ready: {amount} cash and your vouchers. Please come to ${office} on ${whenText} to take them.`,
       repay: lang === 'ta'
-        ? 'Nila: {name}, உங்கள் பயிர் ஒப்பந்தத்தை திருப்பிச் செலுத்தும் நேரம் வந்துவிட்டது. சங்க அலுவலகத்தில் செலுத்துங்கள்.'
-        : 'Nila: {name}, your crop agreement is due. Please repay at the union office.',
+        ? `{name}, உங்கள் Nila ஒப்பந்தத்தை திருப்பிச் செலுத்த வேண்டும். விரைவில் ${officeTa} வாருங்கள்.`
+        : `{name}, you need to repay your Nila agreement. Please come to ${office} as soon as you can.`,
     };
     const text = draft ?? TEMPLATES[tpl] ?? '';
     const filled = text.split('{name}').join(it0?.name || '').split('{amount}').join(lang === 'ta' ? `₹${rs}` : `Rs ${rs}`);
