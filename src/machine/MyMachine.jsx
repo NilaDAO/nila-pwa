@@ -26,7 +26,7 @@ import CameraView from '../shell/CameraView';
 import { HOLD_REASONS, PARTS, TRACTOR, UNION_PART_BITS, acresText, centi, rateForCrop, readRate, saveJob, shareOfToken, splitOf, ta, typeName, unitsOf, useMyMachine, useOwnerDues, useRates, useUnionSplit } from './hooks';
 import { sessionQrPhone } from '../stellar/session';
 import MapCard from '../shell/MapCard';
-import WorkForMember from './WorkForMember';
+import WorkForMember, { StartWorkFields } from './WorkForMember';
 
 const svgT = (size, color) => <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 17a3 3 0 1 0 6 0a3 3 0 1 0-6 0M16 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0M10 17h6M4 14V7h7l2 5h6v4M8 7V4" /></svg>;
 const tractor = svgT(32, C.ink);
@@ -72,7 +72,7 @@ export default function MyMachine({ onBack, pick: first }) {
   const rates = useRates();
   const tx = useSorobanTx();
   const [holding, setHolding] = useState(false);
-  const [working, setWorking] = useState(false);
+  const [working, setWorking] = useState();   // Start work: { member } found by number, or {} to scan
   const [code, setCode] = useState();   // a voucher code scanned under Start work
   const m = machine.data;
   const rate = rates.data?.find((r) => r.type === m?.machine_type);
@@ -81,8 +81,8 @@ export default function MyMachine({ onBack, pick: first }) {
   if (tx.status !== 'idle') return <TxScreens tx={tx} onClose={() => tx.reset()} onRetry={() => tx.retry()} />;
   if (machine.isLoading) return <Page title="Your machine" onBack={onBack}><p style={muted}>…</p></Page>;
   if (!m) return <Page title="Your machine" onBack={onBack}><p style={muted}>No machine registered for you. Your union leader registers it at your farm.</p></Page>;
-  if (code) return <Claim machine={m} rate={rate} tractor={rates.data?.find((r) => r.type === TRACTOR)?.total || 0} initial={code} onBack={() => { setCode(undefined); setWorking(false); }} />;
-  if (working) return <WorkForMember machine={m} onBack={() => setWorking(false)} onVoucherCode={setCode} />;
+  if (code) return <Claim machine={m} rate={rate} tractor={rates.data?.find((r) => r.type === TRACTOR)?.total || 0} initial={code} onBack={() => { setCode(undefined); setWorking(undefined); }} />;
+  if (working) return <WorkForMember machine={m} start={working} onBack={() => setWorking(undefined)} onVoucherCode={setCode} />;
 
   if (holding) {
     return (
@@ -114,8 +114,9 @@ export default function MyMachine({ onBack, pick: first }) {
             <span style={muted}>{m.on_hold ? HOLD_REASONS[m.hold_reason] : `${m.acres_per_week} acres a week`}</span>
           </span>
         </div>
-        {/* 14 Dec: one button; its scanner takes a voucher code, the member's paper or the help QR. */}
-        {!m.on_hold && <Primary disabled={!tx.ready || left === 0} onClick={() => setWorking(true)}>Start work</Primary>}
+        {/* 14 Dec: Start work in this card: the member's number, or one scanner for a voucher code, the member's paper or
+            the help QR. */}
+        {!m.on_hold && <StartWorkFields machine={m} disabled={!tx.ready || left === 0} onMember={(member) => setWorking({ member })} onScan={() => setWorking({})} />}
         <button type="button" disabled={!tx.ready} style={sec}
           onClick={() => (m.on_hold ? call('Available again', 'set_hold', [sv.address(me), sv.u64(m.id), sv.bool(false), sv.u32(0)]) : setHolding(true))}>{m.on_hold ? 'Available again' : 'Put on hold'}</button>
       </Card>

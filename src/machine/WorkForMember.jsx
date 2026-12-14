@@ -57,15 +57,41 @@ function useMemberVouchers(member) {
 }
 
 
-/** `onVoucherCode(text)`: a self-mode member's own voucher code was scanned; the owner's claim takes it from there. */
-export default function WorkForMember({ machine, onBack, onVoucherCode }) {
+/** 14 Dec: Start work in the machine card: the member's number (with the country field) and Find, or Scan the
+ *  member's QR. `onMember({ address, label })` once the node named the member; `onScan()` opens the scanner. */
+export function StartWorkFields({ machine, disabled, onMember, onScan }) {
+  const api = usePlanClient();
+  const [phone, setPhone] = useState('+91');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState();
+  const find = async () => {
+    setBusy(true); setMsg(undefined);
+    try {
+      const { member } = await api.memberByPhone(Number(machine.id), phoneValue(phone));
+      onMember({ address: member, label: phoneValue(phone) });
+    } catch (e) { setMsg(e.message); } finally { setBusy(false); }
+  };
+  return (
+    <>
+      <PhoneField id="start-work-phone" value={phone} onChange={setPhone} label="The member's phone number" />
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+        <button type="button" disabled={disabled || busy || !phoneOk(phone)} onClick={find}
+          style={{ ...sec, background: C.accent, color: C.ink, opacity: disabled || busy || !phoneOk(phone) ? 0.5 : 1 }}>{busy ? 'One moment…' : 'Find'}</button>
+        <button type="button" disabled={disabled} onClick={onScan} style={{ ...sec, opacity: disabled ? 0.5 : 1 }}>Scan the member's QR</button>
+      </div>
+      {msg && <InfoFooter tone="warn" text={msg} onClose={() => setMsg(undefined)} />}
+    </>
+  );
+}
+
+/** The work after Start work: `start` = { member } (found by number) or {} (the scanner first).
+ *  `onVoucherCode(text)`: a self-mode member's own voucher code was scanned; the owner's claim takes it from there. */
+export default function WorkForMember({ machine, start = {}, onBack, onVoucherCode }) {
   const s = useNilaSigner();
   const { data: cfg } = useStellarConfig();
   const api = usePlanClient();
   const tx = useSorobanTx();
-  const [member, setMember] = useState();          // { address, label }
-  const [phone, setPhone] = useState('+91');
-  const [scanning, setScanning] = useState(false);
+  const [member, setMember] = useState(start.member);   // { address, label }
   const [voucher, setVoucher] = useState();
   const [price, setPrice] = useState();            // { price, tractor, max }
   const [acres, setAcres] = useState(0);
@@ -94,14 +120,9 @@ export default function WorkForMember({ machine, onBack, onVoucherCode }) {
 
   const units = price ? unitsOf(acres, price.price.total, price.tractor) : 0;
   const body = () => ({ member: member.address, machine_id: Number(machine.id), token: voucher.token, max_units: units, acres: centi(acres) });
-  const find = () => run(async () => {
-    const { member: a } = await api.memberByPhone(Number(machine.id), phoneValue(phone));
-    setMember({ address: a, label: phoneValue(phone) });
-  });
   // The printed paper's QR (the account itself) or the member's help QR: its session is sent (this phone's XLM pays),
   // which is the member's consent for the code in assist mode.
   const scanned = (t) => run(async () => {
-    setScanning(false);
     const text = (t || '').trim();
     // 14 Dec: one scanner. A self-mode member's voucher code goes to the claim as it is (no SMS).
     if (/^NILA:V:/i.test(text)) { onVoucherCode(text); return; }
@@ -141,25 +162,14 @@ export default function WorkForMember({ machine, onBack, onVoucherCode }) {
 
   if (!member) {
     return (
-      <Page title="Start work" onBack={onBack} bar={bar}>
-        {scanning ? (
-          <>
-            <CameraView mode="qr" onText={scanned} />
-            <button type="button" onClick={() => setScanning(false)} style={link}>Cancel</button>
-          </>
-        ) : (
-          <>
-            <PhoneField id="start-work-phone" value={phone} onChange={setPhone} label="The member's phone number" />
-            <Primary disabled={busy || !phoneOk(phone)} onClick={find}>{busy ? 'One moment…' : 'Find'}</Primary>
-            <button type="button" onClick={() => setScanning(true)} style={sec}>Scan the member's QR</button>
-          </>
-        )}
+      <Page title="Scan the member's QR" onBack={onBack} bar={bar}>
+        <CameraView key={msg?.text || ''} mode="qr" onText={scanned} />
       </Page>
     );
   }
   if (!voucher) {
     return (
-      <Page title="Crop agreement" onBack={() => setMember(undefined)} bar={bar}>
+      <Page title="Crop agreement" onBack={onBack} bar={bar}>
         {vouchers.isLoading && <p style={muted}>…</p>}
         {vouchers.data?.length === 0 && <p style={muted}>This member has no machine vouchers left.</p>}
         {vouchers.data?.map((v) => (
@@ -173,7 +183,7 @@ export default function WorkForMember({ machine, onBack, onVoucherCode }) {
   if (!sent) {
     const b = { width: 44, height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontSize: 20, fontWeight: 700 };
     return (
-      <Page title="Confirm the work" onBack={() => { if (vouchers.data?.length === 1) setMember(undefined); setVoucher(undefined); setPrice(undefined); }} bar={bar}>
+      <Page title="Confirm the work" onBack={() => { if (vouchers.data?.length === 1) onBack(); else { setVoucher(undefined); setPrice(undefined); } }} bar={bar}>
         {!price ? <p style={muted}>…</p> : (
           <>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, margin: '12px 0' }}>
