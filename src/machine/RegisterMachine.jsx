@@ -4,8 +4,8 @@
 // POST /machines/photos); the leader signs machinery.register_machine (fee paid by the node). The machine is
 // available from its registration: no owner confirmation (executive decision 3 Nov, N9 removed). The owner must
 // hold a land title in the union (the contract checks it).
-// 14 Dec (executive decision): the machine agreement before the registration. The leader picks the owner, prints the
-// agreement (filled in, with the photos' hash), the owner, driver and leader sign it on paper, the leader photographs
+// 14 Dec (executive decision): the machine agreement before the registration, between Acres a week and the owner. The
+// leader prints the agreement (filled in, with the photos' hash), the owner, driver and leader sign it on paper, then photographs
 // the signed paper; that photo stays on the phone (saved to it at the registration), only its hash goes to the node,
 // and the hash on-chain covers the photos and the agreement (machines/photos.py v2). No agreement, no registration.
 // DESIGN GAPs: the owner is her wallet QR or her help QR (NILA:S:, only its account is read; no session
@@ -78,7 +78,6 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
   const [busy, setBusy] = useState(false);
   const [shooting, setShooting] = useState();
   const [to, setTo] = useState();
-  const [owner, setOwner] = useState(initialOwner);   // 14 Dec: picked before the agreement, not at the registration
   const [printed, setPrinted] = useState('');   // the photo set's hash the printed agreement carries
   const [paper, setPaper] = useState();   // the photo of the signed agreement: { content_type, data_b64, url }
   const [shootingPaper, setShootingPaper] = useState(false);
@@ -107,16 +106,12 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
         throw new Error('The owner\'s identity is not checked yet. A machine owner does the identity check (KYC) first; then register the machine.');
       }
   };
-  const pickOwner = async (own) => {
-    setError(undefined); setBusy(true);
-    try { await checkOwner(own); setBusy(false); setOwner(own); setPrinted(''); setPaper(undefined); } catch (e) { setBusy(false); setError(e.message); }
-  };
   const shots = () => WALK.map((l) => ({ content_type: photos[l].content_type, data_b64: photos[l].data_b64 }));
   const printAgreement = async () => {
     const h = await setHash(shots());
     setPrinted(h); setPaper(undefined);
     await printPaper({ title: 'Machine agreement (draft)', subtitle: `${unionInfo.name || 'The union'} and the machine owner`,
-      rows: [['Union', unionInfo.name || '—'], ['Machine', rate?.name || '—'], ['Owner account', owner], ['Acres a week', `${hours} ac`],
+      rows: [['Union', unionInfo.name || '—'], ['Machine', rate?.name || '—'], ['Acres a week', `${hours} ac`],
         ...(rate ? [['Price an acre', inr(rate.total)]] : []), ['Photos (hash)', h]],
       text: ['DRAFT, NOT FOR USE. The agreement text follows once the insurer and counsel have given it.',
         'The owner operates the machine with a licensed driver, keeps it insured, and is responsible for the machine and its driver while working on members\' fields.'],
@@ -126,8 +121,7 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
     setShootingPaper(false);
     try { setPaper(await shrink(blob)); } catch { setError('That photo could not be read. Take it again.'); }
   };
-  const register = async () => {
-    const own = owner;
+  const register = async (own) => {
     setTo(own);
     setError(undefined); setBusy(true);
     try {
@@ -164,7 +158,7 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
         <CameraView mode="qr" title="Scan the owner's QR" onText={async (t) => {
           setScanning(false);
           const a = accountOfQr(t) || await accountFromQr(cfg, t);
-          if (a === null) setError('This is not a Nila account.'); else pickOwner(a);
+          if (a === null) setError('This is not a Nila account.'); else register(a);
         }} />
       </Card>
     ));
@@ -242,29 +236,10 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
           <button type="button" aria-label="More acres" style={b} onClick={() => setHours(Math.min(500, hours + 1))}>+</button>
         </span>
       </Card>
-      <Card label="Owner's duties" style={{ gap: 12 }}>
-        <CardTitle>Owner's duties</CardTitle>
-        {['Drives the machine.', 'Keeps it working and pays the repairs.', 'Puts it on hold when it cannot work.'].map((t) => (
-          <span key={t} style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 14, lineHeight: 1.5 }}><CheckMark color={C.gold} />{t}</span>
-        ))}
-        {error && <span style={{ ...sub, color: C.coral }}>{error}</span>}
-        {/* The owner (executive decision 22 Oct): a union machine is registered to the leader herself (her app holds
-            and collects; she deposits the dues into the treasury); a member's machine to her scanned wallet. */}
-        {taken < 8 ? <Primary disabled>Take all 8 photos</Primary>
-          : !owner ? (
-            <>
-              <Primary disabled={!rate || busy || !s?.stellarAddress} onClick={() => pickOwner(s.stellarAddress)}>Union machine: register to me</Primary>
-              <button type="button" disabled={!rate || busy} onClick={() => setScanning(true)}
-                style={{ height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>A member's machine: scan their QR</button>
-            </>
-          ) : null}
-      </Card>
-      {taken === 8 && owner && (
-        <Card label="Machine agreement" style={{ gap: 12 }}>
-          <CardTitle right={!initialOwner && <button type="button" onClick={() => { setOwner(''); setPrinted(''); setPaper(undefined); }}
-            style={{ border: 0, background: 'none', color: C.muted, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>Change owner</button>}>Machine agreement</CardTitle>
-          <span style={sub}>{`Owner ${owner.slice(0, 4)}…${owner.slice(-4)}. Print the agreement; the owner, the driver and you sign it. Then photograph the signed paper: the photo stays on this phone, only its fingerprint is registered with the machine.`}</span>
-          <button type="button" onClick={printAgreement} style={{ height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>{printed ? 'Print again' : 'Print agreement'}</button>
+      <Card label="Machine agreement" style={{ gap: 12 }}>
+          <CardTitle>Machine agreement</CardTitle>
+          <span style={sub}>Print the agreement once all 8 photos are taken; the owner, the driver and you sign it. Then photograph the signed paper: the photo stays on this phone, only its fingerprint is registered with the machine.</span>
+          <button type="button" disabled={taken < 8} onClick={printAgreement} style={{ opacity: taken < 8 ? 0.5 : 1, ...{ height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}}>{printed ? 'Print again' : 'Print agreement'}</button>
           {printed && (shootingPaper ? (
             <>
               <CameraView mode="photo" title="The signed agreement" onPhoto={onPaper} />
@@ -275,9 +250,26 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
               style={{ ...{ height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }, ...(paper ? { height: 120, background: `linear-gradient(rgba(18,18,18,.45), rgba(18,18,18,.45)), center / cover url(${paper.url})`, color: C.accent } : {}) }}>
               {paper ? 'Signed agreement photographed · retake' : 'Photograph the signed agreement'}</button>
           ))}
-          <Primary disabled={!rate || !paper || busy || !tx.ready || !api} onClick={register}>{busy ? 'Sending the photos…' : 'Register the machine'}</Primary>
-        </Card>
-      )}
+      </Card>
+      <Card label="Owner's duties" style={{ gap: 12 }}>
+        <CardTitle>Owner's duties</CardTitle>
+        {['Drives the machine.', 'Keeps it working and pays the repairs.', 'Puts it on hold when it cannot work.'].map((t) => (
+          <span key={t} style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 14, lineHeight: 1.5 }}><CheckMark color={C.gold} />{t}</span>
+        ))}
+        {error && <span style={{ ...sub, color: C.coral }}>{error}</span>}
+        {/* The owner (executive decision 22 Oct): a union machine is registered to the leader herself (her app holds
+            and collects; she deposits the dues into the treasury); a member's machine to her scanned wallet. */}
+        {initialOwner || taken < 8 || !paper || busy ? (
+          <Primary disabled={!rate || taken < 8 || !paper || busy || !tx.ready || !api} onClick={() => register(initialOwner)}>
+            {taken < 8 ? 'Take all 8 photos' : !paper ? 'Photograph the signed agreement' : busy ? 'Sending the photos…' : 'Register the machine'}</Primary>
+        ) : (
+          <>
+            <Primary disabled={!rate || !tx.ready || !api || !s?.stellarAddress} onClick={() => register(s.stellarAddress)}>Union machine: register to me</Primary>
+            <button type="button" disabled={!rate || !tx.ready || !api} onClick={() => setScanning(true)}
+              style={{ height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>A member's machine: scan their QR</button>
+          </>
+        )}
+      </Card>
     </>
   ));
 }
