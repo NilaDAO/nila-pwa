@@ -62,7 +62,7 @@ function ModeCard() {
   return (
     <Card title="How you use Nila">
       <SwitchRow title="Union leader helps me" on={on} onClick={flip} disabled={toAssistOk && joined.data !== true}
-        sub={on ? `${name} does the steps. You look and press Confirm.`
+        sub={on ? `${name} does the steps. You sign by showing your QR code.`
           : toAssistOk && joined.data === false ? PHONE_KEY_TEXTS.joinFirst : 'Off: you send, spend and register yourself.'} />
       {ask && (
         <ConfirmCard title={PHONE_KEY_TEXTS.toAssistTitle} warn={PHONE_KEY_TEXTS.toAssistWarn} ok={PHONE_KEY_TEXTS.toAssistOk}
