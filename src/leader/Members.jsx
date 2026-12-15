@@ -19,7 +19,7 @@ import { SkeletonRows, UpdatingDot } from '../shell/Skeleton';
 import CameraView from '../shell/CameraView';
 import ListRow from '../shell/ListRow';
 import { inr } from '../plan/ui';
-import { accountFromQr, addressFromQr, useUnionMembers } from './unionMembers';
+import { accountFromQr, addressFromQr, useUnionMembers, useUnionShares } from './unionMembers';
 import { useStellarConfig } from '../stellar/hooks';
 import { accountOf } from '../stellar/account';
 import { scannedNewMember } from './AddMember';
@@ -40,10 +40,6 @@ function shortNote(note) {
   return { 'Opened the link': 'Link opened', 'Keypad phone set up': 'Phone set up', 'Land title removed': 'Title removed' }[t] || t || 'SMS sent';
 }
 
-function owedText(m) {
-  const owed = m.loans.reduce((a, x) => a + (x.left || 0), 0);
-  return owed > 0 ? `${inr(owed)} owed${m.loans.some((x) => x.overdue) ? ' · overdue' : ''}` : '';
-}
 // 14 Dec: the Mode sort, in this order: joining, SMS only, assist mode (a key on her phone, smartphone or keypad),
 // self mode (Privy). From her account's signer on chain (as G2's "Account" row) and the node's keypad row.
 const MODES = ['joining', 'sms', 'assist', 'self'];
@@ -103,7 +99,7 @@ export default function Members({ go }) {
   const membersAll = all.filter((m) => m.lands.length);
   // Ready to pick up (12 Dec, from the Cash tab): a sort chip puts the members with cash ready first, in that order;
   // while messaging only they are listed (members still joining hold no title, so no cash is ready for them).
-  const [order, setOrder] = useState('abc');   // 12 Dec: ABC by default
+  const [order, setOrder] = useState('new');   // 15 Dec: Agreements by default (ABC replaced by Repay)
   const [sub, setSub] = useState('');   // the filter's option for the main sort (ReadyPickup SUBS)
   const ready = useReadyPickup(all, api, book.data, order, sub);
   const cashSort = order === 'new';
@@ -113,11 +109,25 @@ export default function Members({ go }) {
   const isJoining = new Set(joiningAll.map((m) => m.key));
   const modeOf = useModes(membersAll, order === 'mode');
   const rank = (m) => { const i = MODES.indexOf(isJoining.has(m.key) ? 'joining' : modeOf(m)); return i < 0 ? MODES.length : i; };
-  // 12 Dec: ABC = every row by its title (the contact book's name, else the farm name), joining members among them.
+  // 12 Dec: by the row's title (the contact book's name, else the farm name). 15 Dec (executive decision): no ABC sort;
+  // members with nothing for the chosen sort follow A–Z, members still joining last.
   const abc = (a, b) => personal(a).localeCompare(personal(b), undefined, { sensitivity: 'base' });
+  // 15 Dec (executive decision): Repay, members with an open loan first: overdue first (default), harvested (the
+  // harvest reported on chain, repayment due now), due soonest or largest first.
+  const shares = useUnionShares(api);
+  const owedOf = (m) => m.loans.reduce((t, x) => t + (x.left || 0), 0);
+  const dueOf = (m) => Math.min(...m.loans.filter((x) => (x.left || 0) > 0).map((x) => x.due || Infinity));
+  const harvestedOf = (m) => Math.min(...(shares.data?.[m.address]?.shares || []).filter((x) => x.loan && x.harvested).map((x) => x.harvested), Infinity);
+  const overdueOf = (m) => m.loans.some((x) => x.overdue && (x.left || 0) > 0);
+  const byDue = (a, b) => dueOf(a) - dueOf(b);
+  const repayCmp = sub === 'harvested' ? (a, b) => (harvestedOf(a) - harvestedOf(b)) || byDue(a, b)
+    : sub === 'due' ? byDue : sub === 'largest' ? (a, b) => owedOf(b) - owedOf(a)
+      : (a, b) => (overdueOf(b) - overdueOf(a)) || byDue(a, b);
+  const owing = membersAll.filter((m) => owedOf(m) > 0);
   // 14 Dec: while messaging, the same list without members still joining (no title, nothing to reach them by).
-  const list = (order === 'abc' ? [...sorted, ...joiningAll].sort(abc)
-    : order === 'mode' ? [...joiningAll, ...sorted].sort((a, b) => rank(a) - rank(b) || abc(a, b)) : [...sorted, ...joiningAll])
+  const list = (order === 'repay' ? [...owing.sort(repayCmp), ...membersAll.filter((m) => !(owedOf(m) > 0)).sort(abc), ...joiningAll.sort(abc)]
+    : order === 'mode' ? [...joiningAll, ...sorted].sort((a, b) => rank(a) - rank(b) || abc(a, b))
+      : [...ready.list.map((r) => r.m), ...membersAll.filter((m) => !ready.byKey.has(m.key)).sort(abc), ...joiningAll.sort(abc)])
     .filter(match).filter((m) => !ready.picking || !isJoining.has(m.key));
   const left = ready.picking ? 0 : list.length - n;
   const onQr = async (text) => {
@@ -154,8 +164,9 @@ export default function Members({ go }) {
             display: 'flex', alignItems: 'center' }}>Joining</span><ChevronIcon color={C.muted} /></span>}
         onClick={() => pick(m.key)} />;
     }
-    // 14 Dec: in the Mode sort every row shows its mode, also a member with cash ready.
-    const r = order === 'mode' ? null : ready.byKey.get(m.key);
+    // 14 Dec: in the Mode sort every row shows its mode, also a member with cash ready. 15 Dec: dots and the cash
+    // chip in the Agreements sort only.
+    const r = order === 'new' ? ready.byKey.get(m.key) : null;
     if (!r) {
       const mode = order === 'mode' && MODE_TEXT[modeOf(m)];
       if (ready.picking) {
@@ -165,16 +176,23 @@ export default function Members({ go }) {
           lead={<ReadyCircle on={!!ready.picked[m.key]} can={!!how} known={!!ready.reach} />}
           onClick={() => how && ready.toggle(m.key)} />;
       }
-      // 15 Dec (executive decision): the Mode sort shows the contact name over the farm name only; the farm name as the
-      // title when the contact book has no name; no owed amount.
-      const contact = order === 'mode' && m.address && book.data?.names.get(m.address)?.name;
-      const sub = order !== 'mode'
-        ? <span style={{ color: m.loans.some((x) => x.overdue) ? C.coral : C.muted }}>{owedText(m) ? `${m.label} · ${owedText(m)}` : m.label}</span>
+      // 15 Dec (executive decision): the contact name over the farm name only; the farm name as the title when the
+      // contact book has no name. In the Repay sort a member who owes: when it is due (coral when overdue, Harvested
+      // once reported) and what is left in the chip.
+      const contact = m.address && book.data?.names.get(m.address)?.name;
+      const owes = order === 'repay' && owedOf(m) > 0;
+      const late = owes && overdueOf(m);
+      const due = owes && Number.isFinite(dueOf(m)) ? `due ${new Date(dueOf(m) * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : '';
+      const sub = owes ? <span style={{ color: late ? C.coral : C.muted }}>{[Number.isFinite(harvestedOf(m)) && 'Harvested', due].filter(Boolean).join(' · ').replace(/^due/, 'Due') || m.label}</span>
         : contact ? <span style={{ color: C.muted }}>{m.label}</span> : undefined;
+      const chipStyle = { height: 24, padding: '0 8px', borderRadius: R.round, background: C.raised, color: C.muted, fontSize: 11, fontWeight: 700, letterSpacing: 0.4,
+        display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' };
       return <ListRow key={m.key} first={i === 0} title={personal(m)} sub={sub}
         trailing={mode ? <span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ height: 24, padding: '0 8px', borderRadius: R.round, background: C.raised, color: C.muted, fontSize: 11, fontWeight: 700, letterSpacing: 0.4,
-            display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>{mode}</span><ChevronIcon color={C.muted} /></span> : undefined}
+          <span style={chipStyle}>{mode}</span><ChevronIcon color={C.muted} /></span>
+          : owes ? <span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ height: 24, padding: '0 10px', borderRadius: R.round, border: `1px solid ${late ? C.coral : C.muted}`, color: late ? C.coral : C.text, fontSize: 12, fontWeight: 700,
+              display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>{inr(owedOf(m))}</span><ChevronIcon color={C.muted} /></span> : undefined}
         onClick={() => pick(m.key)} />;
     }
     // Cash ready: the crop dots in place of the farm name, the amount in place of the chevron, and the row
