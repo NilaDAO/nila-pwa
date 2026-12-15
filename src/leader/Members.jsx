@@ -237,7 +237,7 @@ export default function Members({ go }) {
             cashSort && !ready.picking && m.key === cutKey ? [
               <li key={`cut-${m.key}`} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0' }}>
                 <span style={{ flex: 1, borderTop: `1px solid ${C.muted}` }} />
-                <span style={{ color: C.muted, fontSize: 11, fontWeight: 700, letterSpacing: 0.4, whiteSpace: 'nowrap' }}>Cash available ends here</span>
+                <span style={{ color: C.muted, fontSize: 11, fontWeight: 700, letterSpacing: 0.4, whiteSpace: 'nowrap' }}>{i === 0 ? 'No cash available' : 'Cash available ends here'}</span>
                 <span style={{ flex: 1, borderTop: `1px solid ${C.muted}` }} />
               </li>, rowOf(m, i)] : [rowOf(m, i)]))}
           {waiting && <li><SkeletonRows rows={5} /></li>}
