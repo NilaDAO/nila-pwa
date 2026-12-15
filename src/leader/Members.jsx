@@ -136,6 +136,56 @@ export default function Members({ go }) {
   const field = { height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: FONT, fontSize: 14 };
   const pillBtn = { ...field, height: 36, borderRadius: R.round, fontWeight: 700, padding: '0 14px', display: 'flex', alignItems: 'center',
     gap: 8, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 };
+  // One row of the list (15 Dec: a function, so the cash line can go before a row).
+  const cutKey = cashSort ? ready.list.find((r) => r.tone && r.tone !== 'ok')?.m.key : undefined;
+  const rowOf = (m, i) => {
+    if (isJoining.has(m.key)) {
+      return <ListRow key={m.key} first={i === 0} title={personal(m)} sub={<span style={{ color: C.muted }}>{m.note || 'SMS sent'}</span>}
+        trailing={<span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span style={{ height: 24, padding: '0 8px', borderRadius: R.round, background: C.raised, color: C.muted, fontSize: 11, fontWeight: 700, letterSpacing: 0.4,
+            display: 'flex', alignItems: 'center' }}>Joining</span><ChevronIcon color={C.muted} /></span>}
+        onClick={() => pick(m.key)} />;
+    }
+    // 14 Dec: in the Mode sort every row shows its mode, also a member with cash ready.
+    const r = order === 'mode' ? null : ready.byKey.get(m.key);
+    if (!r) {
+      const mode = order === 'mode' && MODE_TEXT[modeOf(m)];
+      if (ready.picking) {
+        const how = ready.howOf(m);
+        return <ListRow key={m.key} first={i === 0} title={personal(m)} sub={<span style={{ color: C.muted }}>{m.label}</span>}
+          trailing={<span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8 }}><ReachChip how={how} /></span>}
+          lead={<ReadyCircle on={!!ready.picked[m.key]} can={!!how} known={!!ready.reach} />}
+          onClick={() => how && ready.toggle(m.key)} />;
+      }
+      return <ListRow key={m.key} first={i === 0} title={personal(m)} sub={<span style={{ color: m.loans.some((x) => x.overdue) ? C.coral : C.muted }}>{owedText(m) ? `${m.label} · ${owedText(m)}` : m.label}</span>}
+        trailing={mode ? <span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span style={{ height: 24, padding: '0 8px', borderRadius: R.round, background: C.raised, color: C.muted, fontSize: 11, fontWeight: 700, letterSpacing: 0.4,
+            display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>{mode}</span><ChevronIcon color={C.muted} /></span> : undefined}
+        onClick={() => pick(m.key)} />;
+    }
+    // Cash ready: the crop dots in place of the farm name, the amount in place of the chevron, and the row
+    // coloured while a sort is chosen (11 Dec: green covered by the office cash, orange by brings, red beyond).
+    const how = ready.howOf(m);
+    const on = !!ready.picked[m.key];
+    const last = ready.sentAt[m.key];
+    // 15 Dec (executive decision): a loan of another season not repaid yet: no owed amount, the chip says Repay
+    // first and the dots are grey.
+    const repayFirst = m.loans.some((x) => (x.left || 0) > 0);
+    return (
+      <ListRow key={m.key} first={i === 0} title={personal(m)}
+        sub={<span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><ReadyDots r={r} colourOf={ready.colourOf} grey={repayFirst} /></span>}
+        sub2={last && `${last.how === 'sms' ? 'SMS' : 'Notification'} sent ${new Date(last.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`}
+        // 14 Dec: the amount in the chip's place (as Joining), with the chevron back.
+        trailing={<span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+          {ready.picking && <ReachChip how={how} />}
+          <span style={{ height: 24, padding: '0 10px', borderRadius: R.round, border: `1px solid ${C.muted}`, color: C.text, fontSize: 12, fontWeight: 700,
+            display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>{repayFirst ? 'Repay first' : inr(r.total)}</span><ChevronIcon color={C.muted} /></span>}
+        lead={ready.picking && <ReadyCircle on={on} can={!!how} known={!!ready.reach} />}
+        onClick={() => (ready.picking ? how && ready.toggle(m.key) : pick(m.key))}
+        // 15 Dec (executive decision): no red tint for now (a row the cash does not cover stays plain).
+        style={cashSort && r.tone && r.tone !== 'short' ? { background: TONE[r.tone], borderTop: 0, borderRadius: R.button, padding: '12px 10px', margin: '0 -10px 4px', width: 'calc(100% + 20px)' } : undefined} />
+    );
+  };
   return (
     <MapCard style={{ padding: '0 8px', fontFamily: FONT, color: C.text }} head={head} map={map} full={!half}
       tools={<LegendChips legend={legend} onChange={setLegend} />} toolsEnd={<StyleSwitch />}>
@@ -181,54 +231,15 @@ export default function Members({ go }) {
         {msg && <span style={{ color: C.coral, fontWeight: 700 }}>{msg}</span>}
         <ReadyBar ready={ready} order={order} setOrder={setOrder} sub={sub} setSub={setSub} />
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', borderTop: `1px solid ${C.raised}` }}>
-          {list.slice(0, ready.picking ? list.length : n).map((m, i) => {
-            if (isJoining.has(m.key)) {
-              return <ListRow key={m.key} first={i === 0} title={personal(m)} sub={<span style={{ color: C.muted }}>{m.note || 'SMS sent'}</span>}
-                trailing={<span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ height: 24, padding: '0 8px', borderRadius: R.round, background: C.raised, color: C.muted, fontSize: 11, fontWeight: 700, letterSpacing: 0.4,
-                    display: 'flex', alignItems: 'center' }}>Joining</span><ChevronIcon color={C.muted} /></span>}
-                onClick={() => pick(m.key)} />;
-            }
-            // 14 Dec: in the Mode sort every row shows its mode, also a member with cash ready.
-            const r = order === 'mode' ? null : ready.byKey.get(m.key);
-            if (!r) {
-              const mode = order === 'mode' && MODE_TEXT[modeOf(m)];
-              if (ready.picking) {
-                const how = ready.howOf(m);
-                return <ListRow key={m.key} first={i === 0} title={personal(m)} sub={<span style={{ color: C.muted }}>{m.label}</span>}
-                  trailing={<span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8 }}><ReachChip how={how} /></span>}
-                  lead={<ReadyCircle on={!!ready.picked[m.key]} can={!!how} known={!!ready.reach} />}
-                  onClick={() => how && ready.toggle(m.key)} />;
-              }
-              return <ListRow key={m.key} first={i === 0} title={personal(m)} sub={<span style={{ color: m.loans.some((x) => x.overdue) ? C.coral : C.muted }}>{owedText(m) ? `${m.label} · ${owedText(m)}` : m.label}</span>}
-                trailing={mode ? <span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ height: 24, padding: '0 8px', borderRadius: R.round, background: C.raised, color: C.muted, fontSize: 11, fontWeight: 700, letterSpacing: 0.4,
-                    display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>{mode}</span><ChevronIcon color={C.muted} /></span> : undefined}
-                onClick={() => pick(m.key)} />;
-            }
-            // Cash ready: the crop dots in place of the farm name, the amount in place of the chevron, and the row
-            // coloured while a sort is chosen (11 Dec: green covered by the office cash, orange by brings, red beyond).
-            const how = ready.howOf(m);
-            const on = !!ready.picked[m.key];
-            const last = ready.sentAt[m.key];
-            // 15 Dec (executive decision): a loan of another season not repaid yet: no owed amount, the chip says Repay
-            // first and the dots are grey.
-            const repayFirst = m.loans.some((x) => (x.left || 0) > 0);
-            return (
-              <ListRow key={m.key} first={i === 0} title={personal(m)}
-                sub={<span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><ReadyDots r={r} colourOf={ready.colourOf} grey={repayFirst} /></span>}
-                sub2={last && `${last.how === 'sms' ? 'SMS' : 'Notification'} sent ${new Date(last.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`}
-                // 14 Dec: the amount in the chip's place (as Joining), with the chevron back.
-                trailing={<span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-                  {ready.picking && <ReachChip how={how} />}
-                  <span style={{ height: 24, padding: '0 10px', borderRadius: R.round, border: `1px solid ${C.muted}`, color: C.text, fontSize: 12, fontWeight: 700,
-                    display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>{repayFirst ? 'Repay first' : inr(r.total)}</span><ChevronIcon color={C.muted} /></span>}
-                lead={ready.picking && <ReadyCircle on={on} can={!!how} known={!!ready.reach} />}
-                onClick={() => (ready.picking ? how && ready.toggle(m.key) : pick(m.key))}
-                // 15 Dec (executive decision): no red tint for now (a row the cash does not cover stays plain).
-                style={cashSort && r.tone && r.tone !== 'short' ? { background: TONE[r.tone], borderTop: 0, borderRadius: R.button, padding: '12px 10px', margin: '0 -10px 4px', width: 'calc(100% + 20px)' } : undefined} />
-            );
-          })}
+          {list.slice(0, ready.picking ? list.length : n).flatMap((m, i) => (
+            // 15 Dec (executive decision): in the Agreements sort a line where the cash at the office stops covering the
+            // members above it (at the top when it covers none), in place of the red tint.
+            cashSort && !ready.picking && m.key === cutKey ? [
+              <li key={`cut-${m.key}`} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0' }}>
+                <span style={{ flex: 1, borderTop: `1px solid ${C.muted}` }} />
+                <span style={{ color: C.muted, fontSize: 11, fontWeight: 700, letterSpacing: 0.4, whiteSpace: 'nowrap' }}>Cash available ends here</span>
+                <span style={{ flex: 1, borderTop: `1px solid ${C.muted}` }} />
+              </li>, rowOf(m, i)] : [rowOf(m, i)]))}
           {waiting && <li><SkeletonRows rows={5} /></li>}
           {!waiting && !list.length && <li style={{ color: C.muted, padding: '12px 0', borderTop: `1px solid ${C.raised}` }}>
             {needle ? 'No member found.' : 'No members yet.'}</li>}
