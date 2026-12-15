@@ -96,7 +96,7 @@ export function useReadyPickup(members, api, book, order, sub) {
 
 // The dots (15 Dec, executive decision): one line, close together (was a grid two wide).
 // 14 Dec (executive decision): a tap on a dot shows its crop beside the dots for 5 seconds (it does not open the row).
-export function ReadyDots({ r, colourOf }) {
+export function ReadyDots({ r, colourOf, grey }) {
   const [shown, setShown] = useState(null);
   useEffect(() => {
     if (!shown) return undefined;
@@ -112,7 +112,7 @@ export function ReadyDots({ r, colourOf }) {
           <button key={y.token} type="button" aria-label={y.name || y.crop}
             onClick={(ev) => { ev.stopPropagation(); setShown(shown === y.token ? null : y.token); }}
             style={{ width: 14, height: 18, padding: 0, border: 0, background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
-            <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: R.round, background: colourOf(y),
+            <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: R.round, background: grey ? C.raised : colourOf(y),
               boxShadow: shown === y.token ? `0 0 0 2px ${C.text}` : 'none' }} />
           </button>
         ))}

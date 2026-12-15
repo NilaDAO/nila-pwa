@@ -191,7 +191,6 @@ export default function Members({ go }) {
             }
             // 14 Dec: in the Mode sort every row shows its mode, also a member with cash ready.
             const r = order === 'mode' ? null : ready.byKey.get(m.key);
-            const owed = <span style={{ color: m.loans.some((x) => x.overdue) ? C.coral : C.muted }}>{owedText(m)}</span>;
             if (!r) {
               const mode = order === 'mode' && MODE_TEXT[modeOf(m)];
               if (ready.picking) {
@@ -212,15 +211,18 @@ export default function Members({ go }) {
             const how = ready.howOf(m);
             const on = !!ready.picked[m.key];
             const last = ready.sentAt[m.key];
+            // 15 Dec (executive decision): a loan of another season not repaid yet: no owed amount, the chip says Repay
+            // first and the dots are grey.
+            const repayFirst = m.loans.some((x) => (x.left || 0) > 0);
             return (
               <ListRow key={m.key} first={i === 0} title={personal(m)}
-                sub={<span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><ReadyDots r={r} colourOf={ready.colourOf} />{owedText(m) && owed}</span>}
+                sub={<span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><ReadyDots r={r} colourOf={ready.colourOf} grey={repayFirst} /></span>}
                 sub2={last && `${last.how === 'sms' ? 'SMS' : 'Notification'} sent ${new Date(last.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`}
                 // 14 Dec: the amount in the chip's place (as Joining), with the chevron back.
                 trailing={<span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
                   {ready.picking && <ReachChip how={how} />}
                   <span style={{ height: 24, padding: '0 10px', borderRadius: R.round, border: `1px solid ${C.muted}`, color: C.text, fontSize: 12, fontWeight: 700,
-                    display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>{inr(r.total)}</span><ChevronIcon color={C.muted} /></span>}
+                    display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>{repayFirst ? 'Repay first' : inr(r.total)}</span><ChevronIcon color={C.muted} /></span>}
                 lead={ready.picking && <ReadyCircle on={on} can={!!how} known={!!ready.reach} />}
                 onClick={() => (ready.picking ? how && ready.toggle(m.key) : pick(m.key))}
                 // 15 Dec (executive decision): no red tint for now (a row the cash does not cover stays plain).
