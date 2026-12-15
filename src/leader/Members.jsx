@@ -223,7 +223,8 @@ export default function Members({ go }) {
                     display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>{inr(r.total)}</span><ChevronIcon color={C.muted} /></span>}
                 lead={ready.picking && <ReadyCircle on={on} can={!!how} known={!!ready.reach} />}
                 onClick={() => (ready.picking ? how && ready.toggle(m.key) : pick(m.key))}
-                style={cashSort && r.tone ? { background: TONE[r.tone], borderTop: 0, borderRadius: R.button, padding: '12px 10px', margin: '0 -10px 4px', width: 'calc(100% + 20px)' } : undefined} />
+                // 15 Dec (executive decision): no red tint for now (a row the cash does not cover stays plain).
+                style={cashSort && r.tone && r.tone !== 'short' ? { background: TONE[r.tone], borderTop: 0, borderRadius: R.button, padding: '12px 10px', margin: '0 -10px 4px', width: 'calc(100% + 20px)' } : undefined} />
             );
           })}
           {waiting && <li><SkeletonRows rows={5} /></li>}
