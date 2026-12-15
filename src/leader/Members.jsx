@@ -32,6 +32,14 @@ import { ReachChip, ReadyBar, ReadyCircle, ReadySend, ReadyDots, TONE, useReadyP
 const PAGE = 10;
 const MORE = 20;
 // A row's second line: what she owes (coral when overdue), else where her onboarding stands, else her land.
+// 15 Dec (executive decision): the node's joining notes, shortened in the list (no field count).
+function shortNote(note) {
+  const t = String(note || '');
+  if (/title on its way/.test(t)) return 'Title on its way';
+  if (/borders to check/.test(t)) return 'Borders to check';
+  return { 'Opened the link': 'Link opened', 'Keypad phone set up': 'Phone set up', 'Land title removed': 'Title removed' }[t] || t || 'SMS sent';
+}
+
 function owedText(m) {
   const owed = m.loans.reduce((a, x) => a + (x.left || 0), 0);
   return owed > 0 ? `${inr(owed)} owed${m.loans.some((x) => x.overdue) ? ' · overdue' : ''}` : '';
@@ -140,7 +148,7 @@ export default function Members({ go }) {
   const cutKey = cashSort ? ready.list.find((r) => r.tone && r.tone !== 'ok')?.m.key : undefined;
   const rowOf = (m, i) => {
     if (isJoining.has(m.key)) {
-      return <ListRow key={m.key} first={i === 0} title={personal(m)} sub={<span style={{ color: C.muted }}>{m.note || 'SMS sent'}</span>}
+      return <ListRow key={m.key} first={i === 0} title={personal(m)} sub={<span style={{ color: C.muted }}>{shortNote(m.note)}</span>}
         trailing={<span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={{ height: 24, padding: '0 8px', borderRadius: R.round, background: C.raised, color: C.muted, fontSize: 11, fontWeight: 700, letterSpacing: 0.4,
             display: 'flex', alignItems: 'center' }}>Joining</span><ChevronIcon color={C.muted} /></span>}
