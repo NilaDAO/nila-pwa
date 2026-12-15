@@ -202,7 +202,7 @@ export default function Members({ go }) {
               }
               return <ListRow key={m.key} first={i === 0} title={personal(m)} sub={<span style={{ color: m.loans.some((x) => x.overdue) ? C.coral : C.muted }}>{owedText(m) ? `${m.label} · ${owedText(m)}` : m.label}</span>}
                 trailing={mode ? <span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ height: 24, padding: '0 10px', borderRadius: R.round, border: `1px solid ${C.muted}`, color: C.muted, fontSize: 12, fontWeight: 600,
+                  <span style={{ height: 24, padding: '0 8px', borderRadius: R.round, background: C.raised, color: C.muted, fontSize: 11, fontWeight: 700, letterSpacing: 0.4,
                     display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>{mode}</span><ChevronIcon color={C.muted} /></span> : undefined}
                 onClick={() => pick(m.key)} />;
             }
