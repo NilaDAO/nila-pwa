@@ -63,7 +63,9 @@ function useHarvests() {
   // Bio manure (19 Nov) is not sold either: its own crop agreement, repaid with the crop it goes before.
   const fodder = useMemo(() => new Set([...(catalogue.data?.crops || []).filter((c) => c.fodder).map((c) => c.key),
     'goat_manure', 'cow_manure', 'lake_silt']), [catalogue.data]);
-  const groups = useMemo(() => harvestGroups(members.data, shares.data, Date.now() / 1000, fodder), [members.data, shares.data, fodder]);
+  const colours = useMemo(() => Object.fromEntries((catalogue.data?.crops || []).map((c) => [c.key, c.colour])), [catalogue.data]);
+  const groups = useMemo(() => harvestGroups(members.data, shares.data, Date.now() / 1000, fodder, colours),
+    [members.data, shares.data, fodder, colours]);
   // The crop's rupees per kg: the union's local price on Stellar, else the catalogue's until a leader sets one.
   const priceOf = (crop) => {
     const b = (prices.data || []).find((x) => x.crop === crop);
