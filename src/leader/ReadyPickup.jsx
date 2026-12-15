@@ -94,7 +94,7 @@ export function useReadyPickup(members, api, book, order, sub) {
     count: Object.values(picked).filter(Boolean).length };
 }
 
-// The dots (11 Dec): a grid two wide, so four dots show as two over two.
+// The dots (15 Dec, executive decision): one line, close together (was a grid two wide).
 // 14 Dec (executive decision): a tap on a dot shows its crop beside the dots for 5 seconds (it does not open the row).
 export function ReadyDots({ r, colourOf }) {
   const [shown, setShown] = useState(null);
@@ -107,11 +107,11 @@ export function ReadyDots({ r, colourOf }) {
   return (
     // The same height tapped or not: the line keeps room for the crop name (14 Dec).
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexShrink: 0, height: 20 }}>
-      <span style={{ display: 'inline-grid', gridTemplateColumns: 'repeat(2, 18px)', gap: 0, flexShrink: 0, margin: -4 }}>
+      <span style={{ display: 'inline-flex', flexWrap: 'nowrap', gap: 0, flexShrink: 0, margin: '0 -2px' }}>
         {r.xs.map((y) => (
           <button key={y.token} type="button" aria-label={y.name || y.crop}
             onClick={(ev) => { ev.stopPropagation(); setShown(shown === y.token ? null : y.token); }}
-            style={{ width: 18, height: 18, padding: 0, border: 0, background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+            style={{ width: 14, height: 18, padding: 0, border: 0, background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
             <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: R.round, background: colourOf(y),
               boxShadow: shown === y.token ? `0 0 0 2px ${C.text}` : 'none' }} />
           </button>
