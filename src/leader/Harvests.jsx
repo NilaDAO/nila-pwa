@@ -216,7 +216,7 @@ export function HarvestList({ go }) {
                   <span style={sub}>
                     {p.inrPerKg ? `${inr(p.inrPerKg * u.per)} /${u.name}` : 'No price yet'}{!p.set && p.inrPerKg ? ' (catalogue)' : ''} ·{' '}
                     <button type="button" onClick={() => setEdit(open ? undefined : c.crop)} style={{ border: 0, background: 'none', padding: 0, color: C.accent, fontWeight: 700, fontFamily: FONT, fontSize: 14, cursor: 'pointer' }}>
-                      {open ? 'Close' : 'Update'}
+                      {open ? 'Close' : 'Set price'}
                     </button>
                   </span>
                 </div>
@@ -261,7 +261,7 @@ export function HarvestList({ go }) {
                     <span style={sub}>
                       {p.set ? `${inr(p.inrPerKg * u.per)} /${u.name}` : 'No price yet'} ·{' '}
                       <button type="button" onClick={() => setEdit(open ? undefined : c.crop)} style={{ border: 0, background: 'none', padding: 0, color: C.accent, fontWeight: 700, fontFamily: FONT, fontSize: 14, cursor: 'pointer' }}>
-                        {open ? 'Close' : 'Update'}
+                        {open ? 'Close' : 'Set price'}
                       </button>
                     </span>
                   </span>
