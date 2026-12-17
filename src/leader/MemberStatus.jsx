@@ -19,7 +19,7 @@ import { readContract, signedAllowSmsClaims, signedUpdate, sv } from '../stellar
 import { PendingScreen, TxScreens, useSorobanTx } from '../stellar/TxStatus';
 import { usePendingApprovals, usePlanClient } from '../plan/hooks';
 import { C, FONT, R } from '../shell/tokens';
-import { ChevronIcon, FileIcon, TrashIcon, WarnIcon } from '../shell/icons';
+import { BrokenPiggyIcon, ChevronIcon, FileIcon, TrashIcon, WarnIcon } from '../shell/icons';
 import MapCard from '../shell/MapCard';
 import AreaMap from '../plan/AreaMap';
 import { unionCentre, useLeaderMap } from './unionMap';
@@ -500,10 +500,12 @@ export default function MemberStatus({ id, go }) {
           <div style={{ display: 'flex', gap: 8 }}>
             <button type="button" style={btn(!!m.address)} disabled={!m.address} onClick={() => go(`cash/repay/${m.address}`)}>Photo count</button>
             <button type="button" style={btn(false)} disabled>Cash teller · soon</button>
+            {/* 17 Dec: Mark as default as a square icon button (a cracked piggy bank), as Field record and the bin. */}
+            <button type="button" aria-label="Mark as default" title="Mark as default" style={square(!!dueLoan && tx.ready)}
+              disabled={!dueLoan || !tx.ready} onClick={markDefault}>
+              <BrokenPiggyIcon color={C.coral} />
+            </button>
           </div>
-          <button type="button" style={{ ...btn(!!dueLoan && tx.ready), flex: 'none', width: '100%' }} disabled={!dueLoan || !tx.ready} onClick={markDefault}>
-            Mark as default
-          </button>
           {!dueLoan && <span style={{ color: C.muted }}>Possible once the repay date has passed.</span>}
         </Section>
       )}
