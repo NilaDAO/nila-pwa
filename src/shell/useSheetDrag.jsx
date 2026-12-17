@@ -95,7 +95,7 @@ export default function useSheetDrag(onLowered, resetKey, startLow, want, wantKe
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Any scroll while the card is down brings it back up with its content (map-central trial, 22 Oct): a lowered card
   // never rides up the screen with its body hidden.
-  // 17 Dec: a half-open card goes all the way up only after 120 px of scrolling, not at the first scroll.
+  // 17 Dec: from down a scroll opens the card half; a half-open card goes all the way up only after 120 px more.
   useEffect(() => {
     const from = new WeakMap();
     const on = (e) => {
@@ -108,7 +108,7 @@ export default function useSheetDrag(onLowered, resetKey, startLow, want, wantKe
         if (!seen || seen.key !== key) { from.set(el, { key, top: el.scrollTop }); return; }
         if (Math.abs(el.scrollTop - seen.top) < 120) return;
         from.delete(el);
-      }
+      } else if (midOff() != null) { toMid(); return; }   // 17 Dec: from down, a scroll stops at half open first
       atMid.current = false;
       setOff(0); onLowered?.(false); tell(false);
     };
