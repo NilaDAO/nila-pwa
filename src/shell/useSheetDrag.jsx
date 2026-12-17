@@ -60,6 +60,16 @@ export default function useSheetDrag(onLowered, resetKey, startLow, want, wantKe
     lastLow = v; lastMid = false;
     setOff(v ? maxOff() : 0); onLowered?.(v); tell(v);
   };
+  // 17 Dec: a tap on the line of a lowered card opens it half (when the card has that stop); a scroll then takes it all
+  // the way up (below). A tap on a raised or half-open card lowers it.
+  const toMid = () => {
+    const m = midOff();
+    if (m == null) { setLow(false); return; }
+    loweredAt.current = Date.now();   // the tap is not a scroll
+    atMid.current = true; lastLow = false; lastMid = true;
+    setOff(m); onLowered?.(false); tell(false);
+  };
+  const tap = () => { if (offRef.current > 24 && !atMid.current) toMid(); else setLow(true); };
   // Any scroll while the card is down brings it back up with its content (map-central trial, 22 Oct): a lowered card
   // never rides up the screen with its body hidden.
   useEffect(() => {
@@ -138,7 +148,7 @@ export default function useSheetDrag(onLowered, resetKey, startLow, want, wantKe
   const up = () => {
     const d = drag.current; drag.current = null; setMoving(false);
     if (!d) return;
-    if (!d.moved) { setLow(off < 24); return; }                // a tap toggles
+    if (!d.moved) { tap(); return; }                            // a tap: down → half open, else down
     // 11 Dec (executive decision): dragged down a fifth of the screen or more, it goes all the way down.
     if (off - d.off >= window.innerHeight * 0.2) { setLow(true); return; }
     // Released: to the nearest stop — up, half open (when there is one) or down.
@@ -152,7 +162,7 @@ export default function useSheetDrag(onLowered, resetKey, startLow, want, wantKe
   const handle = (
     <div role="button" tabIndex={0} aria-label="Drag to move the card up or down"
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
-      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setLow(off < 24); }}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') tap(); }}
       style={{ alignSelf: 'center', display: 'flex', justifyContent: 'center', padding: '8px 60px', margin: '-4px auto -6px', cursor: 'grab', touchAction: 'none' }}>
       <div style={{ width: 40, height: 4, borderRadius: 2, background: 'rgba(255,255,255,0.35)' }} />
     </div>
