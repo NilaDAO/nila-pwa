@@ -63,6 +63,10 @@ export default function useSheetDrag(onLowered, resetKey, startLow, want, wantKe
   // 17 Dec: a tap on the line of a lowered card opens it half (when the card has that stop); a scroll then takes it all
   // the way up (below). A tap on a raised or half-open card lowers it.
   const toMid = () => {
+    // From the top of the page, so the stop is measured where the card rests (a stop measured on a scrolled page put
+    // the card under the tab bar once the page went back up, 17 Dec).
+    loweredAt.current = Date.now();
+    if (window.scrollY > 0) window.scrollTo(0, 0);
     const m = midOff();
     if (m == null) { setLow(false); return; }
     loweredAt.current = Date.now();   // the tap is not a scroll
@@ -99,6 +103,8 @@ export default function useSheetDrag(onLowered, resetKey, startLow, want, wantKe
   useEffect(() => {
     const from = new WeakMap();
     const on = (e) => {
+      // Never under the tab bar or off the screen: a moved card is held at its floor at every scroll.
+      if (!drag.current && offRef.current > 0) { const max = maxOff(); if (offRef.current > max) setOff(max); }
       if (drag.current || offRef.current <= 0 || Date.now() - loweredAt.current < 500) return;
       if (atMid.current) {
         const el = e.target === document || e.target === window ? document.scrollingElement : e.target;
@@ -134,7 +140,7 @@ export default function useSheetDrag(onLowered, resetKey, startLow, want, wantKe
   // The bar's height changes (compact or not): a lowered card is glued to its new top once the bar has moved.
   useEffect(() => {
     let t;
-    const on = () => { clearTimeout(t); t = setTimeout(() => { if (!drag.current && offRef.current > 0) setOff(maxOff()); }, 220); };
+    const on = () => { clearTimeout(t); t = setTimeout(() => { if (!drag.current && offRef.current > 0) setOff(atMid.current ? Math.min(offRef.current, maxOff()) : maxOff()); }, 220); };
     window.addEventListener('nila-tabbar', on);
     return () => { clearTimeout(t); window.removeEventListener('nila-tabbar', on); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
