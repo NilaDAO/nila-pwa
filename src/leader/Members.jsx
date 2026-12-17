@@ -4,7 +4,7 @@
 // (#/members/<id>). No crop agreements here (22 Oct): they belong under batches (the Harvests tab, later).
 // Data: src/leader/unionMembers.js.
 import { useContactBook } from '../union/hooks';
-import { useLayoutEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useLayoutEffect, useMemo, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { readContract } from '../stellar/soroban';
 import { useKeypadMembers } from '../keypad/hooks';
@@ -82,7 +82,6 @@ export default function Members({ go }) {
   // The card's place as this screen closes (G2 opening): read back above.
   // A layout clean-up: it runs before G2's card sets its own place.
   useLayoutEffect(() => () => { g2Return.stop = lastStop(); }, []);
-  const { map } = useLeaderMap(legend, half ? Math.round(window.innerHeight * 0.62) : 170, true, null, setLegend);
   // No S1 here (22 Oct): the card shows at once; grey rows until the first list, the phone's copy meanwhile.
   const waiting = !members.data;
   // The leaders' contact book (1 Nov): the full name a leader gave the account, with the public farm name.
@@ -96,7 +95,12 @@ export default function Members({ go }) {
   const needle = ((/^G/.test(pasted) && cfg && accountOf(cfg, pasted)) || pasted || q.trim()).toLowerCase();
   // A member holds a land title (24 Oct); people still onboarding (keypad link, fields sent, title on its way) are
   // listed under "Joining"; anyone else (no title and no onboarding, e.g. a test borrower) is not listed.
-  const match = (m) => !needle || [m.label, book.data?.names.get(m.address)?.name, m.name, m.phone, m.address, ...m.lands.map(String)].some((v) => String(v || '').toLowerCase().includes(needle));
+  const hits = (m, n) => !n || [m.label, book.data?.names.get(m.address)?.name, m.name, m.phone, m.address, ...m.lands.map(String)].some((v) => String(v || '').toLowerCase().includes(n));
+  const match = (m) => hits(m, needle);
+  // 17 Dec: the map shows only the search's results; deferred, so typing stays quick while the map redraws.
+  const mapNeedle = useDeferredValue(needle);
+  const only = mapNeedle ? (members.data || []).filter((m) => hits(m, mapNeedle)).map((m) => m.key).join('\n') || '-' : '';
+  const { map } = useLeaderMap(legend, half ? Math.round(window.innerHeight * 0.62) : 170, true, null, setLegend, only);
   const joiningOf = (m) => !m.lands.length && (!!m.note || !!m.job || String(m.key).startsWith('keypad:'));
   const membersAll = all.filter((m) => m.lands.length);
   // Ready to pick up (12 Dec, from the Cash tab): a sort chip puts the members with cash ready first, in that order;

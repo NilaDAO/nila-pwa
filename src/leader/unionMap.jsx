@@ -49,7 +49,8 @@ const EMPTY = '#6B7280';
 // focus (3 Dec, G2): one member's key: the map zooms to her land, her title's fields outlined with their names; the
 // others as on Members. A tap on her land goes back to the list, on another member's to theirs.
 // setLegend (4 Dec): the tab's legend setter; a tap on the Agreements chip switches Ready ⇄ Taken up.
-export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = true, focus = null, setLegend = null) {
+// only (17 Dec): the member keys to draw, one per line ('' = all): Members' search shows only its results on the map.
+export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = true, focus = null, setLegend = null, only = '') {
   const fill = legend?.fill || 'none';
   const client = usePlanClient();
   const api = on ? client : null;
@@ -112,7 +113,9 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
     const scale = sums.length ? { lo, hi, overdue: [...totals.values()].some((t) => t.overdue) } : undefined;
     const heatOf = (t) => (t.overdue || !(hi > lo) ? 0.75 : 0.15 + (0.6 * (t.sum - lo)) / (hi - lo));
     const add = (id, geometry, lab) => { if (geometry && !label[id]) { zones.push({ zone_id: id, geometry }); label[id] = { ...lab, regular: true }; } };
+    const keep = only ? new Set(only.split('\n')) : null;
     for (const m of all) {
+      if (keep && !keep.has(m.key)) continue;
       const areas = areasOf(m.record).filter((z) => z.geometry);   // 14 Nov: scattered unknown pieces shared out (plan/scattered.js)
       if (!areas.length && !m.places.length) continue;
       const under = [];   // this member's fill: [id, geometry, colour, text?]
@@ -165,10 +168,10 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
     const chip = `${fill === 'agreements' ? (legend?.agree === 'ready' ? 'Ready' : 'Taken up') : FILTER_NAMES[fill] || fill} · ${count}`;
     // No property to show (26 Oct): the satellite map centred on the union's land, the chip saying 0.
     const fm = focus ? all.find((x) => x.key === focus) : null;
-    const box = fm ? unionBox([fm.fields?.length ? { places: fm.fields } : fm]) : unionBox(all);
+    const box = fm ? unionBox([fm.fields?.length ? { places: fm.fields } : fm]) : unionBox(keep ? all.filter((m) => keep.has(m.key)) : all);
     const map = <AreaMap record={zones.length || box ? { zones } : null} center={zones.length || box ? undefined : unionCentre(all)} labels={label} onSelect={(z) => z && pick(String(z).split('#')[0])}
       fitSide={16} fitBottom={fitBottom} fitTo={box} closer={fm ? 0 : 0.3} chip={fm ? undefined : chip}
       onChip={fill === 'agreements' && !fm && setLegend ? () => setLegend((v) => ({ ...v, agree: v.agree === 'ready' ? 'taken' : 'ready' })) : undefined} labelZoom={15} names={fill !== 'growing'} scale={scale} fly />;
     return { map, count, loading: !members.data };
-  }, [all, fill, legend?.agree, focus, names, book.data, shares.data, catalogue.data, pick, fitBottom, members.data]);
+  }, [all, fill, legend?.agree, focus, names, book.data, shares.data, catalogue.data, pick, fitBottom, members.data, only]);
 }
