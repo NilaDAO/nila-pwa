@@ -43,6 +43,8 @@ import StartHelp from '../loan/StartHelp';
 import RouteToField from './RouteToField';
 import { LegendChips, StyleSwitch, g2Return, useMapLegend } from './MapLegend';
 import { useUnionOffice } from '../union/office';
+import { useCropPrices } from './harvestData';
+import { HARD_TO_REPAY, HEALTH_TEXT, financedOf, healthOf, outlookOf } from './financed';
 import { useTitleFields } from '../plan/titleFields';
 import { PersonalName } from '../union/UnionCards';
 import { useContactBook } from '../union/hooks';
@@ -168,6 +170,12 @@ export default function MemberStatus({ id, go }) {
   }, [found, loans, shares.data, dues.data, plan.data]);
   const inv = useInvestment(m?.address);
   const tx = useSorobanTx();
+  // 17 Dec (executive decision): expected sales against what she owes (Lending), and her land record's crop health per
+  // zone of her financed crops (all her zones when none is financed).
+  const prices = useCropPrices();
+  const fin = financedOf(m);
+  const outlook = outlookOf(fin, (crop) => { const b = (prices.data || []).find((x) => x.crop === crop); return { inrPerKg: b?.inrPerKg > 0 ? b.inrPerKg : b?.catalogueInrPerKg || 0 }; });
+  const health = healthOf(m?.record, fin);
   // Invest runs in place (22 Oct): the button row turns into Photo count | Cash teller; Photo count opens the C6 count
   // with her. Withdraw (24 Oct) opens Pay out cash: the leader hands over the cash and scans her signed QR; with no
   // withdrawal on its way it starts one (26 Oct, A1: the request QR, the member's signed answer).
@@ -486,6 +494,19 @@ export default function MemberStatus({ id, go }) {
         <Section title="Lending" right={`${inr(owed)} owed now`}>
           {loan?.due ? <Row k="Repay" v={`${inr(loan.left)} · ${month(loan.due * 1000)}`} tone={loan.overdue ? C.coral : undefined} />
             : loan?.dueFailed ? <Row k="Repay" v="Not loaded" /> : null}
+          {outlook.ratio != null && <Row k="Expected sales" v={inr(outlook.sales)} tone={outlook.ratio < HARD_TO_REPAY ? C.coral : undefined} />}
+        </Section>
+      )}
+      {health.length > 0 && (
+        <Section title="Crop health">
+          {health.map((h) => (
+            <div key={h.zone} style={{ display: 'flex', flexDirection: 'column' }}>
+              <Row k={h.name} v={h.stress && !['stressed', 'underperforming'].includes(h.health) ? 'Off its crop curve' : HEALTH_TEXT[h.health] || '—'}
+                tone={h.issue ? C.gold : undefined} />
+              {h.summary && <span style={{ color: C.muted }}>{h.summary}</span>}
+              {h.advice.map(([k, t]) => <span key={k} style={{ color: C.muted }}><b style={{ color: C.text }}>{k}:</b> {t}</span>)}
+            </div>
+          ))}
         </Section>
       )}
       {m.loans.length > 0 && (

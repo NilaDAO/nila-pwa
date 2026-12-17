@@ -139,8 +139,8 @@ const pill = (on) => ({ flexShrink: 0, whiteSpace: 'nowrap', height: 26, padding
 // 12 Dec (executive decision): the filter's options depend on the main sort; no main sort, no filter icon.
 const SUBS = {
   new: [['newest', 'Newest first'], ['smallest', 'Smallest amount first'], ['closing', 'Window closing first']],
-  // 15 Dec (executive decision): Repay.
-  repay: [['overdue', 'Overdue first'], ['harvested', 'Harvested'], ['due', 'Due soonest'], ['largest', 'Largest first']],
+  // 15 Dec (executive decision): Repay. 17 Dec: named Financed, with By crop and By issue.
+  repay: [['overdue', 'Overdue first'], ['harvested', 'Harvested'], ['due', 'Due soonest'], ['largest', 'Largest first'], ['crop', 'By crop'], ['issue', 'By issue']],
 };
 
 export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
@@ -239,7 +239,7 @@ export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
     <>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: C.muted, fontSize: 13, minHeight: 32 }}>
         <span style={{ marginRight: 4, whiteSpace: 'nowrap' }}>Sort by</span>
-        {[['new', 'Agreements'], ['repay', 'Repay'], ['mode', 'Mode']].map(([k, t]) => (
+        {[['new', 'Agreements'], ['repay', 'Financed'], ['mode', 'Mode']].map(([k, t]) => (
           <button key={k} type="button" aria-pressed={order === k} onClick={() => { if (order !== k) { setOrder(k); setSub(''); } setNote(''); setMore(!!SUBS[k]); }} style={pill(order === k)}>{t}</button>
         ))}
         {/* 12 Dec: a main sort opens its options in the info bar (no filter icon); a tap on it again opens them again; another sort switches (no sort off). */}

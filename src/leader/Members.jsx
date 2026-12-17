@@ -13,7 +13,9 @@ import { usePlanClient } from '../plan/hooks';
 import { C, FONT, R, SHADOW } from '../shell/tokens';
 import MapCard from '../shell/MapCard';
 import RoundButton, { SettingsButton } from '../shell/RoundButton';
-import { ChevronIcon, HistoryIcon, RefreshIcon, ScanIcon, UserPlusIcon } from '../shell/icons';
+import { ChevronIcon, HistoryIcon, RefreshIcon, ScanIcon, UserPlusIcon, WarnIcon } from '../shell/icons';
+import { useCropPrices } from './harvestData';
+import { financedOf, healthOf, issueOf, issueText, outlookOf } from './financed';
 import { LeaderTasksButton } from '../shell/A1';
 import { SkeletonRows, UpdatingDot } from '../shell/Skeleton';
 import CameraView from '../shell/CameraView';
@@ -122,14 +124,50 @@ export default function Members({ go }) {
   const byDue = (a, b) => dueOf(a) - dueOf(b);
   const repayCmp = sub === 'harvested' ? (a, b) => (harvestedOf(a) - harvestedOf(b)) || byDue(a, b)
     : sub === 'due' ? byDue : sub === 'largest' ? (a, b) => owedOf(b) - owedOf(a)
-      : (a, b) => (overdueOf(b) - overdueOf(a)) || byDue(a, b);
+      : sub === 'crop' ? (a, b) => cropOf(a).localeCompare(cropOf(b)) || byDue(a, b)
+        : sub === 'issue' ? (a, b) => (ISSUES.indexOf(fins.get(a.key)?.issue || '') - ISSUES.indexOf(fins.get(b.key)?.issue || '')) || byDue(a, b)
+          : (a, b) => (overdueOf(b) - overdueOf(a)) || byDue(a, b);
   const owing = membersAll.filter((m) => owedOf(m) > 0);
+  // 17 Dec (executive decision): Financed (was Repay): her financed crops' dots, a warning when the expected sales are
+  // below what she owes (coral) or a zone of them has a crop health issue (amber), By crop and By issue, and a divider
+  // with its name between the groups of each option.
+  const prices = useCropPrices();
+  const priceOf = (crop) => {
+    const b = (prices.data || []).find((x) => x.crop === crop);
+    return { inrPerKg: b?.inrPerKg > 0 ? b.inrPerKg : b?.catalogueInrPerKg || 0 };
+  };
+  const finOf = (m) => {
+    const fin = financedOf(shares.data?.[m.address]);
+    const outlook = outlookOf(fin, priceOf);
+    const health = healthOf(m.record, fin);
+    return { fin, outlook, health, issue: issueOf(outlook, health) };
+  };
+  const fins = order === 'repay' ? new Map(owing.map((m) => [m.key, finOf(m)])) : new Map();
+  // Her main crop: the financed crop with the most left to repay.
+  const cropOf = (m) => [...(fins.get(m.key)?.fin || [])].sort((a, b) => b.loan.left - a.loan.left)[0]?.crop || '';
+  const ISSUES = ['repay', 'health', ''];
+  const ISSUE_GROUP = { repay: 'Hard to repay', health: 'Crop health issue', '': 'No issue' };
+  const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  const groupOf = (m) => (sub === 'largest' ? ''
+    : sub === 'harvested' ? (Number.isFinite(harvestedOf(m)) ? 'Harvested' : 'Growing')
+      : sub === 'due' ? (Number.isFinite(dueOf(m)) ? `Due ${new Date(dueOf(m) * 1000).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}` : 'No due date yet')
+        : sub === 'crop' ? cap(cropOf(m) || 'Crop')
+          : sub === 'issue' ? ISSUE_GROUP[fins.get(m.key)?.issue || '']
+            : (overdueOf(m) ? 'Overdue' : 'Not due yet'));
   // 14 Dec: while messaging, the same list without members still joining (no title, nothing to reach them by).
   const list = (order === 'repay' ? [...owing.sort(repayCmp), ...membersAll.filter((m) => !(owedOf(m) > 0)).sort(abc), ...joiningAll.sort(abc)]
     : order === 'mode' ? [...joiningAll, ...sorted].sort((a, b) => rank(a) - rank(b) || abc(a, b))
       : [...ready.list.map((r) => r.m), ...membersAll.filter((m) => !ready.byKey.has(m.key)).sort(abc), ...joiningAll.sort(abc)])
     .filter(match).filter((m) => !ready.picking || !isJoining.has(m.key));
   const left = ready.picking ? 0 : list.length - n;
+  // The Financed sort's group of a row (members not financed under one divider; members joining have none).
+  const groupKey = (m) => (isJoining.has(m.key) ? '' : owedOf(m) > 0 ? groupOf(m) : 'Not financed');
+  const divider = (key, text) => (
+    <li key={key} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0' }}>
+      <span style={{ flex: 1, borderTop: `1px solid ${C.muted}` }} />
+      <span style={{ color: C.muted, fontSize: 11, fontWeight: 700, letterSpacing: 0.4, whiteSpace: 'nowrap' }}>{text}</span>
+      <span style={{ flex: 1, borderTop: `1px solid ${C.muted}` }} />
+    </li>);
   const onQr = async (text) => {
     setScan(false);
     // Her crop agreement QR (her Ready share, 23 Oct): straight to L11 with that share picked.
@@ -183,14 +221,25 @@ export default function Members({ go }) {
       const owes = order === 'repay' && owedOf(m) > 0;
       const late = owes && overdueOf(m);
       const due = owes && Number.isFinite(dueOf(m)) ? `due ${new Date(dueOf(m) * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : '';
-      const sub = owes ? <span style={{ color: late ? C.coral : C.muted }}>{[Number.isFinite(harvestedOf(m)) && 'Harvested', due].filter(Boolean).join(' · ').replace(/^due/, 'Due') || m.label}</span>
+      const f = owes ? fins.get(m.key) : null;
+      const when = owes ? [Number.isFinite(harvestedOf(m)) && 'Harvested', due].filter(Boolean).join(' · ').replace(/^due/, 'Due') : '';
+      const sub = owes ? <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+        {f?.fin.length > 0 && <ReadyDots r={{ xs: f.fin.map((x) => ({ token: x.token, name: x.crop, crop: x.crop_key, colour: x.colour })) }} colourOf={ready.colourOf} />}
+        <span style={{ color: late ? C.coral : C.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{when || (f?.fin.length ? '' : m.label)}</span></span>
         : contact ? <span style={{ color: C.muted }}>{m.label}</span> : undefined;
+      // The warning left of the amount; a tap says why in the info bar.
+      const warn = f?.issue && (
+        <button type="button" aria-label={f.issue === 'repay' ? 'Hard to repay' : 'Crop health issue'}
+          onClick={(ev) => { ev.stopPropagation(); ready.setNote(issueText(f.issue, f.outlook, f.health)); }}
+          style={{ width: 28, height: 24, padding: 0, border: 0, borderRadius: R.round, background: C.raised, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+          <WarnIcon size={14} color={f.issue === 'repay' ? C.coral : C.gold} /></button>);
       const chipStyle = { height: 24, padding: '0 8px', borderRadius: R.round, background: C.raised, color: C.muted, fontSize: 11, fontWeight: 700, letterSpacing: 0.4,
         display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' };
       return <ListRow key={m.key} first={i === 0} title={personal(m)} sub={sub}
         trailing={mode ? <span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={chipStyle}>{mode}</span><ChevronIcon color={C.muted} /></span>
           : owes ? <span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+            {warn}
             <span style={{ height: 24, padding: '0 10px', borderRadius: R.round, border: `1px solid ${late ? C.coral : C.muted}`, color: late ? C.coral : C.text, fontSize: 12, fontWeight: 700,
               display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>{inr(owedOf(m))}</span><ChevronIcon color={C.muted} /></span> : undefined}
         onClick={() => pick(m.key)} />;
@@ -271,7 +320,9 @@ export default function Members({ go }) {
                 <span style={{ flex: 1, borderTop: `1px solid ${C.muted}` }} />
                 <span style={{ color: C.muted, fontSize: 11, fontWeight: 700, letterSpacing: 0.4, whiteSpace: 'nowrap' }}>{i === 0 ? 'No cash available' : 'Cash available ends here'}</span>
                 <span style={{ flex: 1, borderTop: `1px solid ${C.muted}` }} />
-              </li>, rowOf(m, i)] : [rowOf(m, i)]))}
+              </li>, rowOf(m, i)]
+              : order === 'repay' && !ready.picking && (i === 0 || groupKey(list[i - 1]) !== groupKey(m)) && groupKey(m) ? [divider(`g-${m.key}`, groupKey(m)), rowOf(m, i)]
+                : [rowOf(m, i)]))}
           {waiting && <li><SkeletonRows rows={5} /></li>}
           {!waiting && !list.length && <li style={{ color: C.muted, padding: '12px 0', borderTop: `1px solid ${C.raised}` }}>
             {needle ? 'No member found.' : 'No members yet.'}</li>}
