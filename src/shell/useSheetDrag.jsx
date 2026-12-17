@@ -70,6 +70,29 @@ export default function useSheetDrag(onLowered, resetKey, startLow, want, wantKe
     setOff(m); onLowered?.(false); tell(false);
   };
   const tap = () => { if (offRef.current > 24 && !atMid.current) toMid(); else setLow(true); };
+  // 17 Dec: a raised card at the top of its page, pulled further down (a finger 80 px, a wheel or trackpad 120 px), goes
+  // to the half-open stop; a card without that stop stays. Only on the card itself, not on the map.
+  useEffect(() => {
+    const atTop = (t) => {
+      for (let el = t; el && el !== document.body; el = el.parentElement) if (el.scrollTop > 0) return false;
+      return window.scrollY <= 0;
+    };
+    const ok = (t) => !drag.current && offRef.current === 0 && !!ref.current?.contains(t) && atTop(t) && midOff() != null;
+    let y0 = null; let pulled = 0;
+    const start = (e) => { y0 = e.touches.length === 1 && ok(e.target) ? e.touches[0].clientY : null; };
+    const moveT = (e) => { if (y0 != null && e.touches[0].clientY - y0 > 80) { y0 = null; toMid(); } };
+    const wheel = (e) => {
+      if (e.deltaY >= 0 || !ok(e.target)) { pulled = 0; return; }
+      pulled -= e.deltaY;
+      if (pulled > 120) { pulled = 0; toMid(); }
+    };
+    window.addEventListener('touchstart', start, { passive: true });
+    window.addEventListener('touchmove', moveT, { passive: true });
+    window.addEventListener('wheel', wheel, { passive: true });
+    return () => {
+      window.removeEventListener('touchstart', start); window.removeEventListener('touchmove', moveT); window.removeEventListener('wheel', wheel);
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Any scroll while the card is down brings it back up with its content (map-central trial, 22 Oct): a lowered card
   // never rides up the screen with its body hidden.
   useEffect(() => {
