@@ -89,13 +89,25 @@ export function NoteBar({ children }) {
   // Out of the map card (24 Oct): inside it (a moved, transformed sheet) a fixed note would follow the card.
   // A lowered card takes its note down with it (24 Oct): it slides down and fades out, nothing of it under the tab bar.
   const low = useContext(SheetLowCtx);
+  // 17 Dec: every info bar goes away at the first scroll of the screen; a new text shows it again. Scrolls in its first
+  // 300 ms (the screen settling, a scroll into view) do not count.
+  const [gone, setGone] = useState(false);
+  const text = typeof children === 'string' ? children : null;
+  useEffect(() => {
+    setGone(false);
+    const from = Date.now();
+    const onScroll = () => { if (Date.now() - from > 300) setGone(true); };
+    window.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    return () => window.removeEventListener('scroll', onScroll, { capture: true });
+  }, [text]);
+  const hide = low || gone;
   return createPortal(
     // Down to the screen's bottom edge, behind the tab bar (31 Oct, revises 24 Oct): rounded at the top only; its text
     // sits above the bar.
     <div role="note" style={{ position: 'fixed', left: 8, right: 8, bottom: 0, zIndex: 5, background: C.ink, borderRadius: '24px 24px 0 0',
       padding: `14px 16px ${TAB_BAR_HEIGHT + 14}px`, boxSizing: 'border-box', boxShadow: SHADOW, display: 'flex', gap: 12, alignItems: 'flex-start',
-      transform: low ? 'translateY(calc(100% + 24px))' : 'none', opacity: low ? 0 : 1, visibility: low ? 'hidden' : 'visible',
-      transition: low ? 'transform 250ms ease, opacity 150ms ease, visibility 0s 250ms' : 'transform 250ms ease, opacity 150ms ease' }}>
+      transform: hide ? 'translateY(calc(100% + 24px))' : 'none', opacity: hide ? 0 : 1, visibility: hide ? 'hidden' : 'visible',
+      transition: hide ? 'transform 250ms ease, opacity 150ms ease, visibility 0s 250ms' : 'transform 250ms ease, opacity 150ms ease' }}>
       <div style={{ width: 32, height: 21, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={C.text} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></svg>
       </div>

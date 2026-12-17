@@ -149,8 +149,8 @@ export default function MemberStatus({ id, go }) {
     queryFn: () => api.plan(planId) });
   // The refresh icon (27 Oct): the members list, this member's crop agreements on-chain and the plan again; it turns meanwhile.
   const [refreshing, setRefreshing] = useState(false);
-  // 17 Dec: before the repay date a tap on the icon only shows why, in the info bar.
-  const [defaultNote, setDefaultNote] = useState(false);
+  // 17 Dec: before the repay date a tap on the icon only shows why, in the info bar (each tap shows it again).
+  const [defaultNote, setDefaultNote] = useState(0);
   const refresh = async () => {
     setRefreshing(true);
     try { await Promise.all([members.refetch(), shares.refetch(), planId ? plan.refetch() : null]); } finally { setRefreshing(false); }
@@ -504,11 +504,11 @@ export default function MemberStatus({ id, go }) {
             <button type="button" style={btn(false)} disabled>Cash teller · soon</button>
             {/* 17 Dec: Mark as default as a square icon button (a cracked piggy bank), as Field record and the bin. */}
             <button type="button" aria-label="Mark as default" title="Mark as default" style={square(!!dueLoan && tx.ready)}
-              disabled={!tx.ready} onClick={() => (dueLoan ? markDefault() : setDefaultNote((v) => !v))}>
+              disabled={!tx.ready} onClick={() => (dueLoan ? markDefault() : setDefaultNote((n) => n + 1))}>
               <BrokenPiggyIcon color={C.coral} />
             </button>
           </div>
-          {!dueLoan && defaultNote && <NoteBar>Mark as default: only possible once the repay date has passed.</NoteBar>}
+          {!dueLoan && defaultNote > 0 && <NoteBar key={defaultNote}>Mark as default: only possible once the repay date has passed.</NoteBar>}
         </Section>
       )}
       {m.joined !== false && investedSection}
