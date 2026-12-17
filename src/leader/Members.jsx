@@ -231,9 +231,8 @@ export default function Members({ go }) {
       const owes = order === 'repay' && owedOf(m) > 0;
       const late = owes && overdueOf(m);
       const f = owes ? fins.get(m.key) : null;
-      // 17 Dec: her financed crops by name after the dots, in place of the due date (now in the divider).
-      const crops = [...new Set((f?.fin || []).map((x) => cap(String(x.crop || '').replace(/_/g, ' '))).filter(Boolean))].join(', ');
-      const when = owes ? [Number.isFinite(harvestedOf(m)) && 'Harvested', crops].filter(Boolean).join(' · ') : '';
+      // 17 Dec: the dots only; the due date is in the divider.
+      const when = owes && Number.isFinite(harvestedOf(m)) ? 'Harvested' : '';
       const sub = owes ? <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
         {f?.fin.length > 0 && <ReadyDots r={{ xs: f.fin.map((x) => ({ token: x.token, name: x.crop, crop: x.crop_key, colour: x.colour })) }} colourOf={ready.colourOf} />}
         <span style={{ color: late ? C.coral : C.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{when || (f?.fin.length ? '' : m.label)}</span></span>
