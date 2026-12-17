@@ -35,6 +35,7 @@ import { ordered, rowAdvice } from './rowAdvice';
 import { presets } from './areaPresets';
 import { AreaCard, PlanChart, ProsCons, SEASON, SlideBar, sortedCrops, fmtKg, firstRecordYear, isRatoon, pastLabels, planYear, rowsInSeason, yearLabel, zonesOf } from './PlanResult';
 import ActivePlan, { currentSeason, InfoFooter } from './ActivePlan';
+import CropHealth from './CropHealth';
 import { seasonsCounted, seasonsOff, yearSeasons } from './seasonChips';
 import { assisted, useMyShares } from '../loan/MyShares';
 import RoundButton from '../shell/RoundButton';
@@ -1501,6 +1502,11 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
               setAfterMake('why'); setJobId(r.job_id); setStep('making');
             } catch (e) { setError(e.message); }
           }} />
+        {/* 17 Dec: the crop health of the agreements growing now (moved here from G2). */}
+        {pastYear == null && <CropHealth record={record} agreements={(plan.plan.shares || []).filter((sh) => {
+          const t = Date.now();
+          return sh.from_date && new Date(sh.from_date) <= t && (!sh.harvest || new Date(sh.harvest) >= t);
+        }).map((sh) => ({ zones: sh.zones || [sh.zone], crop: sh.crop, sow: sh.from_date }))} />}
       </Sheet>
     );
   }
