@@ -148,8 +148,16 @@ export default function Members({ go }) {
   const ISSUES = ['repay', 'health', ''];
   const ISSUE_GROUP = { repay: 'Hard to repay', health: 'Crop health issue', '': 'No issue' };
   const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
-  // 17 Dec (executive decision): the due month in the divider ("Due in April"), not on each row.
-  const dueMonth = (m) => (Number.isFinite(dueOf(m)) ? `Due in ${new Date(dueOf(m) * 1000).toLocaleDateString('en-GB', { month: 'long' })}` : 'No due date yet');
+  // 17 Dec (executive decision): the due date in the divider, not on each row: two-week windows from a Monday, written as
+  // Harvests' dates ("Due 30 Mar – 12 Apr").
+  const dueMonth = (m) => {
+    const t = dueOf(m);
+    if (!Number.isFinite(t)) return 'No due date yet';
+    const W = 14 * 86400; const MON = 345600;   // 5 Jan 1970, a Monday
+    const a = MON + Math.floor((t - MON) / W) * W;
+    const d = (x) => new Date(x * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+    return `Due ${d(a)} – ${d(a + W - 86400)}`;
+  };
   const groupOf = (m) => (sub === 'largest' ? ''
     : sub === 'harvested' ? (Number.isFinite(harvestedOf(m)) ? 'Harvested' : 'Growing')
       : sub === 'due' ? dueMonth(m)
