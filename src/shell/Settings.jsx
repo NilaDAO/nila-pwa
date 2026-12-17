@@ -12,7 +12,7 @@ import { readAccountUnion, useStellarConfig } from '../stellar/hooks';
 import { isDeployed, readContract, sv } from '../stellar/soroban';
 import { TxScreens, useSorobanTx } from '../stellar/TxStatus';
 import { useLpStatus } from '../anchor/hooks';
-import { HOLD_REASONS, typeName, useMyMachine, useRates } from '../machine/hooks';
+import { HOLD_REASONS, isPump, typeName, useMyMachine, useRates } from '../machine/hooks';
 import { inr } from '../plan/ui';
 import { AccountCard, Card, CardButton, ConfirmCard, NotificationsCard, ResetCard, Row, SwitchRow, Text, UnionCard, useUnionInfo } from './SettingsParts';
 import { C, FONT } from './tokens';
@@ -125,7 +125,7 @@ function MachineCard() {
       <Row k="Price an hour" v={rate ? inr(rate.total) : '—'} />
       <Row k="At the job" v={atJob != null ? inr(atJob) : '—'} />
       <Row k="After the farmer repays" v={atJob != null ? inr(rate.total - atJob) : '—'} />
-      <Row k="Acres a week" v={`${m.acres_per_week} · you drive`} />
+      <Row k={isPump(m.machine_type) ? 'Acres watered a week' : 'Acres a week'} v={`${m.acres_per_week} · you drive`} />
       <Text style={{ padding: '4px 0 8px 0' }}>
         {driverShare ? `Diesel and ${driverShare} are paid at the job` : 'Diesel is paid at the job'}; the rest after the farmer repays. You drive it yourself, keep it working and pay the repairs.
       </Text>

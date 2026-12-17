@@ -10,7 +10,7 @@ import { sv, tokenHex } from '../stellar/soroban';
 import { TxScreens, useSorobanTx } from '../stellar/TxStatus';
 import { Primary, Sheet, inr, muted } from '../plan/ui';
 import { C, R } from '../shell/tokens';
-import { TRACTOR, ta, typeName, unitsOf, useMachines, useRates } from '../machine/hooks';
+import { TRACTOR, isPump, ta, typeName, unitsOf, useMachines, useRates } from '../machine/hooks';
 
 export default function AddHours({ token, name, map, onBack }) {
   const s = useNilaSigner();
@@ -34,12 +34,13 @@ export default function AddHours({ token, name, map, onBack }) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {types.map((t) => {
           const h = mach[t] || 0;
+          const step = isPump(t) ? 1 : 0.1;   // the pump: whole acres watered (17 Dec)
           return (
             <div key={t} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ flexGrow: 1, color: C.muted, fontSize: 14, lineHeight: 1.5 }}>{typeName(t)}{rateOf(t) ? ` · ${inr(rateOf(t))}/ac` : ''}</span>
-              <button type="button" aria-label={`Fewer ${typeName(t)} acres`} style={b} onClick={() => setMach((m) => ({ ...m, [t]: Math.max(0, Math.round((h - 0.1) * 10) / 10) }))}>−</button>
+              <span style={{ flexGrow: 1, color: C.muted, fontSize: 14, lineHeight: 1.5 }}>{typeName(t)}{rateOf(t) ? ` · ${inr(rateOf(t))}/ac${isPump(t) ? ' watered' : ''}` : ''}</span>
+              <button type="button" aria-label={`Fewer ${typeName(t)} acres`} style={b} onClick={() => setMach((m) => ({ ...m, [t]: Math.max(0, Math.round((h - step) * 10) / 10) }))}>−</button>
               <span style={{ width: 64, textAlign: 'center', fontSize: 16, fontWeight: 700 }}>{h} ac</span>
-              <button type="button" aria-label={`More ${typeName(t)} acres`} style={b} onClick={() => setMach((m) => ({ ...m, [t]: Math.round((h + 0.1) * 10) / 10 }))}>+</button>
+              <button type="button" aria-label={`More ${typeName(t)} acres`} style={b} onClick={() => setMach((m) => ({ ...m, [t]: Math.round((h + step) * 10) / 10 }))}>+</button>
             </div>
           );
         })}

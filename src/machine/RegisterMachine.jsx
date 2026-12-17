@@ -22,7 +22,7 @@ import { Primary, inr, muted } from '../plan/ui';
 import { C, FONT, R } from '../shell/tokens';
 import { Card, CardTitle } from '../loan/AssetParts';
 import CameraView from '../shell/CameraView';
-import { PARTS, useRates } from './hooks';
+import { PARTS, isPump, perAcre, useRates } from './hooks';
 import MapCard from '../shell/MapCard';
 import { accountFromQr } from '../leader/unionMembers';
 import { accountOfQr } from '../stellar/session';
@@ -199,13 +199,13 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
           <div style={{ background: C.raised, borderRadius: R.button, overflow: 'hidden' }}>
             <button type="button" aria-expanded={picking} onClick={() => setPicking(!picking)} style={{ ...field, width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '0 16px', cursor: 'pointer', textAlign: 'left' }}>
               <span style={{ flexGrow: 1, fontWeight: 700 }}>{rate.name}</span>
-              <span style={{ color: C.muted }}>{inr(rate.total)} an acre</span>
+              <span style={{ color: C.muted }}>{inr(rate.total)} {perAcre(rate.type)}</span>
               <span style={{ display: 'flex', transform: picking ? 'rotate(180deg)' : 'none' }}>{svg(<path d="m6 9 6 6 6-6" />, C.muted)}</span>
             </button>
             {picking && (rates.data || []).filter((r) => r.type !== rate.type).map((r) => (
               <button key={r.type} type="button" onClick={() => { setType(r.type); setPicking(false); }}
                 style={{ ...field, width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '0 16px', cursor: 'pointer', textAlign: 'left', borderTop: `1px solid ${C.ink}`, borderRadius: 0 }}>
-                <span style={{ flexGrow: 1 }}>{r.name}</span><span style={{ color: C.muted }}>{inr(r.total)} an acre</span>
+                <span style={{ flexGrow: 1 }}>{r.name}</span><span style={{ color: C.muted }}>{inr(r.total)} {perAcre(r.type)}</span>
               </button>
             ))}
           </div>
@@ -234,8 +234,8 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
         )}
       </Card>
       {rate && (
-        <Card label="Price an acre" style={{ gap: 12 }}>
-          <CardTitle right={<span style={{ fontSize: 16, fontWeight: 700 }}>{inr(rate.total)}</span>}>Price an acre</CardTitle>
+        <Card label={`Price ${perAcre(rate.type)}`} style={{ gap: 12 }}>
+          <CardTitle right={<span style={{ fontSize: 16, fontWeight: 700 }}>{inr(rate.total)}</span>}>Price {perAcre(rate.type)}</CardTitle>
           <span style={sub}>The current voucher rate</span>
           {PARTS.map(([k, label]) => (
             <div key={k} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, lineHeight: 1.5, fontWeight: 700 }}><span>{label}</span><span>{inr(rate.parts[k])}</span></div>
@@ -244,7 +244,7 @@ export default function RegisterMachine({ onBack, initialOwner = '' }) {
       )}
       <Card label="Acres a week" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <span style={{ display: 'flex', flexDirection: 'column' }}>
-          <span style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.3 }}>Acres a week</span>
+          <span style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.3 }}>{isPump(rate?.type) ? 'Acres watered a week' : 'Acres a week'}</span>
           <span style={sub}>Available for jobs</span>
         </span>
         <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
