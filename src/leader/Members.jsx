@@ -148,12 +148,14 @@ export default function Members({ go }) {
   const ISSUES = ['repay', 'health', ''];
   const ISSUE_GROUP = { repay: 'Hard to repay', health: 'Crop health issue', '': 'No issue' };
   const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  // 17 Dec (executive decision): the due month in the divider ("Due in April"), not on each row.
+  const dueMonth = (m) => (Number.isFinite(dueOf(m)) ? `Due in ${new Date(dueOf(m) * 1000).toLocaleDateString('en-GB', { month: 'long' })}` : 'No due date yet');
   const groupOf = (m) => (sub === 'largest' ? ''
     : sub === 'harvested' ? (Number.isFinite(harvestedOf(m)) ? 'Harvested' : 'Growing')
-      : sub === 'due' ? (Number.isFinite(dueOf(m)) ? `Due ${new Date(dueOf(m) * 1000).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}` : 'No due date yet')
+      : sub === 'due' ? dueMonth(m)
         : sub === 'crop' ? cap(cropOf(m) || 'Crop')
           : sub === 'issue' ? ISSUE_GROUP[fins.get(m.key)?.issue || '']
-            : (overdueOf(m) ? 'Overdue' : 'Not due yet'));
+            : (overdueOf(m) ? 'Overdue' : dueMonth(m)));
   // 14 Dec: while messaging, the same list without members still joining (no title, nothing to reach them by).
   const list = (order === 'repay' ? [...owing.sort(repayCmp), ...membersAll.filter((m) => !(owedOf(m) > 0)).sort(abc), ...joiningAll.sort(abc)]
     : order === 'mode' ? [...joiningAll, ...sorted].sort((a, b) => rank(a) - rank(b) || abc(a, b))
@@ -220,9 +222,10 @@ export default function Members({ go }) {
       const contact = m.address && book.data?.names.get(m.address)?.name;
       const owes = order === 'repay' && owedOf(m) > 0;
       const late = owes && overdueOf(m);
-      const due = owes && Number.isFinite(dueOf(m)) ? `due ${new Date(dueOf(m) * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : '';
       const f = owes ? fins.get(m.key) : null;
-      const when = owes ? [Number.isFinite(harvestedOf(m)) && 'Harvested', due].filter(Boolean).join(' · ').replace(/^due/, 'Due') : '';
+      // 17 Dec: her financed crops by name after the dots, in place of the due date (now in the divider).
+      const crops = [...new Set((f?.fin || []).map((x) => cap(String(x.crop || '').replace(/_/g, ' '))).filter(Boolean))].join(', ');
+      const when = owes ? [Number.isFinite(harvestedOf(m)) && 'Harvested', crops].filter(Boolean).join(' · ') : '';
       const sub = owes ? <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
         {f?.fin.length > 0 && <ReadyDots r={{ xs: f.fin.map((x) => ({ token: x.token, name: x.crop, crop: x.crop_key, colour: x.colour })) }} colourOf={ready.colourOf} />}
         <span style={{ color: late ? C.coral : C.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{when || (f?.fin.length ? '' : m.label)}</span></span>
