@@ -25,8 +25,9 @@ const ahead = (x) => Math.max(Number(x.open || 0), x.sow ? Date.parse(`${String(
 /** members: the union members list; order: '' (as listed) or 'new' (Agreements); sub, with 'new': 'newest' (default),
  *  'smallest' (small amounts first) or 'closing' (the draw window that ends first). */
 export function useReadyPickup(members, api, book, order, sub) {
-  const cash = useUnionCash().data;
-  const offers = useUnionOffers().data || [];
+  // 18 Dec (lazy): read when the bar opens, no timer.
+  const cash = useUnionCash({ poll: false }).data;
+  const offers = useUnionOffers({ poll: false }).data || [];
   const asked = offers.filter((o) => o.kind === BRING && o.state <= 1).reduce((t, o) => t + o.inr, 0);
   const catalogue = useCropCatalogue().data?.crops;
   const [picking, setPicking] = useState(false);

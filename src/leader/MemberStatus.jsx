@@ -1009,7 +1009,8 @@ function DeleteMember({ m, why, go, onClose }) {
   const del = useMutation({
     // A keypad member by her keypad row; a smartphone member (13 Nov) by her account in the node's former members.
     mutationFn: () => (m.keypadId ? keypadClient(s).remove(m.keypadId) : api.removeFormer(m.address)),
-    onSuccess: () => { onClose(); qc.invalidateQueries({ queryKey: ['stellar', 'unionMembers'] }); go('members'); },
+    // 18 Dec: off the list on the phone at once (the node's list follows at the next ask).
+    onSuccess: () => { onClose(); qc.setQueriesData({ queryKey: ['stellar', 'unionMembers'] }, (l) => (Array.isArray(l) ? l.filter((x) => x.key !== m.key) : l)); go('members'); },
   });
   // 15 Nov: crop agreements still to repay or an investment hold this, not Remove member. A new land title lets her
   // settle them.

@@ -51,9 +51,10 @@ export function useKeypadMember(id) {
 }
 
 /** L1 To do (26 Oct): the union's keypad members, for the rows "Take field points" and "Set up the phone". */
-export function useKeypadMembers() {
+// 18 Dec (lazy): asked when a screen that shows it opens; no timer (L14's own screen asks every 5 s while she sets up).
+export function useKeypadMembers({ on = true } = {}) {
   const api = useKeypadClient();
-  return useQuery({ queryKey: ['oracle', 'keypad', 'members'], enabled: !!api, queryFn: () => api.list().then((x) => x.members || []), refetchInterval: 30_000 });
+  return useQuery({ queryKey: ['oracle', 'keypad', 'members'], enabled: !!api && on, queryFn: () => api.list().then((x) => x.members || []) });
 }
 
 export { useKeypadClient };
