@@ -47,7 +47,7 @@ export function Sheet({ title, children, landName, onBack, map, bar, resetKey, s
   // the header buttons and the tab bar take them.
   useShellLook({ flush: true, clear: staged, through: staged }, !!map);
   // In the shell the header is a row inside the card under the drag line, sticky while the card scrolls (executive
-  // decision 21 Oct; 28 Oct: also for a map of its own, as L2–L4): Back, the land's name or the title, Settings;
+  // decision 21 Oct; 18 Dec: only while the card is all the way up — lowered, half open or dragged it moves with the card; 28 Oct: also for a map of its own, as L2–L4): Back, the land's name or the title, Settings;
   // `head` replaces the row's content. The staged map is the shell's one map (AreaMap); any other map is drawn here.
   const inShell = !!stage;
   const btnIn = { width: 40, height: 40, borderRadius: R.round, background: C.raised, border: 0, color: C.text, fontSize: 20, flexShrink: 0 };
@@ -75,7 +75,7 @@ export function Sheet({ title, children, landName, onBack, map, bar, resetKey, s
   }); // eslint-disable-line react-hooks/exhaustive-deps
   const sideW = 40 + (actions ? 48 : 0);
   const headRow = inShell && (
-    <div ref={headRef} data-sheet-head style={{ position: 'sticky', top: 0, zIndex: 3, background: GRADIENT, backgroundRepeat: 'no-repeat', margin: '0 -22px 8px', padding: '4px 22px 12px' }}>
+    <div ref={headRef} data-sheet-head style={{ position: drag.pinned ? 'sticky' : 'relative', top: 0, zIndex: 3, background: GRADIENT, backgroundRepeat: 'no-repeat', margin: '0 -22px 8px', padding: '4px 22px 12px' }}>
       {ownHead || (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           {/* Both sides as wide as the wider one, so the title stays in the middle. */}
