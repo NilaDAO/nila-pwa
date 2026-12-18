@@ -115,7 +115,7 @@ function Layout() {
 // 18 Dec: the node does not answer: the info bar says the screens show what this phone last loaded.
 watchNode();
 function NodeDownNote() {
-  return useNodeDown() ? <NoteBar>Nila's server can't be reached. You see what this phone last loaded.</NoteBar> : null;
+  return useNodeDown() ? <NoteBar>Nila's task node can't be reached. You see what this phone last loaded.</NoteBar> : null;
 }
 
 export default Layout;
