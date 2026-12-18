@@ -334,12 +334,14 @@ export default function Members({ go }) {
         )}
         {msg && <span style={{ color: C.coral, fontWeight: 700 }}>{msg}</span>}
         {cropHits.length > 0 && (
-          <ul aria-label="Crops" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column' }}>
+          <ul aria-label="Crops" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
             {cropHits.map((c, i) => {
               const count = c.groups.reduce((t, g) => t + g.shares.length, 0);
               return (
                 <ListRow key={`crop-${c.crop}`} first={i === 0} title={`${c.name} · ${count} crop agreement${count === 1 ? '' : 's'}`}
                   onClick={() => go(`harvests/all_${harvestCrop(c.crop)}`)}
+                  // As the search field: grey, rounded, 44 high.
+                  style={{ background: C.raised, borderRadius: R.button, borderTop: 0, minHeight: 44, padding: '0 14px' }}
                   lead={<span aria-hidden="true" style={{ width: 22, height: 22, flexShrink: 0, borderRadius: R.round, border: `3px solid ${c.colour || C.accent}`,
                     boxSizing: 'border-box', background: `${c.colour || C.accent}55` }} />} />
               );
