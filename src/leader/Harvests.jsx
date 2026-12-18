@@ -174,7 +174,7 @@ function Calendar({ groups, go }) {
 export function HarvestList({ go }) {
   // 3 Dec: the Harvests preset (what grows now); the chips change it until the next tab switch.
   const [legend, setLegend] = useMapLegend('harvests');
-  const { map } = useLeaderMap(legend, undefined, true, null, setLegend);
+  const { map, note } = useLeaderMap(legend, undefined, true, null, setLegend);
   const { groups, priceOf, manures, loading, refetch, refreshing } = useHarvests();
   const [edit, setEdit] = useState();
   const [view, setView] = useState(() => { try { return localStorage.getItem(VIEW_KEY) || 'list'; } catch { return 'list'; } });
@@ -182,6 +182,7 @@ export function HarvestList({ go }) {
   const value = groups.reduce((t, c) => t + c.groups.reduce((a, g) => a + g.shares.reduce((b, x) => b + (x.kg || 0), 0), 0) * priceOf(c.crop).inrPerKg, 0);
   return (
     <MapCard head={<Head />} map={map} tools={<LegendChips legend={legend} onChange={setLegend} />} toolsEnd={<StyleSwitch />} style={{ padding: '0 8px', fontFamily: FONT, color: C.text }}>
+      {note}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
         <section style={{ ...card, padding: '18px 22px', gap: 4, alignItems: 'center', textAlign: 'center' }} aria-label="Crop agreements value">
           <div style={{ color: C.muted }}>Crop agreements value</div>

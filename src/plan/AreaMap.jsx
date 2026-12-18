@@ -75,7 +75,9 @@ const G_OPTIONS = { mapTypeId: 'satellite', disableDefaultUI: true, gestureHandl
 // is filled in the accent with on-accent (ink) text (21 Oct), the others fade; an accepted area shows a check. Text from the node, never as HTML.
 // warn (18 Dec, the Growing fill): an icon before the name, no outline: 'health' (a warning triangle) or 'water' (a drop).
 const WARN = { health: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path>',
-  water: '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"></path>' };
+  water: '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"></path>',
+  // 18 Dec: the satellite does not see the agreement's crop or sowing day (the record's verification).
+  unverified: '<circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><path d="M12 17h.01"></path>' };
 function chip({ text, sub, acc, soil, regular, warn }, on, faded, clickable) {
   const el = document.createElement('div');
   // A soil cover's chip (21 Oct) has a dashed green border, so it never reads as a crop for sale.

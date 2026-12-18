@@ -453,7 +453,7 @@ export default function CashBoard({ settle, bring, onScanLp, tasks }) {
   const dot = (on) => <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: R.round, background: on ? C.coral : C.accent, display: 'inline-block', marginRight: 8 }} />;
   // A map card on the union map, Cash filter (map-centred lane, 23 Oct): the properties with an active loan, by repayment.
   const [legend, setLegend] = useMapLegend('cash');   // 3 Dec: the Cash preset (agreements); the chips change it
-  const { map } = useLeaderMap(legend, undefined, true, null, setLegend);
+  const { map, note } = useLeaderMap(legend, undefined, true, null, setLegend);
   const tools = <LegendChips legend={legend} onChange={setLegend} />;
   const toolsEnd = <StyleSwitch />;
   if (cashQ.isError) return <div style={{ ...card, margin: 16 }}>Could not read the union. Try again.</div>;
@@ -469,6 +469,7 @@ export default function CashBoard({ settle, bring, onScanLp, tasks }) {
   if (!cash) return <MapCard head={buttons} map={map} tools={tools} toolsEnd={toolsEnd} style={{ padding: '0 8px', fontFamily: FONT, color: C.text }}><section style={card}><SkeletonRows rows={4} /></section></MapCard>;
   return (
     <MapCard head={buttons} map={map} tools={tools} toolsEnd={toolsEnd} style={{ padding: '0 8px', fontFamily: FONT, color: C.text }}>
+      {note}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
         <section style={{ ...card, padding: '18px 22px', gap: 4, alignItems: 'center', textAlign: 'center' }} aria-label="Union treasury">
           <div style={{ color: C.muted }}>Union treasury</div>

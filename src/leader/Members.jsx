@@ -103,7 +103,7 @@ export default function Members({ go }) {
   // 17 Dec: the map shows only the search's results; deferred, so typing stays quick while the map redraws.
   const mapNeedle = useDeferredValue(needle);
   const only = mapNeedle ? (members.data || []).filter((m) => hits(m, mapNeedle)).map((m) => m.key).join('\n') || '-' : '';
-  const { map } = useLeaderMap(legend, half ? Math.round(window.innerHeight * 0.62) : 170, true, null, setLegend, only);
+  const { map, note } = useLeaderMap(legend, half ? Math.round(window.innerHeight * 0.62) : 170, true, null, setLegend, only);
   const joiningOf = (m) => !m.lands.length && (!!m.note || !!m.job || String(m.key).startsWith('keypad:'));
   const membersAll = all.filter((m) => m.lands.length);
   // Ready to pick up (12 Dec, from the Cash tab): a sort chip puts the members with cash ready first, in that order;
@@ -286,6 +286,7 @@ export default function Members({ go }) {
   return (
     <MapCard style={{ padding: '0 8px', fontFamily: FONT, color: C.text }} head={head} map={map} full={!half}
       tools={<LegendChips legend={legend} onChange={setLegend} />} toolsEnd={<StyleSwitch />}>
+      {note}
       <section aria-label="Members" style={{ background: C.ink, borderRadius: R.card, boxShadow: SHADOW, padding: '14px 22px 22px',
         display: 'flex', flexDirection: 'column', gap: 12, fontSize: 14, lineHeight: 1.5 }}>
         {/* 12 Dec: when the buttons don't fit beside it, "N members" goes up a line; the buttons stay on one line. */}

@@ -61,6 +61,8 @@ export function healthOf(record, agreements) {
         issue: matched && (BAD_HEALTH.has(p.health) || alert.has(z)),
         // 18 Dec: the water outlook of the record (plan 060 §6): 'short' or 'watch' when matched.
         water: matched && ['short', 'watch'].includes(p.water_outlook?.status) ? p.water_outlook.status : '',
+        // 18 Dec: the record's verification (the satellite's own crop and green-up against the claim), whatever `matched`.
+        verification: p.verification || null,
         advice: matched ? [['Water', p.water_advice], ['Weeding', p.weeding_advice], ['Fertilizer', p.fertilizer_advice]].filter(([, t]) => t) : [] });
     }
   }
