@@ -55,6 +55,17 @@ ln -s "$PWD/node_modules" "$SRC/node_modules"
 BUILD="$SRC/build"
 scripts/release/check-no-demo.sh "$BUILD"
 
+# 18 Dec: the Stellar config ships with the app (public values), so the app starts when the node is down
+# (src/stellar/api.js). From the live node, or from a file (STELLAR_CONFIG_FILE=…) when the node does not answer.
+API=$(sed -n 's/^REACT_APP_API_BASE_URL=//p' .env.production | tail -1)
+CFG="$BUILD/stellar-config.json"
+if [ -n "${STELLAR_CONFIG_FILE:-}" ]; then cp "$STELLAR_CONFIG_FILE" "$CFG"
+else curl -sf -m 20 "$API/stellar/config" -o "$CFG" || die "the node ($API) did not give /stellar/config: set STELLAR_CONFIG_FILE=<a saved copy>"
+fi
+node -e 'const c=require(process.argv[1]); if(c.network!=="mainnet"||!c.contracts||!c.contracts.account_deployer) process.exit(1)' "$CFG" \
+  || die "stellar-config.json is not the mainnet config"
+say "stellar-config.json: $(node -e 'const c=require(process.argv[1]); console.log(c.network, Object.keys(c.contracts).length+" contracts")' "$CFG")"
+
 # ── upload to Amplify (manual deployment) ───────────────────────────────────
 ZIP="$STATE/build-$SHORT.zip"
 rm -f "$ZIP"; ( cd "$BUILD" && zip -qr "$ZIP" . )

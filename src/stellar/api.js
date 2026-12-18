@@ -16,8 +16,35 @@ const post = (path, body) => call(path, {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
 });
 
+// 18 Dec (executive decision, decentralized first): the app starts without the node. The config holds public values
+// only; it is kept on the phone after every answer from the node, and a copy ships with the app (stellar-config.json,
+// written from the live node at release time). Order: the node (8 s), else the phone's copy, else the shipped one.
+const KEPT = `nila.stellar.config.${API}`;
+export function keptStellarConfig() {
+  try { const c = JSON.parse(localStorage.getItem(KEPT) || 'null'); return c?.contracts ? c : null; } catch { return null; }
+}
+async function shippedStellarConfig() {
+  try {
+    const r = await fetch(`${process.env.PUBLIC_URL || ''}/stellar-config.json`, { cache: 'no-cache' });
+    const c = r.ok ? await r.json() : null;   // a missing file comes back as the app's page: not JSON, null
+    return c?.contracts ? c : null;
+  } catch { return null; }
+}
+
 /** Network, passphrase, public RPC and Horizon URLs, nIN asset, union, contract ids. */
-export const getStellarConfig = () => call('/stellar/config');
+export async function getStellarConfig() {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(new Error('the node did not answer in 8 s')), 8000);
+  try {
+    const c = await call('/stellar/config', { signal: ctl.signal });
+    try { localStorage.setItem(KEPT, JSON.stringify(c)); } catch { /* private mode */ }
+    return c;
+  } catch (e) {
+    const c = keptStellarConfig() || (await shippedStellarConfig());
+    if (c) return c;
+    throw e;
+  } finally { clearTimeout(t); }
+}
 
 /** Step 1: the sponsored account tx (create + nIN trustline) for her to sign. */
 export const buildAccount = (member) => post('/stellar/account', { member });
