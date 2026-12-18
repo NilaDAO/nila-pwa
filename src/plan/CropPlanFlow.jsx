@@ -400,8 +400,6 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
   const submit = useSubmitIntake(landId);
   const accept = useAcceptPlan(landId);
   const mint = useMintCropShares();
-  // 8 Dec: an approved plan may be changed for 14 days from its agreements' mint on chain.
-  const changeUntil = useChangeUntil(current.data?.approval?.decision === 'approve' ? current.data?.id : undefined, true);
   const approve = useApprovePlan();
   // Assist mode: the leader accepts, approves and makes the crop agreements in one go (no separate L12); sign later
   // (plan 050, 15 Nov): with no scan, her consent is the codes her phone signs at a later scan of her QR (G2). The leader's own plan likewise (29 Oct): the leader's "I accept"
@@ -417,6 +415,9 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
   const offChain = !making && nodeCurrent.data?.approval?.decision === 'approve' && planOnChain(nodeCurrent.data, agreements) === false
     && !(liveChain?.plans || []).length;
   const current = offChain ? { ...nodeCurrent, data: null } : nodeCurrent;
+  // 8 Dec: an approved plan may be changed for 14 days from its agreements' mint on chain. (18 Dec: after `current`,
+  // which it reads; above it the screen crashed.)
+  const changeUntil = useChangeUntil(current.data?.approval?.decision === 'approve' ? current.data?.id : undefined, true);
   // The N sequence shows from the scan (or "I accept") on, through accept and approve to the last crop agreement (29 Oct:
   // it showed only from the mint, so the plan flashed back in between).
   const makeMine = async () => {
