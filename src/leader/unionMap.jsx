@@ -188,6 +188,8 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
       const own = focus && m.key === focus && (m.fields || []).some((f) => f.geometry);
       // 4 Dec: on Agreements only the properties with one in the switch keep their white outline (and her own in G2).
       if (fill === 'agreements' && !under.length && !(focus && m.key === focus)) continue;
+      // 18 Dec (executive decision): on Growing no white property outlines (labels on or off), the crops alone; G2 keeps hers.
+      if (fill === 'growing' && !own) continue;
       if (own) {
         // G2 (3 Dec): her title's fields. Farm: each field by its name (as on her land title); Name: her full name from
         // the contact book on her land, as on Members.
