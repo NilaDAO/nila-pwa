@@ -24,7 +24,7 @@ import { InfoFooter } from '../plan/ActivePlan';
 import { usePlanClient } from '../plan/hooks';
 import { claimMaxCenti } from './claim';
 import Costs from './Costs';
-import { TRACTOR, acresText, centi, rateForCrop, readRate, saveJob, shareOfToken, ta, typeName, unitsOf, useUnionSplit } from './hooks';
+import { TRACTOR, acresText, centi, isPump, rateForCrop, readRate, saveJob, shareOfToken, ta, typeName, unitsOf, useUnionSplit, wateringsText, workText } from './hooks';
 
 const hexBytes = (h) => Uint8Array.from(h.match(/../g), (x) => parseInt(x, 16));
 const b64 = (sig) => btoa(String.fromCharCode(...new Uint8Array(sig)));
@@ -107,6 +107,10 @@ export default function WorkForMember({ machine, start = {}, onBack, onVoucherCo
   useEffect(() => { if (!voucher && vouchers.data?.length === 1) setVoucher(vouchers.data[0]); }, [vouchers.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const run = async (f) => { setBusy(true); setMsg(undefined); try { await f(); } catch (e) { setMsg({ tone: 'warn', text: e.message }); } finally { setBusy(false); } };
 
+  // The pump (17 Dec): acres watered, no area cap, steps of one watering of the crop agreement's area.
+  const pump = isPump(machine.machine_type);
+  const area = voucher?.centiAcres > 0 ? voucher.centiAcres / 100 : 0;
+  const step = pump ? (area || 1) : 0.1;
   // The price of an acre of this machine on her crop against the tractor's, read when a crop agreement is picked.
   useEffect(() => {
     if (!voucher || !cfg) return;
@@ -114,9 +118,10 @@ export default function WorkForMember({ machine, start = {}, onBack, onVoucherCo
     run(async () => {
       const [p, tr] = await Promise.all([rateForCrop(cfg, machine.machine_type, voucher.family), readRate(cfg, TRACTOR)]);
       const maxCenti = claimMaxCenti({ signed: voucher.units - voucher.used, units: voucher.units, used: voucher.used, price: p?.total,
-        tractor: tr?.total, centiAcres: voucher.centiAcres, acresPerWeek: machine.acres_per_week, usedCenti: Math.round(machine.usedThisWeek * 100) });
+        tractor: tr?.total, centiAcres: pump ? 0 : voucher.centiAcres, acresPerWeek: machine.acres_per_week, usedCenti: Math.round(machine.usedThisWeek * 100) });
       if (maxCenti == null) throw new Error('Could not read the union\'s machine prices. Check the internet and try again.');
-      if (live) { setPrice({ price: p, tractor: tr.total, max: maxCenti / 100 }); setAcres(maxCenti / 100); }
+      // A pump starts at one watering of the area (17 Dec); other machines at the area.
+      if (live) { setPrice({ price: p, tractor: tr.total, max: maxCenti / 100 }); setAcres(pump ? Math.min(maxCenti / 100, step) : maxCenti / 100); }
     });
     return () => { live = false; };
   }, [voucher?.token, cfg]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -149,7 +154,7 @@ export default function WorkForMember({ machine, start = {}, onBack, onVoucherCo
     const { hash } = await api.claimCheck(member.address, code);
     await api.claimSign(member.address, b64(await s.signHash(hexBytes(hash))));
     const out = await tx.run({
-      label: `Claim ${acresText(acres)}`, rows: [['Member', member.label || member.address.slice(0, 6)], ['Acres worked', acresText(acres)],
+      label: `Claim ${workText(machine.machine_type, acres)}`, rows: [['Member', member.label || member.address.slice(0, 6)], [pump ? 'Acres watered' : 'Acres worked', acresText(acres)],
         ['Machine', typeName(machine.machine_type)], ['Uses', `${ta(units)} tractor acres`]],
       contractName: 'machinery', fn: 'claim', session: member.address, sessionKind: 'Owner',
       args: [sv.address(s.stellarAddress), sv.u64(machine.id), sv.address(cfg.union), sv.bytes32(voucher.token), sv.u32(units), sv.u32(centi(acres))],
@@ -190,13 +195,14 @@ export default function WorkForMember({ machine, start = {}, onBack, onVoucherCo
         {!price ? <p style={muted}>…</p> : (
           <>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, margin: '12px 0' }}>
-              <button type="button" aria-label="Less" style={b} onClick={() => setAcres(Math.max(Math.min(0.01, price.max), Math.round((acres - 0.1) * 100) / 100))}>−</button>
-              <span style={{ minWidth: 96, textAlign: 'center', fontWeight: 700, fontSize: 20 }}>{acreWord(acres)}</span>
-              <button type="button" aria-label="More" style={b} onClick={() => setAcres(Math.min(price.max, Math.round((acres + 0.1) * 100) / 100))}>+</button>
+              <button type="button" aria-label="Less" style={b} onClick={() => setAcres(Math.max(Math.min(pump ? step : 0.01, price.max), Math.round((acres - step) * 100) / 100))}>−</button>
+              <span style={{ minWidth: 96, textAlign: 'center', fontWeight: 700, fontSize: 20 }}>{acreWord(acres)}{pump ? ' watered' : ''}</span>
+              <button type="button" aria-label="More" style={b} onClick={() => setAcres(Math.min(price.max, Math.round((acres + step) * 100) / 100))}>+</button>
             </div>
+            {pump && area > 0 && <p style={{ ...muted, textAlign: 'center', margin: 0 }}>{wateringsText(acres, area)}</p>}
             {/* 14 Dec: the work as a table, then the cost list with the owner's prepaid / postpaid parts and total. */}
             <KV k="Crop agreement" v={acreWord(voucher.centiAcres / 100)} />
-            <KV k="Machine" v={`${typeName(machine.machine_type)}, one pass`} />
+            <KV k="Machine" v={pump ? typeName(machine.machine_type) : `${typeName(machine.machine_type)}, one pass`} />
             <KV k="Vouchers used" v={`${ta(units)} tractor acres`} />
             <div style={{ height: 1, background: C.raised }} />
             {price.price?.parts && <Costs parts={price.price.parts} acres={acres} split={split} />}

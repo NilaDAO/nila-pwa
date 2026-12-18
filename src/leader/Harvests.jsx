@@ -53,6 +53,15 @@ function groupMap(group, members) {
     onSelect={(z) => { const t = z && String(z).split('#')[0]; const x = group?.shares?.find((y) => y.token === t); if (x?.route) window.location.hash = `#/members/${x.route}`; }} />;
 }
 
+/** 15 Dec (executive decision): an agreement's acres are its own areas' (each area's area_m2 in the member's field
+ *  record), never the property's; 0 when her record is not on this phone. */
+const M2_PER_ACRE = 4046.8564224;
+function acresOfShare(s, byAddr) {
+  const zones = byAddr[s.member]?.record?.zones || [];
+  return zones.filter((z) => (s.zones || []).includes(z.zone_id)).reduce((t, z) => t + Number(z.area_m2 || 0), 0) / M2_PER_ACRE;
+}
+const acresText = (a) => `${a.toFixed(2)} acres`;
+
 function useHarvests() {
   const api = usePlanClient();
   const members = useUnionMembers(api);
@@ -63,7 +72,9 @@ function useHarvests() {
   // Bio manure (19 Nov) is not sold either: its own crop agreement, repaid with the crop it goes before.
   const fodder = useMemo(() => new Set([...(catalogue.data?.crops || []).filter((c) => c.fodder).map((c) => c.key),
     'goat_manure', 'cow_manure', 'lake_silt']), [catalogue.data]);
-  const groups = useMemo(() => harvestGroups(members.data, shares.data, Date.now() / 1000, fodder), [members.data, shares.data, fodder]);
+  const colours = useMemo(() => Object.fromEntries((catalogue.data?.crops || []).map((c) => [c.key, c.colour])), [catalogue.data]);
+  const groups = useMemo(() => harvestGroups(members.data, shares.data, Date.now() / 1000, fodder, colours),
+    [members.data, shares.data, fodder, colours]);
   // The crop's rupees per kg: the union's local price on Stellar, else the catalogue's until a leader sets one.
   const priceOf = (crop) => {
     const b = (prices.data || []).find((x) => x.crop === crop);
@@ -163,7 +174,7 @@ function Calendar({ groups, go }) {
 export function HarvestList({ go }) {
   // 3 Dec: the Harvests preset (what grows now); the chips change it until the next tab switch.
   const [legend, setLegend] = useMapLegend('harvests');
-  const { map } = useLeaderMap(legend, undefined, true, null, setLegend);
+  const { map, note } = useLeaderMap(legend, undefined, true, null, setLegend);
   const { groups, priceOf, manures, loading, refetch, refreshing } = useHarvests();
   const [edit, setEdit] = useState();
   const [view, setView] = useState(() => { try { return localStorage.getItem(VIEW_KEY) || 'list'; } catch { return 'list'; } });
@@ -171,6 +182,7 @@ export function HarvestList({ go }) {
   const value = groups.reduce((t, c) => t + c.groups.reduce((a, g) => a + g.shares.reduce((b, x) => b + (x.kg || 0), 0), 0) * priceOf(c.crop).inrPerKg, 0);
   return (
     <MapCard head={<Head />} map={map} tools={<LegendChips legend={legend} onChange={setLegend} />} toolsEnd={<StyleSwitch />} style={{ padding: '0 8px', fontFamily: FONT, color: C.text }}>
+      {note}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
         <section style={{ ...card, padding: '18px 22px', gap: 4, alignItems: 'center', textAlign: 'center' }} aria-label="Crop agreements value">
           <div style={{ color: C.muted }}>Crop agreements value</div>
@@ -205,7 +217,7 @@ export function HarvestList({ go }) {
                   <span style={sub}>
                     {p.inrPerKg ? `${inr(p.inrPerKg * u.per)} /${u.name}` : 'No price yet'}{!p.set && p.inrPerKg ? ' (catalogue)' : ''} ·{' '}
                     <button type="button" onClick={() => setEdit(open ? undefined : c.crop)} style={{ border: 0, background: 'none', padding: 0, color: C.accent, fontWeight: 700, fontFamily: FONT, fontSize: 14, cursor: 'pointer' }}>
-                      {open ? 'Close' : 'Update'}
+                      {open ? 'Close' : 'Set price'}
                     </button>
                   </span>
                 </div>
@@ -250,7 +262,7 @@ export function HarvestList({ go }) {
                     <span style={sub}>
                       {p.set ? `${inr(p.inrPerKg * u.per)} /${u.name}` : 'No price yet'} ·{' '}
                       <button type="button" onClick={() => setEdit(open ? undefined : c.crop)} style={{ border: 0, background: 'none', padding: 0, color: C.accent, fontWeight: 700, fontFamily: FONT, fontSize: 14, cursor: 'pointer' }}>
-                        {open ? 'Close' : 'Update'}
+                        {open ? 'Close' : 'Set price'}
                       </button>
                     </span>
                   </span>
@@ -286,6 +298,9 @@ export function HarvestGroup({ id, go }) {
   const p = priceOf(c.crop);
   const now = Date.now() / 1000;
   const kg = g.shares.reduce((t, x) => t + (x.kg || 0), 0);
+  const byAddr = Object.fromEntries((members || []).map((m) => [m.address, m]));
+  const acresOf = Object.fromEntries(g.shares.map((s) => [s.token, acresOfShare(s, byAddr)]));
+  const area = Object.values(acresOf).reduce((t, a) => t + a, 0);
   const done = g.shares.filter((x) => x.harvested);
   const late = g.shares.filter((x) => x.late);
   const first = Math.min(...g.shares.map((x) => x.planned));
@@ -307,6 +322,7 @@ export function HarvestGroup({ id, go }) {
           <span style={{ color: C.muted }}>{first === last ? day(first) : `${day(first)} – ${day(last)}`} {new Date(last * 1000).getUTCFullYear()}</span>
         </div>
         {kv('Crop agreements', `${g.shares.length} · ${qty(kg, u)}`)}
+        {area > 0 && kv('Area', acresText(area))}
         {kv('Harvested', `${done.length} of ${g.shares.length} · ${qty(done.reduce((t, s) => t + (s.kg || 0), 0), u)}`)}
         {late.length > 0 && kv('Late', `${late.length} · ${late.slice(0, 3).map((s) => s.who).join(', ')}${late.length > 3 ? '…' : ''}`, C.coral)}
         <div style={{ borderTop: `1px solid ${C.raised}` }} />
@@ -325,6 +341,7 @@ export function HarvestGroup({ id, go }) {
                 <span style={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.who}</span>
                 <span style={{ ...sub, color: s.late ? C.coral : C.muted }}>
                   {s.harvested ? `${day(s.harvested)} · ${qty(s.kg || 0, u)}` : s.late ? `${lateDays} day${lateDays === 1 ? '' : 's'} late` : `Planned ${day(s.planned)} · ${qty(s.kg || 0, u)}`}
+                  {!s.late && acresOf[s.token] > 0 && ` · ${acresText(acresOf[s.token])}`}
                 </span>
               </span>
               <svg width={W} height="20" viewBox={`0 0 ${W} 20`} aria-hidden="true" style={{ flexShrink: 0 }}>

@@ -60,11 +60,61 @@ export default function useSheetDrag(onLowered, resetKey, startLow, want, wantKe
     lastLow = v; lastMid = false;
     setOff(v ? maxOff() : 0); onLowered?.(v); tell(v);
   };
+  // 17 Dec: a tap on the line of a lowered card opens it half (when the card has that stop); a scroll then takes it all
+  // the way up (below). A tap on a raised or half-open card lowers it.
+  const toMid = () => {
+    // From the top of the page, so the stop is measured where the card rests (a stop measured on a scrolled page put
+    // the card under the tab bar once the page went back up, 17 Dec).
+    loweredAt.current = Date.now();
+    if (window.scrollY > 0) window.scrollTo(0, 0);
+    const m = midOff();
+    if (m == null) { setLow(false); return; }
+    loweredAt.current = Date.now();   // the tap is not a scroll
+    atMid.current = true; lastLow = false; lastMid = true;
+    setOff(m); onLowered?.(false); tell(false);
+  };
+  const tap = () => { if (offRef.current > 24 && !atMid.current) toMid(); else setLow(true); };
+  // 17 Dec: a raised card at the top of its page, pulled further down (a finger 80 px, a wheel or trackpad 120 px), goes
+  // to the half-open stop; a card without that stop stays. Only on the card itself, not on the map.
+  useEffect(() => {
+    const atTop = (t) => {
+      for (let el = t; el && el !== document.body; el = el.parentElement) if (el.scrollTop > 0) return false;
+      return window.scrollY <= 0;
+    };
+    const ok = (t) => !drag.current && offRef.current === 0 && !!ref.current?.contains(t) && atTop(t) && midOff() != null;
+    let y0 = null; let pulled = 0;
+    const start = (e) => { y0 = e.touches.length === 1 && ok(e.target) ? e.touches[0].clientY : null; };
+    const moveT = (e) => { if (y0 != null && e.touches[0].clientY - y0 > 80) { y0 = null; toMid(); } };
+    const wheel = (e) => {
+      if (e.deltaY >= 0 || !ok(e.target)) { pulled = 0; return; }
+      pulled -= e.deltaY;
+      if (pulled > 120) { pulled = 0; toMid(); }
+    };
+    window.addEventListener('touchstart', start, { passive: true });
+    window.addEventListener('touchmove', moveT, { passive: true });
+    window.addEventListener('wheel', wheel, { passive: true });
+    return () => {
+      window.removeEventListener('touchstart', start); window.removeEventListener('touchmove', moveT); window.removeEventListener('wheel', wheel);
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Any scroll while the card is down brings it back up with its content (map-central trial, 22 Oct): a lowered card
   // never rides up the screen with its body hidden.
+  // 17 Dec: from down a scroll opens the card half; a half-open card goes all the way up only after 120 px more.
   useEffect(() => {
-    const on = () => {
+    const from = new WeakMap();
+    const on = (e) => {
+      // Never under the tab bar or off the screen: a moved card is held at its floor at every scroll.
+      if (!drag.current && offRef.current > 0) { const max = maxOff(); if (offRef.current > max) setOff(max); }
       if (drag.current || offRef.current <= 0 || Date.now() - loweredAt.current < 500) return;
+      if (atMid.current) {
+        const el = e.target === document || e.target === window ? document.scrollingElement : e.target;
+        if (!el || typeof el.scrollTop !== 'number') return;
+        const key = `${loweredAt.current}`;
+        const seen = from.get(el);
+        if (!seen || seen.key !== key) { from.set(el, { key, top: el.scrollTop }); return; }
+        if (Math.abs(el.scrollTop - seen.top) < 120) return;
+        from.delete(el);
+      } else if (midOff() != null) { toMid(); return; }   // 17 Dec: from down, a scroll stops at half open first
       atMid.current = false;
       setOff(0); onLowered?.(false); tell(false);
     };
@@ -90,7 +140,7 @@ export default function useSheetDrag(onLowered, resetKey, startLow, want, wantKe
   // The bar's height changes (compact or not): a lowered card is glued to its new top once the bar has moved.
   useEffect(() => {
     let t;
-    const on = () => { clearTimeout(t); t = setTimeout(() => { if (!drag.current && offRef.current > 0) setOff(maxOff()); }, 220); };
+    const on = () => { clearTimeout(t); t = setTimeout(() => { if (!drag.current && offRef.current > 0) setOff(atMid.current ? Math.min(offRef.current, maxOff()) : maxOff()); }, 220); };
     window.addEventListener('nila-tabbar', on);
     return () => { clearTimeout(t); window.removeEventListener('nila-tabbar', on); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -138,7 +188,7 @@ export default function useSheetDrag(onLowered, resetKey, startLow, want, wantKe
   const up = () => {
     const d = drag.current; drag.current = null; setMoving(false);
     if (!d) return;
-    if (!d.moved) { setLow(off < 24); return; }                // a tap toggles
+    if (!d.moved) { tap(); return; }                            // a tap: down → half open, else down
     // 11 Dec (executive decision): dragged down a fifth of the screen or more, it goes all the way down.
     if (off - d.off >= window.innerHeight * 0.2) { setLow(true); return; }
     // Released: to the nearest stop — up, half open (when there is one) or down.
@@ -152,7 +202,7 @@ export default function useSheetDrag(onLowered, resetKey, startLow, want, wantKe
   const handle = (
     <div role="button" tabIndex={0} aria-label="Drag to move the card up or down"
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
-      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setLow(off < 24); }}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') tap(); }}
       style={{ alignSelf: 'center', display: 'flex', justifyContent: 'center', padding: '8px 60px', margin: '-4px auto -6px', cursor: 'grab', touchAction: 'none' }}>
       <div style={{ width: 40, height: 4, borderRadius: 2, background: 'rgba(255,255,255,0.35)' }} />
     </div>

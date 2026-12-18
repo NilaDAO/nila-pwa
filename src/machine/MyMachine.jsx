@@ -23,7 +23,7 @@ import { Choice, Primary, inr, muted } from '../plan/ui';
 import { C, FONT, R } from '../shell/tokens';
 import { Card, CardTitle } from '../loan/AssetParts';
 import CameraView from '../shell/CameraView';
-import { HOLD_REASONS, TRACTOR, acresText, centi, rateForCrop, readRate, saveJob, shareOfToken, ta, typeName, unitsOf, useMyMachine, useOwnerDues, useRates, useUnionSplit } from './hooks';
+import { HOLD_REASONS, TRACTOR, acresText, isPump, wateringsText, workText, centi, rateForCrop, readRate, saveJob, shareOfToken, ta, typeName, unitsOf, useMyMachine, useOwnerDues, useRates, useUnionSplit } from './hooks';
 import { sessionQrPhone } from '../stellar/session';
 import MapCard from '../shell/MapCard';
 import WorkForMember, { StartWorkFields } from './WorkForMember';
@@ -100,7 +100,7 @@ export default function MyMachine({ onBack, pick: first }) {
           </span>
           <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
             <span style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.3, color: m.on_hold ? C.coral : C.text }}>{m.on_hold ? 'On hold' : 'Available'}</span>
-            <span style={muted}>{m.on_hold ? HOLD_REASONS[m.hold_reason] : `${m.acres_per_week} acres a week`}</span>
+            <span style={muted}>{m.on_hold ? HOLD_REASONS[m.hold_reason] : `${m.acres_per_week} acres${isPump(m.machine_type) ? ' watered' : ''} a week`}</span>
           </span>
         </div>
         {/* 14 Dec: Start work in this card: the member's number, or one scanner for a voucher code, the member's paper or
@@ -135,7 +135,7 @@ export default function MyMachine({ onBack, pick: first }) {
             )}
             {d.jobs.map((j) => (
               <div key={`${j.token}-${j.ts}`} style={{ borderTop: `1px solid ${C.raised}`, paddingTop: 12 }}>
-                <Paid k={j.acres != null ? acresText(j.acres) : `${j.hours} h`}
+                <Paid k={j.acres != null ? workText(m.machine_type, j.acres) : `${j.hours} h`}
                   sub={`${new Date(j.ts * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}${j.pendingNow > 0 ? ` · ${inr(j.pendingNow)} still owed` : ''}`}
                   v={`${inr(j.prepay)} paid`} />
               </div>
@@ -166,6 +166,7 @@ function Claim({ machine, rate, tractor, onBack, initial }) {
   const [error, setError] = useState();
   const [acres, setAcres] = useState(1);
   const [tries, setTries] = useState(0);     // the camera reads once: a new one after a wrong code
+  const pump = isPump(machine.machine_type);   // acres watered, no area cap (17 Dec)
   const read = async (text) => {
     setError(undefined);
     try {
@@ -187,7 +188,7 @@ function Claim({ machine, rate, tractor, onBack, initial }) {
         readRate(cfg, TRACTOR).then((p) => p?.total || tractor).catch(() => tractor),
       ]);
       const maxCenti = claimMaxCenti({ signed: c.signed, units: v.units, used: v.used, price: price?.total, tractor: tractorNow,
-        centiAcres, acresPerWeek: machine.acres_per_week, usedCenti: Math.round(machine.usedThisWeek * 100) });
+        centiAcres: isPump(machine.machine_type) ? 0 : centiAcres, acresPerWeek: machine.acres_per_week, usedCenti: Math.round(machine.usedThisWeek * 100) });
       if (maxCenti == null) throw new Error('Could not read the union\'s machine prices. Check the internet and scan again.');
       const max = maxCenti / 100;
       const area = centiAcres > 0 ? centiAcres / 100 : Infinity;
@@ -199,7 +200,7 @@ function Claim({ machine, rate, tractor, onBack, initial }) {
   useEffect(() => { if (initial && cfg) read(initial); }, [initial, cfg]); // eslint-disable-line react-hooks/exhaustive-deps
   const claim = async () => {
     const out = await tx.run({
-      label: `Claim ${acresText(acres)}`, rows: [['Acres worked', acresText(acres)], ['Machine', typeName(machine.machine_type)],
+      label: `Claim ${workText(machine.machine_type, acres)}`, rows: [[pump ? 'Acres watered' : 'Acres worked', acresText(acres)], ['Machine', typeName(machine.machine_type)],
         ...(scan.price && scan.tractor ? [['Uses', `${ta(unitsOf(acres, scan.price.total, scan.tractor))} tractor acres`]] : [])],
       contractName: 'machinery', fn: 'claim',
       args: [sv.address(s.stellarAddress), sv.u64(machine.id), sv.address(cfg.union), sv.bytes32(scan.token), sv.u32(scan.signed), sv.u32(centi(acres))],
@@ -223,17 +224,17 @@ function Claim({ machine, rate, tractor, onBack, initial }) {
   const b = { width: 44, height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontSize: 20, fontWeight: 700 };
   if (scan) {
     return (
-      <Page title="Acres worked" onBack={() => setScan(undefined)}>
-        <p style={{ ...muted, textAlign: 'center', margin: 0 }}>{Number.isFinite(scan.area) ? `The crop agreement is ${acresText(scan.area)}. Lower it only if you did part of it.` : 'Up to what the code allows.'}</p>
+      <Page title={pump ? 'Acres watered' : 'Acres worked'} onBack={() => setScan(undefined)}>
+        <p style={{ ...muted, textAlign: 'center', margin: 0 }}>{pump ? `The code allows ${workText(machine.machine_type, scan.max)}${Number.isFinite(scan.area) ? ` (${wateringsText(scan.max, scan.area)})` : ''}. Lower it only if you watered less.` : Number.isFinite(scan.area) ? `The crop agreement is ${acresText(scan.area)}. Lower it only if you did part of it.` : 'Up to what the code allows.'}</p>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, margin: '12px 0' }}>
           {/* Tenth-of-an-acre steps, down to a hundredth at the ends. */}
           <button type="button" aria-label="Less" style={b} onClick={() => setAcres(Math.max(Math.min(0.01, scan.max), Math.round((acres - 0.1) * 100) / 100))}>−</button>
-          <span style={{ minWidth: 96, textAlign: 'center', fontWeight: 700, fontSize: 20 }}>{acresText(acres)}</span>
+          <span style={{ minWidth: 96, textAlign: 'center', fontWeight: 700, fontSize: 20 }}>{workText(machine.machine_type, acres)}</span>
           <button type="button" aria-label="More" style={b} onClick={() => setAcres(Math.min(scan.max, Math.round((acres + 0.1) * 100) / 100))}>+</button>
         </div>
-        <p style={{ ...muted, textAlign: 'center', margin: 0 }}>Up to {acresText(scan.max)} on this code</p>
+        <p style={{ ...muted, textAlign: 'center', margin: 0 }}>Up to {workText(machine.machine_type, scan.max)} on this code</p>
         {scan.price && <Costs parts={scan.price.parts} acres={acres} split={split} />}
-        <Primary disabled={!tx.ready || scan.max <= 0 || acres <= 0} onClick={claim}>Claim {acresText(acres)}</Primary>
+        <Primary disabled={!tx.ready || scan.max <= 0 || acres <= 0} onClick={claim}>Claim {workText(machine.machine_type, acres)}</Primary>
       </Page>
     );
   }

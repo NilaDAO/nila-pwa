@@ -25,8 +25,9 @@ const ahead = (x) => Math.max(Number(x.open || 0), x.sow ? Date.parse(`${String(
 /** members: the union members list; order: '' (as listed) or 'new' (Agreements); sub, with 'new': 'newest' (default),
  *  'smallest' (small amounts first) or 'closing' (the draw window that ends first). */
 export function useReadyPickup(members, api, book, order, sub) {
-  const cash = useUnionCash().data;
-  const offers = useUnionOffers().data || [];
+  // 18 Dec (lazy): read when the bar opens, no timer.
+  const cash = useUnionCash({ poll: false }).data;
+  const offers = useUnionOffers({ poll: false }).data || [];
   const asked = offers.filter((o) => o.kind === BRING && o.state <= 1).reduce((t, o) => t + o.inr, 0);
   const catalogue = useCropCatalogue().data?.crops;
   const [picking, setPicking] = useState(false);
@@ -94,9 +95,9 @@ export function useReadyPickup(members, api, book, order, sub) {
     count: Object.values(picked).filter(Boolean).length };
 }
 
-// The dots (11 Dec): a grid two wide, so four dots show as two over two.
+// The dots (15 Dec, executive decision): one line, close together (was a grid two wide).
 // 14 Dec (executive decision): a tap on a dot shows its crop beside the dots for 5 seconds (it does not open the row).
-export function ReadyDots({ r, colourOf }) {
+export function ReadyDots({ r, colourOf, grey }) {
   const [shown, setShown] = useState(null);
   useEffect(() => {
     if (!shown) return undefined;
@@ -107,12 +108,12 @@ export function ReadyDots({ r, colourOf }) {
   return (
     // The same height tapped or not: the line keeps room for the crop name (14 Dec).
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexShrink: 0, height: 20 }}>
-      <span style={{ display: 'inline-grid', gridTemplateColumns: 'repeat(2, 18px)', gap: 0, flexShrink: 0, margin: -4 }}>
+      <span style={{ display: 'inline-flex', flexWrap: 'nowrap', gap: 0, flexShrink: 0, margin: '0 -2px' }}>
         {r.xs.map((y) => (
           <button key={y.token} type="button" aria-label={y.name || y.crop}
             onClick={(ev) => { ev.stopPropagation(); setShown(shown === y.token ? null : y.token); }}
-            style={{ width: 18, height: 18, padding: 0, border: 0, background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
-            <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: R.round, background: colourOf(y),
+            style={{ width: 14, height: 18, padding: 0, border: 0, background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+            <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: R.round, background: grey ? C.raised : colourOf(y),
               boxShadow: shown === y.token ? `0 0 0 2px ${C.text}` : 'none' }} />
           </button>
         ))}
@@ -139,6 +140,8 @@ const pill = (on) => ({ flexShrink: 0, whiteSpace: 'nowrap', height: 26, padding
 // 12 Dec (executive decision): the filter's options depend on the main sort; no main sort, no filter icon.
 const SUBS = {
   new: [['newest', 'Newest first'], ['smallest', 'Smallest amount first'], ['closing', 'Window closing first']],
+  // 15 Dec (executive decision): Repay. 17 Dec: named Financed, with By crop and By issue.
+  repay: [['overdue', 'Overdue first'], ['harvested', 'Harvested'], ['due', 'Due soonest'], ['largest', 'Largest first'], ['crop', 'By crop'], ['issue', 'By issue']],
 };
 
 export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
@@ -237,7 +240,7 @@ export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
     <>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: C.muted, fontSize: 13, minHeight: 32 }}>
         <span style={{ marginRight: 4, whiteSpace: 'nowrap' }}>Sort by</span>
-        {[['abc', 'ABC'], ['new', 'Agreements'], ['mode', 'Mode']].map(([k, t]) => (
+        {[['new', 'Agreements'], ['repay', 'Financed'], ['mode', 'Mode']].map(([k, t]) => (
           <button key={k} type="button" aria-pressed={order === k} onClick={() => { if (order !== k) { setOrder(k); setSub(''); } setNote(''); setMore(!!SUBS[k]); }} style={pill(order === k)}>{t}</button>
         ))}
         {/* 12 Dec: a main sort opens its options in the info bar (no filter icon); a tap on it again opens them again; another sort switches (no sort off). */}
@@ -254,8 +257,9 @@ export function ReadyBar({ ready, order, setOrder, sub, setSub }) {
         <InfoFooter onClose={() => setMore(false)}>
           <span style={{ flex: 1, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, alignSelf: 'center' }}>
             {SUBS[order].map(([k, t]) => {
-              const on = sub === k || (!sub && k === 'newest');
-              return <button key={k} type="button" aria-pressed={on} onClick={() => { setSub(sub === k || k === 'newest' ? '' : k); setMore(false); }}
+              const first = SUBS[order][0][0];   // the sort's default option ('' in `sub`)
+              const on = sub === k || (!sub && k === first);
+              return <button key={k} type="button" aria-pressed={on} onClick={() => { setSub(sub === k || k === first ? '' : k); setMore(false); }}
                 style={{ ...pill(on), height: 32, padding: '0 14px', fontSize: 14 }}>{t}</button>;
             })}
           </span>

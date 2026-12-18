@@ -19,7 +19,7 @@ import { readContract, signedAllowSmsClaims, signedUpdate, sv } from '../stellar
 import { PendingScreen, TxScreens, useSorobanTx } from '../stellar/TxStatus';
 import { usePendingApprovals, usePlanClient } from '../plan/hooks';
 import { C, FONT, R } from '../shell/tokens';
-import { ChevronIcon, FileIcon, TrashIcon, WarnIcon } from '../shell/icons';
+import { BrokenPiggyIcon, ChevronIcon, FileIcon, TrashIcon, WarnIcon } from '../shell/icons';
 import MapCard from '../shell/MapCard';
 import AreaMap from '../plan/AreaMap';
 import { unionCentre, useLeaderMap } from './unionMap';
@@ -43,6 +43,8 @@ import StartHelp from '../loan/StartHelp';
 import RouteToField from './RouteToField';
 import { LegendChips, StyleSwitch, g2Return, useMapLegend } from './MapLegend';
 import { useUnionOffice } from '../union/office';
+import { useCropPrices } from './harvestData';
+import { HARD_TO_REPAY, financedOf, outlookOf } from './financed';
 import { useTitleFields } from '../plan/titleFields';
 import { PersonalName } from '../union/UnionCards';
 import { useContactBook } from '../union/hooks';
@@ -147,6 +149,8 @@ export default function MemberStatus({ id, go }) {
     queryFn: () => api.plan(planId) });
   // The refresh icon (27 Oct): the members list, this member's crop agreements on-chain and the plan again; it turns meanwhile.
   const [refreshing, setRefreshing] = useState(false);
+  // 17 Dec: before the repay date a tap on the icon only shows why, in the info bar (each tap shows it again).
+  const [defaultNote, setDefaultNote] = useState(0);
   const refresh = async () => {
     setRefreshing(true);
     try { await Promise.all([members.refetch(), shares.refetch(), planId ? plan.refetch() : null]); } finally { setRefreshing(false); }
@@ -168,6 +172,10 @@ export default function MemberStatus({ id, go }) {
   }, [found, loans, shares.data, dues.data, plan.data]);
   const inv = useInvestment(m?.address);
   const tx = useSorobanTx();
+  // 17 Dec (executive decision): expected sales against what she owes (Lending); the crop health is on the crop plan screen.
+  const prices = useCropPrices();
+  const fin = financedOf(m);
+  const outlook = outlookOf(fin, (crop) => { const b = (prices.data || []).find((x) => x.crop === crop); return { inrPerKg: b?.inrPerKg > 0 ? b.inrPerKg : b?.catalogueInrPerKg || 0 }; });
   // Invest runs in place (22 Oct): the button row turns into Photo count | Cash teller; Photo count opens the C6 count
   // with her. Withdraw (24 Oct) opens Pay out cash: the leader hands over the cash and scans her signed QR; with no
   // withdrawal on its way it starts one (26 Oct, A1: the request QR, the member's signed answer).
@@ -486,6 +494,7 @@ export default function MemberStatus({ id, go }) {
         <Section title="Lending" right={`${inr(owed)} owed now`}>
           {loan?.due ? <Row k="Repay" v={`${inr(loan.left)} · ${month(loan.due * 1000)}`} tone={loan.overdue ? C.coral : undefined} />
             : loan?.dueFailed ? <Row k="Repay" v="Not loaded" /> : null}
+          {outlook.ratio != null && <Row k="Expected sales" v={inr(outlook.sales)} tone={outlook.ratio < HARD_TO_REPAY ? C.coral : undefined} />}
         </Section>
       )}
       {m.loans.length > 0 && (
@@ -493,11 +502,13 @@ export default function MemberStatus({ id, go }) {
           <div style={{ display: 'flex', gap: 8 }}>
             <button type="button" style={btn(!!m.address)} disabled={!m.address} onClick={() => go(`cash/repay/${m.address}`)}>Photo count</button>
             <button type="button" style={btn(false)} disabled>Cash teller · soon</button>
+            {/* 17 Dec: Mark as default as a square icon button (a cracked piggy bank), as Field record and the bin. */}
+            <button type="button" aria-label="Mark as default" title="Mark as default" style={square(!!dueLoan && tx.ready)}
+              disabled={!tx.ready} onClick={() => (dueLoan ? markDefault() : setDefaultNote((n) => n + 1))}>
+              <BrokenPiggyIcon color={C.coral} />
+            </button>
           </div>
-          <button type="button" style={{ ...btn(!!dueLoan && tx.ready), flex: 'none', width: '100%' }} disabled={!dueLoan || !tx.ready} onClick={markDefault}>
-            Mark as default
-          </button>
-          {!dueLoan && <span style={{ color: C.muted }}>Possible once the repay date has passed.</span>}
+          {!dueLoan && defaultNote > 0 && <NoteBar key={defaultNote}>Mark as default: only possible once the repay date has passed.</NoteBar>}
         </Section>
       )}
       {m.joined !== false && investedSection}
@@ -998,7 +1009,8 @@ function DeleteMember({ m, why, go, onClose }) {
   const del = useMutation({
     // A keypad member by her keypad row; a smartphone member (13 Nov) by her account in the node's former members.
     mutationFn: () => (m.keypadId ? keypadClient(s).remove(m.keypadId) : api.removeFormer(m.address)),
-    onSuccess: () => { onClose(); qc.invalidateQueries({ queryKey: ['stellar', 'unionMembers'] }); go('members'); },
+    // 18 Dec: off the list on the phone at once (the node's list follows at the next ask).
+    onSuccess: () => { onClose(); qc.setQueriesData({ queryKey: ['stellar', 'unionMembers'] }, (l) => (Array.isArray(l) ? l.filter((x) => x.key !== m.key) : l)); go('members'); },
   });
   // 15 Nov: crop agreements still to repay or an investment hold this, not Remove member. A new land title lets her
   // settle them.

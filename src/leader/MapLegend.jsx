@@ -14,6 +14,10 @@ export const PRESETS = {
   harvests: { fill: 'growing', agree: 'taken' },
 };
 export const FILLS = [['none', 'Property'], ['soil', 'Soil'], ['agreements', 'Agreements'], ['growing', 'Growing']];
+// 18 Dec (executive decision): Growing's switch in the same pill (as Agreements' Ready / Taken up), also a tap on the
+// map's chip: the chosen state full, the others faded.
+export const GROW_NAMES = { growing: 'Growing', harvested: 'Harvested', issues: 'Issues', unverified: 'Unverified' };
+export const GROW_NEXT = { growing: 'harvested', harvested: 'issues', issues: 'unverified', unverified: 'growing' };
 
 // The legend per tab, shared by the tab and the screens opened from it (G2 from Members), until a tap on the tab bar
 // resets it (resetLegend, Shell). Kept in memory only.
@@ -66,6 +70,16 @@ export function LegendChips({ legend, onChange }) {
               <span aria-hidden="true" style={{ width: 1, height: 16, background: 'rgba(241,245,249,0.25)' }} />
             </>
           )}
+          {legend.fill === 'growing' && (() => {
+            const g = GROW_NAMES[legend.grow] ? legend.grow : 'growing';
+            return (
+              <>
+                <button type="button" aria-label={`${GROW_NAMES[g]} shown; show ${GROW_NAMES[GROW_NEXT[g]].toLowerCase()}`}
+                  onClick={() => set('grow', GROW_NEXT[g])} style={part}>{GROW_NAMES[g]}</button>
+                <span aria-hidden="true" style={{ width: 1, height: 16, background: 'rgba(241,245,249,0.25)' }} />
+              </>
+            );
+          })()}
           <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)} style={part}>{fillName}</button>
         </div>
         {open && (

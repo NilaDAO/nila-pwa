@@ -89,7 +89,10 @@ function App({ installAvailable }) {
     if (isIOSCapable || installAvailable || canInstall) setInstallCheckDone(true);
   }, [isInstalled, isIOSCapable, installAvailable, canInstall]);
 
-  const allowWeb = localStorage.getItem('allowWeb') === '1';
+  // 17 Dec (executive decision): browsing on the web is less easy: the choice lasts until the tab closes (no longer
+  // remembered), except on the demos, which run in a browser tab.
+  const allowWeb = sessionStorage.getItem('allowWeb') === '1'
+    || ((process.env.REACT_APP_COGNITO_DEMO === '1' || process.env.REACT_APP_DEMO_STATIC === '1') && localStorage.getItem('allowWeb') === '1');
 
   // new version check through SW
   useEffect(() => {
@@ -146,7 +149,10 @@ function App({ installAvailable }) {
         setBootStage('install');
         return;
       }
-      // not installable → continue boot in web
+      // 17 Dec: not installable here (an in-app browser such as WhatsApp's): the install screen too, which says to
+      // open the link in Chrome (no longer straight on to the web).
+      setBootStage('install');
+      return;
     }
     // 4️⃣  LOCAL DATA ------------------------------------------------------
     const initDb = await readAllItems('Init');

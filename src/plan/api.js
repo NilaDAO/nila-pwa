@@ -16,6 +16,12 @@ export async function signStellarMessage(signHash, message) {
 
 const b64 = (u8) => btoa(String.fromCharCode(...u8));
 
+// 18 Dec: a GET's signature (empty body) is kept and sent again for the same path for 4 minutes: the node accepts a
+// signature for 5 (plan/auth.py MAX_AGE), and a fresh one costs a round trip to Privy on every call (12 a minute on
+// the leader's screens). Writes are always signed fresh.
+const GET_SIG_S = 240;
+const getSigs = new Map();
+
 /** A signed fetch to the node, for /plan and the other signed APIs (border O16 …). */
 export function signedCall({ stellarAddress, senderAddress, signHash, kind, signMessage }) {
   // A phone-key member (plan 053): her account (C…) and the phone key's raw r|s over the message (base64); the node
@@ -26,9 +32,18 @@ export function signedCall({ stellarAddress, senderAddress, signHash, kind, sign
   // opts.etag: sent as If-None-Match; a 304 returns { notModified: true } and the reply's ETag is kept in out.etag.
   return async function call(method, path, body, opts = {}) {
     const raw = body === undefined ? '' : JSON.stringify(body);
-    const ts = Math.floor(Date.now() / 1000);
-    const msg = `nila-plan\n${method} ${path.split('?')[0]}\n${ts}\n${hex(await sha256(enc.encode(raw)))}`;
-    const sig = phoneKey ? b64(await signMessage(enc.encode(msg))) : await signStellarMessage(signHash, msg);
+    const now = Math.floor(Date.now() / 1000);
+    const key = method === 'GET' && !raw ? `${signer} ${path.split('?')[0]}` : null;
+    const kept = key && getSigs.get(key);
+    let ts = now;
+    let sig;
+    const reused = !!kept && now - kept.ts < GET_SIG_S;
+    if (reused) ({ ts, sig } = kept);
+    else {
+      const msg = `nila-plan\n${method} ${path.split('?')[0]}\n${ts}\n${hex(await sha256(enc.encode(raw)))}`;
+      sig = phoneKey ? b64(await signMessage(enc.encode(msg))) : await signStellarMessage(signHash, msg);
+      if (key) getSigs.set(key, { ts, sig });
+    }
     const r = await fetch(`${API}${path}`, {
       method,
       headers: { 'Content-Type': 'application/json', 'X-Nila-Account': signer, 'X-Nila-Ts': String(ts), 'X-Nila-Sig': sig,
@@ -36,6 +51,8 @@ export function signedCall({ stellarAddress, senderAddress, signHash, kind, sign
       body: body === undefined ? undefined : raw,
       ...(opts.etag ? { cache: 'no-store' } : {}),
     });
+    // A kept signature the node no longer takes (the phone's clock off): once more, freshly signed.
+    if (r.status === 401 && reused) { getSigs.delete(key); return call(method, path, body, opts); }
     if (r.status === 304) return { notModified: true };
     const out = await r.json().catch(() => ({}));
     if (r.headers.get('ETag')) Object.defineProperty(out, 'etag', { value: r.headers.get('ETag'), enumerable: false });
@@ -81,6 +98,8 @@ export function planClient(signer) {
     revise: (planId, note, changes = {}, remove = []) => call('POST', `/plan/${planId}/revise`, { note, changes, remove }),
     approve: (planId, decision, reason, note) => call('POST', `/plan/${planId}/approve`, { decision, reason, note }),
     mintList: (planId) => call('GET', `/plan/${planId}/mint`),
+    // 8 Dec: the approved plan's first agreements with their Polygon mint blocks (checked on chain by the app).
+    window: (planId) => call('GET', `/plan/${planId}/window`),
     gas: (planId) => call('POST', `/plan/${planId}/gas`, {}),
     // P6 / O13: the 8 machine photos of L13 → their hash for machinery.register_machine.
     // Plan 058: machine work by code (the owner's side): the member by number, the code SMS, the code back, his signature.

@@ -109,12 +109,13 @@ export function useKnownMembers(api) {
 /** The union's to-do items for L1 (25 Oct): from the members list kept on the phone, not one call per plan or loan.
  *  Crop agreements ready: one row with the count, which opens the Assets map (every member with a Ready share is marked
  *  there). Repayments: from the list's loans and their estimated due date (LOAN_RULES §1); her G2 reads the contract's. */
-export function useLeaderTodo(api, cash) {
+export function useLeaderTodo(api, cash, { on = true } = {}) {
   const { data: cfg } = useStellarConfig();
-  const members = useUnionMembers(api);
+  const members = useUnionMembers(on ? api : null);
   return useQuery({
     queryKey: ['stellar', 'leaderTodo', cfg?.union, members.dataUpdatedAt],
-    enabled: !!api && !!cfg?.contracts?.fund_core && Array.isArray(members.data), staleTime: 60_000, refetchInterval: 60_000,
+    // 18 Dec (lazy): read again when the member list changes or Tasks opens; no timer.
+    enabled: on && !!api && !!cfg?.contracts?.fund_core && Array.isArray(members.data), staleTime: 60_000,
     queryFn: async () => {
       const now = Date.now() / 1000;
       const out = [];
