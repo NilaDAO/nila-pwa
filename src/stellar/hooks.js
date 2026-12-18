@@ -4,13 +4,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Address, Asset, StrKey, TransactionBuilder } from '@stellar/stellar-sdk';
 import { deployerOf, signerVal, unionEntry, upgradeEntry } from './account';
 import { ethers } from 'ethers';
-import { buildAccount, buildNinTrustline, getAccount, getStellarConfig, linkMessage, submitAccount, submitNinTrustline } from './api';
+import { buildAccount, buildNinTrustline, getAccount, getStellarConfig, keptStellarConfig, linkMessage, submitAccount, submitNinTrustline } from './api';
 import { qk } from './keys';
 import { invokeContract, isDeployed, readContract, sv } from './soroban';
 import { isDue, parseMove, waitsFor } from './move';
 
 export function useStellarConfig() {
-  return useQuery({ queryKey: qk.stellar.config(), queryFn: getStellarConfig, staleTime: Infinity, retry: 2 });
+  // 18 Dec: the phone's copy at once (no wait for the node), refreshed in the background once per start.
+  return useQuery({ queryKey: qk.stellar.config(), queryFn: getStellarConfig, staleTime: 60 * 60_000, retry: 2,
+    initialData: () => keptStellarConfig() || undefined, initialDataUpdatedAt: 0 });
 }
 
 const NIN_DECIMALS = 7;
