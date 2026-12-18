@@ -62,7 +62,7 @@ function acresOfShare(s, byAddr) {
 }
 const acresText = (a) => `${a.toFixed(2)} acres`;
 
-function useHarvests() {
+export function useHarvests() {
   const api = usePlanClient();
   const members = useUnionMembers(api);
   const shares = useUnionShares(api);

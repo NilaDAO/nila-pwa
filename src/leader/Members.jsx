@@ -14,7 +14,8 @@ import { C, FONT, R, SHADOW } from '../shell/tokens';
 import MapCard from '../shell/MapCard';
 import RoundButton, { SettingsButton } from '../shell/RoundButton';
 import { ChevronIcon, HistoryIcon, RefreshIcon, ScanIcon, UserPlusIcon, WarnIcon } from '../shell/icons';
-import { useCropPrices } from './harvestData';
+import { harvestCrop, useCropPrices } from './harvestData';
+import { useHarvests } from './Harvests';
 import { financedOf, healthOf, issueOf, issueText, outlookOf } from './financed';
 import { LeaderTasksButton } from '../shell/A1';
 import { SkeletonRows, UpdatingDot } from '../shell/Skeleton';
@@ -100,6 +101,11 @@ export default function Members({ go }) {
   const cropsOf = (m) => (shares.data?.[m.address]?.shares || []).filter((x) => !x.lapsed).flatMap((x) => [x.crop, x.crop_key]);
   const hits = (m, n) => !n || [m.label, book.data?.names.get(m.address)?.name, m.name, m.phone, m.address, ...m.lands.map(String), ...cropsOf(m)].some((v) => String(v || '').toLowerCase().includes(n));
   const match = (m) => hits(m, needle);
+  // 18 Dec (executive decision): a search naming a crop ("black gram") shows that crop first, as a row of its own that
+  // opens it in the Harvests tab (H2 for all its harvests); from three letters, so a name's first letters show none.
+  const harvests = useHarvests();
+  const cropHits = needle.length >= 3
+    ? harvests.groups.filter((c) => [c.name, c.crop].some((v) => String(v || '').toLowerCase().includes(needle))) : [];
   // 17 Dec: the map shows only the search's results; deferred, so typing stays quick while the map redraws.
   const mapNeedle = useDeferredValue(needle);
   const only = mapNeedle ? (members.data || []).filter((m) => hits(m, mapNeedle)).map((m) => m.key).join('\n') || '-' : '';
@@ -328,6 +334,19 @@ export default function Members({ go }) {
         )}
         {msg && <span style={{ color: C.coral, fontWeight: 700 }}>{msg}</span>}
         <ReadyBar ready={ready} order={order} setOrder={setOrder} sub={sub} setSub={setSub} />
+        {cropHits.length > 0 && (
+          <ul aria-label="Crops" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column' }}>
+            {cropHits.map((c, i) => {
+              const count = c.groups.reduce((t, g) => t + g.shares.length, 0);
+              return (
+                <ListRow key={`crop-${c.crop}`} first={i === 0} title={`${c.name} · ${count} crop agreement${count === 1 ? '' : 's'}`}
+                  onClick={() => go(`harvests/all_${harvestCrop(c.crop)}`)}
+                  lead={<span aria-hidden="true" style={{ width: 22, height: 22, flexShrink: 0, borderRadius: R.round, border: `3px solid ${c.colour || C.accent}`,
+                    boxSizing: 'border-box', background: `${c.colour || C.accent}55` }} />} />
+              );
+            })}
+          </ul>
+        )}
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', borderTop: `1px solid ${C.raised}` }}>
           {list.slice(0, ready.picking ? list.length : n).flatMap((m, i) => (
             // 15 Dec (executive decision): in the Agreements sort a line where the cash at the office stops covering the
