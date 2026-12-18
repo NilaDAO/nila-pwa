@@ -28,7 +28,8 @@ export function keepQuery(query) {
   if (query.state.status !== 'success') return false;
   const k = query.queryKey || [];
   if (SKIP_ROOTS.has(k[0]) || (k[0] === 'stellar' && k[1] === 'unionMembers')) return false;
-  return !k.some((p) => typeof p === 'string' && SKIP_WORDS.test(p));
+  // Only the key's words: an address or a hash (G…, C…, 0x…) is never read as one (a G address may hold "KEY").
+  return !k.some((p) => typeof p === 'string' && !/^([GC][A-Z2-7]{55}|0x[0-9a-fA-F]+)$/.test(p) && SKIP_WORDS.test(p));
 }
 
 /** A persister for PersistQueryClientProvider: answers the browser cannot copy are left out, not the whole cache. */

@@ -8,7 +8,8 @@
 // border job (a small square each, as no shape is accepted yet).
 // DESIGN GAPs: no contact book (names from the title's farm or the border job, else "Land <id>" or a short address);
 // no "Sold" (no sales yet); crop health (useCropHealth) not shown.
-import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useStellarConfig } from '../stellar/hooks';
 import { readContract, readFoodTokens, readTitles, sv } from '../stellar/soroban';
 import { borderClient } from '../border/api';
@@ -266,8 +267,15 @@ export function useUnionShares(api, { fresh } = {}) {
   const { provider } = useProvider();
   const members = useUnionMembers(api);
   const nodeList = members.data;
+  const q = useQueryClient();
+  const at = members.dataUpdatedAt;
+  useEffect(() => {
+    if (at) q.invalidateQueries({ queryKey: ['stellar', 'unionShares', cfg?.union, fresh || ''], exact: true });
+  }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
   return useQuery({
-    queryKey: ['stellar', 'unionShares', cfg?.union, members.dataUpdatedAt, fresh || ''],
+    // 18 Dec: a key that stays the same, so the kept answer shows at once on the next open (it held the member list's
+    // time, which a new start never matched); a new member list reads again (the effect below).
+    queryKey: ['stellar', 'unionShares', cfg?.union, fresh || ''],
     enabled: !!api && !!cfg?.contracts?.fund_core && Array.isArray(nodeList),
     staleTime: 2 * 60_000, placeholderData: (prev) => prev,
     queryFn: async () => {
