@@ -7,7 +7,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { ethers } from 'ethers';
 import { useProvider } from '../hooks/useWallet.ts';
-import { fetchRecordFromIPFS } from '../utils/ipfsCid.ts';
+import { fetchRecordFromIPFS, otherGateways, ownGateway } from '../utils/ipfsCid.ts';
 import { absorbScattered } from './scattered';
 
 const API = process.env.REACT_APP_API_BASE_URL;
@@ -37,6 +37,11 @@ const ZERO = `0x${'0'.repeat(64)}`;
 // then the same bytes from IPFS (Pinata pins each record by that hash), checked against the hash the same way.
 export async function fromNode(hash) {
   const h = `0x${String(hash).toLowerCase().replace(/^0x/, '')}`;
+  // Plan 062 (18 Dec): Nila's own IPFS server first (the bytes are checked against the hash), then the node, then
+  // Pinata's gateway.
+  if (ownGateway()) {
+    try { return await fetchRecordFromIPFS(h, [ownGateway()]); } catch (e) { console.warn('[record] own IPFS:', e.message); }
+  }
   try {
     const r = await fetch(`${API}/gis/record-by-hash/${h}`);
     if (!r.ok) throw new Error(`record ${r.status}`);
@@ -45,7 +50,7 @@ export async function fromNode(hash) {
     if (sha !== h) throw new Error('record does not match its hash');
     return JSON.parse(new TextDecoder().decode(bytes));
   } catch (e) {
-    return fetchRecordFromIPFS(h).catch(() => { throw e; });
+    return fetchRecordFromIPFS(h, otherGateways()).catch(() => { throw e; });
   }
 }
 

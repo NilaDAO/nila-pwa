@@ -81,9 +81,9 @@ export default function RecordViewer() {
     return () => { cancelled = true; };
   }, [hash]);
 
-  const gateway = process.env.REACT_APP_PINATA_GATEWAY || 'gateway.pinata.cloud';
+  const gateway = process.env.REACT_APP_IPFS_GATEWAY || process.env.REACT_APP_PINATA_GATEWAY || 'gateway.pinata.cloud';
   const rawUrl = useMemo(() => {
-    try { return `https://${gateway}/ipfs/${deriveCIDv1RawSha256(hash)}`; } catch { return null; }
+    try { return `${/^https?:\/\//.test(gateway) ? gateway.replace(/\/$/, '') : `https://${gateway}`}/ipfs/${deriveCIDv1RawSha256(hash)}`; } catch { return null; }
   }, [hash, gateway]);
 
   return (
