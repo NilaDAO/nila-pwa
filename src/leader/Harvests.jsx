@@ -318,7 +318,7 @@ export function HarvestGroup({ id, go }) {
     </div>
   );
   return (
-    <MapCard map={map} full={false} top={Math.round(window.innerHeight * 0.5)} header={{ title: c.name, onBack: back, onSettings: () => go('settings') }} style={{ padding: '0 8px', fontFamily: FONT, color: C.text }}>
+    <MapCard map={map} full={false} top={Math.round(window.innerHeight * 0.5)} toolsEnd={<StyleSwitch />} header={{ title: c.name, onBack: back, onSettings: () => go('settings') }} style={{ padding: '0 8px', fontFamily: FONT, color: C.text }}>
       <section style={card} aria-label={`${c.name} harvest`}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'baseline' }}>
           <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>{c.name}</h2>
