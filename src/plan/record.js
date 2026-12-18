@@ -99,7 +99,7 @@ export function useFieldRecord(landId, owner, stellarHash) {
     queryFn: async () => {
       if (onStellar) {
         if (!stellarHash) return { hash: null };
-        return { hash: stellarHash.toLowerCase(), record: await fromNode(stellarHash.toLowerCase()) };
+        return { hash: stellarHash.toLowerCase(), record: await fromNodeCached(stellarHash.toLowerCase()) };   // 18 Dec: the phone's copy first
       }
       const c = new ethers.Contract(process.env.REACT_APP_LAND_TITLE_MAIN, TITLE_ABI, provider);
       let hash;
@@ -113,7 +113,7 @@ export function useFieldRecord(landId, owner, stellarHash) {
         hash = stellarHash.toLowerCase();
       }
       if (hash === ZERO) return { hash: null };
-      const record = await fromNode(hash).catch((e) => {
+      const record = await fromNodeCached(hash).catch((e) => {
         console.warn('[record] node:', e.message, '— trying IPFS');
         return fetchRecordFromIPFS(hash);
       });

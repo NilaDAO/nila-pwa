@@ -34,7 +34,7 @@ async function shippedStellarConfig() {
 /** Network, passphrase, public RPC and Horizon URLs, nIN asset, union, contract ids. */
 export async function getStellarConfig() {
   const ctl = new AbortController();
-  const t = setTimeout(() => ctl.abort(), 8000);
+  const t = setTimeout(() => ctl.abort(new Error('the node did not answer in 8 s')), 8000);
   try {
     const c = await call('/stellar/config', { signal: ctl.signal });
     try { localStorage.setItem(KEPT, JSON.stringify(c)); } catch { /* private mode */ }
