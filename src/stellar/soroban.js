@@ -90,6 +90,32 @@ export async function readFoodTokens(cfg, union, hexes) {
   return out;
 }
 
+/** Many land titles at once (18 Dec): land_title keeps each as persistent DataKey::Title(id), so one getLedgerEntries
+ *  call reads up to 200 (not a simulation each: the public RPC refuses bursts). Returns { [id]: Title | null }. */
+export async function readTitles(cfg, ids) {
+  const id = contractId(cfg, 'land_title');
+  if (!id) throw new Error('no land_title contract in the node config');
+  const contract = new Address(id).toScAddress();
+  const uniq = [...new Set(ids.map(Number))];
+  const keyOf = (t) => xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({
+    contract, durability: at(xdr.ContractDataDurability, 'persistent'),
+    key: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('Title'), sv.u64(t)]),
+  }));
+  const out = Object.fromEntries(uniq.map((t) => [t, null]));
+  const s = server(cfg);
+  for (let i = 0; i < uniq.length; i += 200) {
+    const part = uniq.slice(i, i + 200);
+    const keys = part.map(keyOf);
+    const want = keys.map((k) => k.toXDR('base64'));
+    const r = await s.getLedgerEntries(...keys);
+    for (const e of r.entries || []) {
+      const k = want.indexOf(e.key.toXDR('base64'));
+      if (k >= 0) out[part[k]] = scValToNative(at(at(e.val, 'contractData'), 'val'));
+    }
+  }
+  return out;
+}
+
 export const NO_XLM = 'This account has no XLM for the fee yet. Nila tops it up within the hour; try again later.';
 
 /** The result code of a refused transaction (sendTransaction status ERROR), e.g. 'txInsufficientBalance'. */

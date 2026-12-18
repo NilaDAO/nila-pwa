@@ -10,7 +10,7 @@
 // no "Sold" (no sales yet); crop health (useCropHealth) not shown.
 import { useQuery } from '@tanstack/react-query';
 import { useStellarConfig } from '../stellar/hooks';
-import { readContract, readFoodTokens, sv } from '../stellar/soroban';
+import { readContract, readFoodTokens, readTitles, sv } from '../stellar/soroban';
 import { borderClient } from '../border/api';
 import { keypadClient } from '../keypad/api';
 import { fromNodeCached, readRecordHashes, recordOutline } from '../plan/record';
@@ -193,7 +193,12 @@ export function useUnionMembers(api) {
       };
       const border = borderClient(s);
       const [titles, keypad, jobs, loanList] = await Promise.all([
-        api.unionTitles().then((r) => r.titles || []).catch(() => []),
+        // 18 Dec: from the indexer and the chain first (stellar/titles.js); the node adds name and shape.
+        import('../stellar/titles').then(({ loadUnionTitles }) => import('../wallet/phoneKey').then(({ indexerUrl }) => loadUnionTitles({
+          union: cfg.union, indexer: indexerUrl(cfg),
+          readTitles: (ids) => readTitles(cfg, ids),
+          fromNode: async () => (await api.unionTitles()).titles || [],
+        }))).catch(() => []),
         // Not a smartphone member's row (4 Nov recovery rows; 15 Nov the app-link row of Add a member): she is already a row
         // under her account or her border job.
         keypadClient(s).list().then((r) => (r.members || []).filter((k) => k.phone_type !== 'smartphone')).catch(() => []),
