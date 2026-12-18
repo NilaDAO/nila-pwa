@@ -6,6 +6,7 @@
 // DESIGN GAPs: "Member contributions" and the fund total have no formula in the design (see useUnionBook); no
 // waiting cash-outs list (executive decision 20 Oct: the leader scans her code when she comes); LP names are
 // short addresses; "Take a tour" is not built; the cash tasks the board leaves to L1 are listed below the cards.
+import { NoteBar } from '../loan/AssetParts';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNilaSigner } from '../wallet/signer';
@@ -477,7 +478,7 @@ export default function CashBoard({ settle, bring, onScanLp, tasks }) {
           {/* The union's cut of open loans' interest (treasury + rainy-day fee, 1.77% a year of the loan, 14 Dec): in paise when small. */}
           <div style={{ color: C.muted }}>+ {book ? (book.earningsPending < 10 ? `₹${book.earningsPending.toFixed(2)}` : inr(book.earningsPending)) : '…'} earnings pending</div>
           <Chip book={book} api={api} onFound={() => bookQ.refetch()} />
-          {bookQ.isError && <p style={{ color: C.coral, fontSize: 13, margin: 0 }}>The agreement list could not be read: {bookQ.error.message}</p>}
+          {bookQ.isError && !book && <NoteBar>The agreement list could not be read: {bookQ.error.message}</NoteBar>}
         </section>
         <section style={card} aria-label="Funds">
           {/* C3 (22 Oct): the ↓ deposit / ↑ withdraw pair is the card's control; none selected = closed, tapping the selected

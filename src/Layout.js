@@ -5,7 +5,11 @@ import ErrorBoundary from './utils/ErrorBoundary';
 import ErrorScreen from './components/UI/errorScreen';
 import { DataProvider, NavigationProvider, TxProvider, ViewModeProvider } from './utils/NavigationContext';
 import App from './App';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
+import { persistOptions } from './persist';
+import { useNodeDown, watchNode } from './nodeDown';
+import { NoteBar } from './loan/AssetParts';
 import { initInstallCapture, onInstallAvailable } from "./installPrompt";
 import PWA_diagnosis from "./features/registration/pwa_diagnosis.jsx";
 import RecordViewer from "./features/record/RecordViewer.js";
@@ -80,7 +84,8 @@ function Layout() {
   }, []);
 
   return (
-    <QueryClientProvider client={queryClientRef.current}>
+    <PersistQueryClientProvider client={queryClientRef.current} persistOptions={persistOptions}>
+      <NodeDownNote />
       <WalletRoot>
       <Router>
         <DataProvider>
@@ -103,8 +108,14 @@ function Layout() {
         </DataProvider>
       </Router>
       </WalletRoot>
-    </QueryClientProvider>
+    </PersistQueryClientProvider>
   );
+}
+
+// 18 Dec: the node does not answer: the info bar says the screens show what this phone last loaded.
+watchNode();
+function NodeDownNote() {
+  return useNodeDown() ? <NoteBar>Nila's server can't be reached. You see what this phone last loaded.</NoteBar> : null;
 }
 
 export default Layout;
