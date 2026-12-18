@@ -333,6 +333,7 @@ export default function Members({ go }) {
           </div>
         )}
         {msg && <span style={{ color: C.coral, fontWeight: 700 }}>{msg}</span>}
+        <ReadyBar ready={ready} order={order} setOrder={setOrder} sub={sub} setSub={setSub} />
         {cropHits.length > 0 && (
           <ul aria-label="Crops" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column' }}>
             {cropHits.map((c, i) => {
@@ -346,7 +347,6 @@ export default function Members({ go }) {
             })}
           </ul>
         )}
-        <ReadyBar ready={ready} order={order} setOrder={setOrder} sub={sub} setSub={setSub} />
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', borderTop: `1px solid ${C.raised}` }}>
           {list.slice(0, ready.picking ? list.length : n).flatMap((m, i) => (
             // 15 Dec (executive decision): in the Agreements sort a line where the cash at the office stops covering the
