@@ -19,7 +19,7 @@ import { UNION_START } from '../shell/MapStage';
 import { SOIL_COLOUR } from '../border/BorderMap';
 import { LabelsCtx } from '../shell/stageCtx';
 import { useContactBook } from '../union/hooks';
-import { PRESETS } from './MapLegend';
+import { GROW_NAMES, GROW_NEXT, PRESETS } from './MapLegend';
 import { healthOf, sowOf } from './financed';
 import { NoteBar } from '../loan/AssetParts';
 
@@ -40,9 +40,6 @@ export function unionCentre(members) {
   return k ? { lat: Math.round((lat / k) * 1e5) / 1e5, lng: Math.round((lng / k) * 1e5) / 1e5 } : UNION_START;
 }
 export const FILTER_NAMES = { none: 'Members', soil: 'Soil', agreements: 'Agreements', growing: 'Growing now' };
-// 18 Dec (executive decision): the Growing fill's switch, a tap on its chip: the chosen state full, the others faded.
-export const GROW_NAMES = { growing: 'Growing', harvested: 'Harvested', issues: 'Issues', unverified: 'Unverified' };
-const GROW_NEXT = { growing: 'harvested', harvested: 'issues', issues: 'unverified', unverified: 'growing' };
 
 /** { map, count }: the union map for a tab. fitBottom: the room the card leaves at the bottom (px). on: false reads
  *  nothing (a member's app, where the hook is still called). */
