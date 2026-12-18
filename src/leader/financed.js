@@ -59,6 +59,8 @@ export function healthOf(record, agreements) {
       out.push({ zone: z, name: names[z] || `Area ${z}`, crop: a.crop, matched, seen: p.crop_type, health: p.health,
         summary: matched ? p.health_summary || p.health_description || '' : '', stress: matched && alert.has(z),
         issue: matched && (BAD_HEALTH.has(p.health) || alert.has(z)),
+        // 18 Dec: the water outlook of the record (plan 060 §6): 'short' or 'watch' when matched.
+        water: matched && ['short', 'watch'].includes(p.water_outlook?.status) ? p.water_outlook.status : '',
         advice: matched ? [['Water', p.water_advice], ['Weeding', p.weeding_advice], ['Fertilizer', p.fertilizer_advice]].filter(([, t]) => t) : [] });
     }
   }

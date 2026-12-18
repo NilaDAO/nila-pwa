@@ -73,7 +73,10 @@ const G_OPTIONS = { mapTypeId: 'satellite', disableDefaultUI: true, gestureHandl
 
 // CP10's map label (board CropPlanQ3-xdlz): one chip, the crop bold and the yield under it; the picked area's chip
 // is filled in the accent with on-accent (ink) text (21 Oct), the others fade; an accepted area shows a check. Text from the node, never as HTML.
-function chip({ text, sub, acc, soil, regular }, on, faded, clickable) {
+// warn (18 Dec, the Growing fill): an icon before the name, no outline: 'health' (a warning triangle) or 'water' (a drop).
+const WARN = { health: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path>',
+  water: '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"></path>' };
+function chip({ text, sub, acc, soil, regular, warn }, on, faded, clickable) {
   const el = document.createElement('div');
   // A soil cover's chip (21 Oct) has a dashed green border, so it never reads as a crop for sale.
   // 13 Nov: a size smaller (12/11 px, tighter padding), so the labels cover less of the land.
@@ -87,6 +90,7 @@ function chip({ text, sub, acc, soil, regular }, on, faded, clickable) {
   if (acc) {
     a.insertAdjacentHTML('beforeend', `<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="${on ? '#121212' : '#D4CF5A'}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>`);
   }
+  (warn || []).forEach((w) => a.insertAdjacentHTML('beforeend', `<svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="${w.colour}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${WARN[w.icon] || ''}</svg>`));
   a.appendChild(document.createTextNode(text));
   el.appendChild(a);
   if (sub) {
