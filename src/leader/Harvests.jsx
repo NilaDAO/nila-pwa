@@ -33,7 +33,7 @@ const day = (t) => new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeri
 /** H2's map (25 Oct): only this group's crop agreements, each by the areas it grows on (from the member's field record),
  *  the member's name on the first; a member without a record shows the property. An AreaMap element itself, not a
  *  component around it: the map stage draws the element's own props (record, labels, chip). */
-// 18 Dec (executive decision): on the satellite map whatever the stage's Sat/Terrain switch, each area filled in its crop's
+// 18 Dec (executive decision): each area filled in its crop's
 // colour as the Growing map; a late harvest's line coral, a harvested one's the accent.
 function groupMap(group, members, cropColour) {
   const byAddr = Object.fromEntries((members || []).map((m) => [m.address, m]));
@@ -52,7 +52,7 @@ function groupMap(group, members, cropColour) {
     });
   }
   const chip = `${group?.shares?.length || 0} crop agreement${group?.shares?.length === 1 ? '' : 's'}`;
-  return <AreaMap record={zones.length ? { zones } : null} center={zones.length ? undefined : unionCentre(members)} labels={labels} plain={false} fitSide={90} fitBottom={Math.round(window.innerHeight * 0.5)} chip={chip}
+  return <AreaMap record={zones.length ? { zones } : null} center={zones.length ? undefined : unionCentre(members)} labels={labels} fitSide={90} fitBottom={Math.round(window.innerHeight * 0.5)} chip={chip}
     onSelect={(z) => { const t = z && String(z).split('#')[0]; const x = group?.shares?.find((y) => y.token === t); if (x?.route) window.location.hash = `#/members/${x.route}`; }} />;
 }
 
