@@ -67,8 +67,9 @@ export const harvestCrop = (key) => String(key || '').replace(KIND, '');
 const plainName = (name) => String(name || '').replace(/\s+(ratoon|\(long\)|long)$/i, '');
 
 /** The union's crop agreements by crop, then by harvest (start, mid or end of a month): the H1 rows and an H2 group. */
-/** `fodder` (15 Nov): the catalogue's fodder crops, not sold, so not on H1. */
-export function harvestGroups(members, shares, now = Date.now() / 1000, fodder = new Set()) {
+/** `fodder` (15 Nov): the catalogue's fodder crops, not sold, so not on H1. `colours` (15 Dec): the catalogue's colour
+ *  per crop key, for an agreement read from the chain alone (the node lists no colour for it). */
+export function harvestGroups(members, shares, now = Date.now() / 1000, fodder = new Set(), colours = {}) {
   const label = Object.fromEntries((members || []).map((m) => [m.address, m]));
   const crops = {};
   for (const [addr, v] of Object.entries(shares || {})) {
@@ -80,8 +81,9 @@ export function harvestGroups(members, shares, now = Date.now() / 1000, fodder =
       // Letters, digits and _ only: the id is a route argument (#/harvests/<id>).
       const base = harvestCrop(x.crop_key);
       const key = `${base}_${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${half(d)}`;
-      const c = (crops[base] ||= { crop: x.crop_key, name: plainName(x.crop), colour: x.colour, groups: {} });
-      if (/_plant$/.test(x.crop_key) && c.crop !== x.crop_key) Object.assign(c, { crop: x.crop_key, colour: x.colour || c.colour });
+      const colour = x.colour || colours[x.crop_key] || colours[base];
+      const c = (crops[base] ||= { crop: x.crop_key, name: plainName(x.crop), colour, groups: {} });
+      if (/_plant$/.test(x.crop_key) && c.crop !== x.crop_key) Object.assign(c, { crop: x.crop_key, colour: colour || c.colour });
       const g = (c.groups[key] ||= { key, crop: c.crop, at: Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), [1, 11, 21][half(d)]) / 1000,
         // No "Harvest" before it (25 Oct): the tab and the card say so already.
         label: `${PART[half(d)][0].toUpperCase()}${PART[half(d)].slice(1)} ${d.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })}${d.getUTCFullYear() !== new Date().getUTCFullYear() ? ` ${d.getUTCFullYear()}` : ''}`,

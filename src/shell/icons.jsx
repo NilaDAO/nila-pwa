@@ -41,6 +41,11 @@ export const QrIcon = (p) => line(<>
 // A padlock (lucide 'lock'): a field only the union's leaders can read (the contact book, 2 Nov).
 // A page outline (13 Nov): G2's field-record button.
 export const FileIcon = (p) => line(<><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" /><path d="M8 13h8M8 17h5" /></>, p);
+// A cracked piggy bank (17 Dec, lucide 'piggy-bank' + a crack): G2's Mark as default button.
+export const BrokenPiggyIcon = (p) => line(<>
+  <path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z" />
+  <path d="M2 9v1c0 1.1.9 2 2 2h1" /><path d="M16 11h.01" /><path d="m11 7.2-1.2 2.6 1.6 1.4-1.2 2.8" />
+</>, p);
 export const LockIcon = (p) => line(<><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></>, p);
 export const PlusIcon = (p) => line(<><path d="M12 5v14" /><path d="M5 12h14" /></>, p);
 export const ChevronIcon = (p) => line(<path d="m9 18 6-6-6-6" />, p);

@@ -78,13 +78,14 @@ const isIos = () => /iPhone|iPad|iPod/i.test(navigator.userAgent);
 export function InstallApp({ installAvailable }) {
   const canInstall = installAvailable || !!window.__nilaInstall?.evt;
   const mode = canInstall ? 'inst' : isIos() ? 'ios' : 'web';
-  const web = () => { try { localStorage.setItem('allowWeb', '1'); } catch { /* no storage */ } window.location.reload(); };
+  // 17 Dec: for this tab only (App.js), a small link rather than a button.
+  const web = () => { try { sessionStorage.setItem('allowWeb', '1'); } catch { /* no storage */ } window.location.reload(); };
   return (
     <div style={ground}>
       <div style={centre(120)}>
         <img src={LOGO} alt="Nila" style={{ width: 72, height: 72 }} />
-        <span role="heading" aria-level="1" style={h1}>Welcome to Nila</span>
-        <span style={sub}>Let us invest in you.</span>
+        <span role="heading" aria-level="1" style={h1}>{mode === 'web' ? 'Open Nila in Chrome' : 'Welcome to Nila'}</span>
+        <span style={sub}>{mode === 'web' ? 'Nila works as an app. Open this link in Chrome and install it.' : 'Let us invest in you.'}</span>
         {mode === 'inst' && <button type="button" style={cta} onClick={handleInstall}>Install the Nila app</button>}
         {mode === 'ios' && (
           <div style={steps}>
@@ -93,7 +94,8 @@ export function InstallApp({ installAvailable }) {
             <Step n={3} line>Open Nila from your home screen</Step>
           </div>
         )}
-        {(mode === 'web' || mode === 'ios') && <button type="button" style={{ ...btnSecondary, alignSelf: 'stretch', marginTop: mode === 'web' ? 20 : 0 }} onClick={web}>Continue on web</button>}
+        {(mode === 'web' || mode === 'ios') && <button type="button" onClick={web} style={{ marginTop: 24, padding: 8, border: 0, background: 'none',
+          color: '#94A3B8', fontSize: 12, textDecoration: 'underline', cursor: 'pointer' }}>Use the browser this time</button>}
       </div>
       <InfoNote>Install Nila to get your land title and access to new capital.</InfoNote>
     </div>

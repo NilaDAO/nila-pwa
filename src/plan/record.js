@@ -67,13 +67,16 @@ const idbGet = (db, k) => new Promise((resolve) => {
 });
 const idbPut = (db, k, v) => { try { db.transaction(IDB.store, 'readwrite').objectStore(IDB.store).put(v, k); } catch { /* full */ } };
 let dbp;
+const failed = new Map();
 /** fromNode, kept on this phone by record hash. */
 export async function fromNodeCached(hash) {
   const k = String(hash).toLowerCase();
   const db = await (dbp ||= idb().catch(() => null));
   const kept = db ? await idbGet(db, k) : undefined;
   if (kept) return kept;
-  const rec = await fromNode(hash);
+  // 18 Dec: a record that could not be fetched (or did not match its hash) is not asked again for 10 minutes.
+  if (failed.get(k) > Date.now()) throw new Error('record not available');
+  const rec = await fromNode(hash).catch((e) => { failed.set(k, Date.now() + 10 * 60_000); throw e; });
   if (db) idbPut(db, k, rec);
   return rec;
 }

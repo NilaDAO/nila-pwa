@@ -152,8 +152,11 @@ export const LAND_ROLE = { 'Our main income': 'main', 'One of several incomes': 
 /** L12: the accepted plans of lands this leader leads, waiting for approval (O11). */
 export function usePendingApprovals() {
   const api = usePlanClient();
-  return useQuery({ queryKey: qkPlan.pending(), enabled: !!api, queryFn: () => api.pendingApprovals(), refetchInterval: 60_000 });
+  return useQuery({ queryKey: qkPlan.pending(), enabled: !!api, queryFn: () => api.pendingApprovals() });   // 18 Dec: no timer
 }
+
+/** 18 Dec (executive decision): the leader's own action updates the list on the phone at once, not by asking the node. */
+export const dropPending = (qc, planId) => qc.setQueryData(qkPlan.pending(), (d) => (d?.plans ? { ...d, plans: d.plans.filter((p) => p.id !== planId) } : d));
 
 /** L12 Approve / Deny (executive decision, 16 Oct: she accepts, a leader approves, she mints). */
 export function useApprovePlan() {
@@ -163,7 +166,7 @@ export function useApprovePlan() {
     mutationFn: ({ planId, decision, reason, note }) => api.approve(planId, decision, reason, note),
     // 9 Dec: an approval leaves the waiting list only once its crop agreements are made (the caller refreshes it after
     // the mint); a failed mint kept showing the plan as done.
-    onSuccess: (_, v) => { if (v.decision !== 'approve') qc.invalidateQueries({ queryKey: qkPlan.pending() }); },
+    onSuccess: (_, v) => { if (v.decision !== 'approve') dropPending(qc, v.planId); },
   });
 }
 

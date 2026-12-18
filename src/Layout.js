@@ -24,7 +24,7 @@ import { setMetaThemeColor } from './utils/metaTheme.js';
 
 function Layout() {
   // ensure QueryClient is created once
-  const queryClientRef = useRef(new QueryClient());
+  const queryClientRef = useRef(new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false } } }))   // 18 Dec: lists load when their screen opens, not on every return to the app;
   const [installAvailable, setInstallAvailable] = useState(false);
 
   // set app-height reliably and update on resize/orientation change

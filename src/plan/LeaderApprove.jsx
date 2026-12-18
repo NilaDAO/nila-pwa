@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { C, FONT } from '../shell/tokens';
 import { ScreenHeader } from '../shell/ListRow';
-import { qkPlan, useApprovePlan, usePendingApprovals, usePlanClient, useTitleName } from './hooks';
+import { qkPlan, useApprovePlan, usePendingApprovals, usePlanClient, useTitleName, dropPending } from './hooks';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMintCropShares } from './mint';
 import { withInterRows } from './intercrop';
@@ -115,7 +115,7 @@ function L12({ plan, onDone, approvedAlready = false }) {
       if (decision !== 'approve') { onDone(); return; }
       // The union mints her crop agreements now (executive decision 21 Oct): this leader's key, her wallet.
       setApproved(true);
-      if ((await mint.run(plan.id)) === 'done') qc.invalidateQueries({ queryKey: qkPlan.pending() });
+      if ((await mint.run(plan.id)) === 'done') dropPending(qc, plan.id);
     } catch (e) { setError(e.message); setBusy(false); }
   };
   // After Approve the crop agreements are made as an N1 → N2/N3 sequence, then back to Assets (executive decision 23 Oct;

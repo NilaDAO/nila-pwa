@@ -22,9 +22,11 @@ export function useBorderClient() {
 }
 
 /** L1: the union's open border jobs (leader). */
+// 18 Dec (lazy): asked when a screen that shows it opens; every 30 s only while a job draws or mints.
 export function useBorderJobs(enabled = true) {
   const api = useBorderClient();
-  return useQuery({ queryKey: qkBorder.jobs(), enabled: !!api && enabled, queryFn: () => api.jobs(), refetchInterval: 30_000 });
+  return useQuery({ queryKey: qkBorder.jobs(), enabled: !!api && enabled, queryFn: () => api.jobs(),
+    refetchInterval: (q) => ((q.state.data || []).some((j) => BUSY.includes(j.status)) ? 30_000 : false) });
 }
 
 /** The soil the leader accepted per field (13 Nov): job id → { field n: 1–5 }, for this session. A field the node

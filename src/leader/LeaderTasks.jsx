@@ -20,6 +20,7 @@ import ListRow, { ListSection, ScreenHeader } from '../shell/ListRow';
 import MapCard from '../shell/MapCard';
 import { BanknoteIcon, CalendarIcon, CropIcon, PayOutIcon, PinIcon, RepayIcon, RupeeIcon, TractorIcon, UserPlusIcon } from '../shell/icons';
 import { useKnownMembers, useLeaderTodo, useUnionCash } from './hooks';
+import { useLeaderTaskCount } from '../shell/taskCount';
 import { accountFromQr, useUnionMembers } from './unionMembers';
 import { useStellarConfig } from '../stellar/hooks';
 import CameraView from '../shell/CameraView';
@@ -126,6 +127,7 @@ const KIND = { approve: [CropIcon, 'new'], share: [RupeeIcon, 'new'], collect: [
   settle: [BanknoteIcon], lp: [BanknoteIcon], border: [PinIcon], join: [UserPlusIcon] };
 
 export default function LeaderTasks({ go }) {
+  useLeaderTaskCount({ live: true });   // 18 Dec: Tasks loads the lists and keeps the badge's number
   const api = usePlanClient();
   const cash = useUnionCash().data;
   const todo = useLeaderTodo(api, cash);

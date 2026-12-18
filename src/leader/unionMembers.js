@@ -148,8 +148,9 @@ export function useUnionMembers(api) {
   const acct = s?.stellarAddress || '';
   return useQuery({
     queryKey: ['stellar', 'unionMembers', cfg?.union], enabled: !!api && !!s?.signHash && !!cfg?.contracts?.fund_core,
-    // Asked again every minute (26 Oct): only the rows changed since (cheap), so a removed or new member shows soon.
-    staleTime: 2 * 60_000, refetchInterval: 60_000,
+    // 18 Dec (executive decision, lazy): asked when a screen that shows it opens, at most once in 10 minutes (only the rows
+    // changed since), and on the refresh icon; no timer. The leader's own actions update it at once.
+    staleTime: 10 * 60_000,
     placeholderData: () => (cfg?.union && acct ? readKept(acct, cfg.union) : undefined),
     queryFn: async () => {
       // The node's compact members list (map-centred lane, 23 Oct): one row per member, with its crop agreements (25 Oct);

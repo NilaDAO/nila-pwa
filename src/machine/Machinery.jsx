@@ -17,7 +17,7 @@ import { signVoucherCode } from './voucherCode';
 import { Primary, inr, muted } from '../plan/ui';
 import { C, FONT, R } from '../shell/tokens';
 import { Card, CardTitle, KV, NoteBar } from '../loan/AssetParts';
-import { TRACTOR, acresFor, acresText, num, loadVoucherCode as load, rateForCrop, saveVoucherCode as save, shareOfToken, ta, unitsOf, useMachines, useRates, useVouchers } from './hooks';
+import { TRACTOR, acresFor, acresText, isPump, perAcre, wateringsText, workText, num, loadVoucherCode as load, rateForCrop, saveVoucherCode as save, shareOfToken, ta, unitsOf, useMachines, useRates, useVouchers } from './hooks';
 import { tokenHex } from '../stellar/soroban';
 import { useMyShares } from '../loan/MyShares';
 import MapCard from '../shell/MapCard';
@@ -58,6 +58,7 @@ export default function Machinery({ onBack }) {
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [lost, setLost] = useState();
+  const [waterings, setWaterings] = useState(1);   // the pump (17 Dec): waterings of the area on one code
   const list = vouchers.data || [];
   const balance = list.reduce((a, v) => a + v.left, 0);              // units
   // Her code: used once the voucher's used units moved since she signed it; expired after its ~48 h.
@@ -88,7 +89,8 @@ export default function Machinery({ onBack }) {
   const value = tractorRate ? inr((balance / 100) * tractorRate) : '';
   const area = share && share.centiAcres > 0 ? share.centiAcres / 100 : 0;
   const pays = v && each ? acresFor(v.left, each, tractorRate) : 0;
-  const acres = area > 0 ? Math.min(area, pays) : pays;
+  const pump = isPump(rate?.type);
+  const acres = pump ? Math.min((area || 1) * waterings, pays) : area > 0 ? Math.min(area, pays) : pays;
   const units = each ? unitsOf(acres, each, tractorRate) : 0;
   const online = typeof navigator === 'undefined' || navigator.onLine !== false;
 
@@ -131,7 +133,7 @@ export default function Machinery({ onBack }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <span style={{ width: 32, height: 32, borderRadius: 8, background: C.raised, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{qr}</span>
             <span style={{ display: 'flex', flexDirection: 'column', fontSize: 14, lineHeight: 1.5 }}>
-              <b>Open code · {rates.data?.find((r) => r.type === open.type)?.name || 'Machine'} · {open.acres != null ? acresText(open.acres) : `${open.work ?? ta(open.hours)} h`}</b>
+              <b>Open code · {rates.data?.find((r) => r.type === open.type)?.name || 'Machine'} · {open.acres != null ? workText(open.type, open.acres) : `${open.work ?? ta(open.hours)} h`}</b>
               <span style={{ color: C.muted }}>{hoursLeft(open.until)} hours left · not used yet</span>
             </span>
           </div>
@@ -169,19 +171,26 @@ export default function Machinery({ onBack }) {
             <div style={{ background: C.raised, borderRadius: R.button, overflow: 'hidden' }}>
               <button type="button" aria-expanded={picking} onClick={() => setPicking(!picking)} style={{ ...field, width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '0 16px', cursor: 'pointer', textAlign: 'left' }}>
                 <span style={{ flexGrow: 1, fontWeight: 700 }}>{rate.name}</span>
-                <span style={{ color: C.muted }}>{inr(each)} an acre</span>
+                <span style={{ color: C.muted }}>{inr(each)} {perAcre(rate.type)}</span>
                 <span style={{ display: 'flex', transform: picking ? 'rotate(180deg)' : 'none' }}>{chevron}</span>
               </button>
               {picking && avail.filter((r) => r.type !== rate.type).map((r) => (
                 <button key={r.type} type="button" onClick={() => { setType(r.type); setPicking(false); }}
                   style={{ ...field, width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '0 16px', cursor: 'pointer', textAlign: 'left', borderTop: `1px solid ${C.ink}`, borderRadius: 0 }}>
-                  <span style={{ flexGrow: 1 }}>{r.name}</span><span style={{ color: C.muted }}>{inr(r.total)} an acre</span>
+                  <span style={{ flexGrow: 1 }}>{r.name}</span><span style={{ color: C.muted }}>{inr(r.total)} {perAcre(r.type)}</span>
                 </button>
               ))}
             </div>
           )}
-          {v && <KV k="Job" v={`${nameOf(v.token)} · ${acresText(acres)}`} />}
-          {area > 0 && acres < area && <span style={{ color: C.muted, fontSize: 14 }}>Your voucher pays for {acresText(acres)} of the {acresText(area)} with this machine.</span>}
+          {v && <KV k="Job" v={`${nameOf(v.token)} · ${workText(rate?.type, acres)}`} />}
+          {v && pump && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <button type="button" aria-label="Fewer waterings" style={b} onClick={() => setWaterings((w) => Math.max(1, w - 1))}>−</button>
+              <span style={{ flex: 1, textAlign: 'center', fontSize: 16, fontWeight: 700 }}>{wateringsText(acres, area || 1)}</span>
+              <button type="button" aria-label="More waterings" style={b} disabled={acres >= pays} onClick={() => setWaterings((w) => w + 1)}>+</button>
+            </div>
+          )}
+          {!pump && area > 0 && acres < area && <span style={{ color: C.muted, fontSize: 14 }}>Your voucher pays for {acresText(acres)} of the {acresText(area)} with this machine.</span>}
           {rate && <KV k="Uses" v={`${ta(units)} tractor acres · ${inr(acres * each)}`} />}
           <KV k="Left after" v={`${ta(balance - units)} tractor acres`} />
           {open && <span style={{ color: C.muted, fontSize: 14 }}>Cancel the open code first.</span>}
@@ -301,7 +310,7 @@ export function HandBack({ member, session, onDone }) {
 function Code({ c, left, live, used, rate, onBack, onRemove }) {
   const [img, setImg] = useState();
   useEffect(() => { if (live) QRCode.toDataURL(c.entry, { width: 720, margin: 2, errorCorrectionLevel: 'M' }).then(setImg); }, [live, c.entry]);
-  const name = `${rate?.name || 'Machine'} · ${c.acres != null ? acresText(c.acres) : `${c.work ?? ta(c.hours)} h`}`;
+  const name = `${rate?.name || 'Machine'} · ${c.acres != null ? workText(c.type, c.acres) : `${c.work ?? ta(c.hours)} h`}`;
   if (!live) {
     return (
       <Page title={name} onBack={onBack}><Card label={name} style={{ gap: 12 }}>

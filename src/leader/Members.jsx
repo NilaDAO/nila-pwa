@@ -4,7 +4,7 @@
 // (#/members/<id>). No crop agreements here (22 Oct): they belong under batches (the Harvests tab, later).
 // Data: src/leader/unionMembers.js.
 import { useContactBook } from '../union/hooks';
-import { useLayoutEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useLayoutEffect, useMemo, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { readContract } from '../stellar/soroban';
 import { useKeypadMembers } from '../keypad/hooks';
@@ -13,13 +13,15 @@ import { usePlanClient } from '../plan/hooks';
 import { C, FONT, R, SHADOW } from '../shell/tokens';
 import MapCard from '../shell/MapCard';
 import RoundButton, { SettingsButton } from '../shell/RoundButton';
-import { ChevronIcon, HistoryIcon, RefreshIcon, ScanIcon, UserPlusIcon } from '../shell/icons';
+import { ChevronIcon, HistoryIcon, RefreshIcon, ScanIcon, UserPlusIcon, WarnIcon } from '../shell/icons';
+import { useCropPrices } from './harvestData';
+import { financedOf, healthOf, issueOf, issueText, outlookOf } from './financed';
 import { LeaderTasksButton } from '../shell/A1';
 import { SkeletonRows, UpdatingDot } from '../shell/Skeleton';
 import CameraView from '../shell/CameraView';
 import ListRow from '../shell/ListRow';
 import { inr } from '../plan/ui';
-import { accountFromQr, addressFromQr, useUnionMembers } from './unionMembers';
+import { accountFromQr, addressFromQr, useUnionMembers, useUnionShares } from './unionMembers';
 import { useStellarConfig } from '../stellar/hooks';
 import { accountOf } from '../stellar/account';
 import { scannedNewMember } from './AddMember';
@@ -32,10 +34,14 @@ import { ReachChip, ReadyBar, ReadyCircle, ReadySend, ReadyDots, TONE, useReadyP
 const PAGE = 10;
 const MORE = 20;
 // A row's second line: what she owes (coral when overdue), else where her onboarding stands, else her land.
-function owedText(m) {
-  const owed = m.loans.reduce((a, x) => a + (x.left || 0), 0);
-  return owed > 0 ? `${inr(owed)} owed${m.loans.some((x) => x.overdue) ? ' · overdue' : ''}` : '';
+// 15 Dec (executive decision): the node's joining notes, shortened in the list (no field count).
+function shortNote(note) {
+  const t = String(note || '');
+  if (/title on its way/.test(t)) return 'Title on its way';
+  if (/borders to check/.test(t)) return 'Borders to check';
+  return { 'Opened the link': 'Link opened', 'Keypad phone set up': 'Phone set up', 'Land title removed': 'Title removed' }[t] || t || 'SMS sent';
 }
+
 // 14 Dec: the Mode sort, in this order: joining, SMS only, assist mode (a key on her phone, smartphone or keypad),
 // self mode (Privy). From her account's signer on chain (as G2's "Account" row) and the node's keypad row.
 const MODES = ['joining', 'sms', 'assist', 'self'];
@@ -76,7 +82,6 @@ export default function Members({ go }) {
   // The card's place as this screen closes (G2 opening): read back above.
   // A layout clean-up: it runs before G2's card sets its own place.
   useLayoutEffect(() => () => { g2Return.stop = lastStop(); }, []);
-  const { map } = useLeaderMap(legend, half ? Math.round(window.innerHeight * 0.62) : 170, true, null, setLegend);
   // No S1 here (22 Oct): the card shows at once; grey rows until the first list, the phone's copy meanwhile.
   const waiting = !members.data;
   // The leaders' contact book (1 Nov): the full name a leader gave the account, with the public farm name.
@@ -90,12 +95,20 @@ export default function Members({ go }) {
   const needle = ((/^G/.test(pasted) && cfg && accountOf(cfg, pasted)) || pasted || q.trim()).toLowerCase();
   // A member holds a land title (24 Oct); people still onboarding (keypad link, fields sent, title on its way) are
   // listed under "Joining"; anyone else (no title and no onboarding, e.g. a test borrower) is not listed.
-  const match = (m) => !needle || [m.label, book.data?.names.get(m.address)?.name, m.name, m.phone, m.address, ...m.lands.map(String)].some((v) => String(v || '').toLowerCase().includes(needle));
+  // 18 Dec: also by crop ("paddy"): the crops of her crop agreements, not the lapsed ones.
+  const shares = useUnionShares(api);
+  const cropsOf = (m) => (shares.data?.[m.address]?.shares || []).filter((x) => !x.lapsed).flatMap((x) => [x.crop, x.crop_key]);
+  const hits = (m, n) => !n || [m.label, book.data?.names.get(m.address)?.name, m.name, m.phone, m.address, ...m.lands.map(String), ...cropsOf(m)].some((v) => String(v || '').toLowerCase().includes(n));
+  const match = (m) => hits(m, needle);
+  // 17 Dec: the map shows only the search's results; deferred, so typing stays quick while the map redraws.
+  const mapNeedle = useDeferredValue(needle);
+  const only = mapNeedle ? (members.data || []).filter((m) => hits(m, mapNeedle)).map((m) => m.key).join('\n') || '-' : '';
+  const { map, note } = useLeaderMap(legend, half ? Math.round(window.innerHeight * 0.62) : 170, true, null, setLegend, only);
   const joiningOf = (m) => !m.lands.length && (!!m.note || !!m.job || String(m.key).startsWith('keypad:'));
   const membersAll = all.filter((m) => m.lands.length);
   // Ready to pick up (12 Dec, from the Cash tab): a sort chip puts the members with cash ready first, in that order;
   // while messaging only they are listed (members still joining hold no title, so no cash is ready for them).
-  const [order, setOrder] = useState('abc');   // 12 Dec: ABC by default
+  const [order, setOrder] = useState('new');   // 15 Dec: Agreements by default (ABC replaced by Repay)
   const [sub, setSub] = useState('');   // the filter's option for the main sort (ReadyPickup SUBS)
   const ready = useReadyPickup(all, api, book.data, order, sub);
   const cashSort = order === 'new';
@@ -105,13 +118,72 @@ export default function Members({ go }) {
   const isJoining = new Set(joiningAll.map((m) => m.key));
   const modeOf = useModes(membersAll, order === 'mode');
   const rank = (m) => { const i = MODES.indexOf(isJoining.has(m.key) ? 'joining' : modeOf(m)); return i < 0 ? MODES.length : i; };
-  // 12 Dec: ABC = every row by its title (the contact book's name, else the farm name), joining members among them.
+  // 12 Dec: by the row's title (the contact book's name, else the farm name). 15 Dec (executive decision): no ABC sort;
+  // members with nothing for the chosen sort follow A–Z, members still joining last.
   const abc = (a, b) => personal(a).localeCompare(personal(b), undefined, { sensitivity: 'base' });
+  // 15 Dec (executive decision): Repay, members with an open loan first: overdue first (default), harvested (the
+  // harvest reported on chain, repayment due now), due soonest or largest first.
+  const owedOf = (m) => m.loans.reduce((t, x) => t + (x.left || 0), 0);
+  const dueOf = (m) => Math.min(...m.loans.filter((x) => (x.left || 0) > 0).map((x) => x.due || Infinity));
+  const harvestedOf = (m) => Math.min(...(shares.data?.[m.address]?.shares || []).filter((x) => x.loan && x.harvested).map((x) => x.harvested), Infinity);
+  const overdueOf = (m) => m.loans.some((x) => x.overdue && (x.left || 0) > 0);
+  const byDue = (a, b) => dueOf(a) - dueOf(b);
+  const repayCmp = sub === 'harvested' ? (a, b) => (harvestedOf(a) - harvestedOf(b)) || byDue(a, b)
+    : sub === 'due' ? byDue : sub === 'largest' ? (a, b) => owedOf(b) - owedOf(a)
+      : sub === 'crop' ? (a, b) => cropOf(a).localeCompare(cropOf(b)) || byDue(a, b)
+        : sub === 'issue' ? (a, b) => (ISSUES.indexOf(fins.get(a.key)?.issue || '') - ISSUES.indexOf(fins.get(b.key)?.issue || '')) || byDue(a, b)
+          : (a, b) => (overdueOf(b) - overdueOf(a)) || byDue(a, b);
+  const owing = membersAll.filter((m) => owedOf(m) > 0);
+  // 17 Dec (executive decision): Financed (was Repay): her financed crops' dots, a warning when the expected sales are
+  // below what she owes (coral) or a zone of them has a crop health issue (amber), By crop and By issue, and a divider
+  // with its name between the groups of each option.
+  const prices = useCropPrices();
+  const priceOf = (crop) => {
+    const b = (prices.data || []).find((x) => x.crop === crop);
+    return { inrPerKg: b?.inrPerKg > 0 ? b.inrPerKg : b?.catalogueInrPerKg || 0 };
+  };
+  const finOf = (m) => {
+    const fin = financedOf(shares.data?.[m.address]);
+    const outlook = outlookOf(fin, priceOf);
+    const health = healthOf(m.record, fin);
+    return { fin, outlook, health, issue: issueOf(outlook, health) };
+  };
+  const fins = order === 'repay' ? new Map(owing.map((m) => [m.key, finOf(m)])) : new Map();
+  // Her main crop: the financed crop with the most left to repay.
+  const cropOf = (m) => [...(fins.get(m.key)?.fin || [])].sort((a, b) => b.loan.left - a.loan.left)[0]?.crop || '';
+  const ISSUES = ['repay', 'health', ''];
+  const ISSUE_GROUP = { repay: 'Hard to repay', health: 'Crop health issue', '': 'No issue' };
+  const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  // 17 Dec (executive decision): the due date in the divider, not on each row: two-week windows from a Monday, written as
+  // Harvests' dates ("Due 30 Mar – 12 Apr").
+  const dueMonth = (m) => {
+    const t = dueOf(m);
+    if (!Number.isFinite(t)) return 'No due date yet';
+    const W = 14 * 86400; const MON = 345600;   // 5 Jan 1970, a Monday
+    const a = MON + Math.floor((t - MON) / W) * W;
+    const d = (x) => new Date(x * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+    return `Due ${d(a)} – ${d(a + W - 86400)}`;
+  };
+  const groupOf = (m) => (sub === 'largest' ? ''
+    : sub === 'harvested' ? (Number.isFinite(harvestedOf(m)) ? 'Harvested' : 'Growing')
+      : sub === 'due' ? dueMonth(m)
+        : sub === 'crop' ? cap(cropOf(m) || 'Crop')
+          : sub === 'issue' ? ISSUE_GROUP[fins.get(m.key)?.issue || '']
+            : (overdueOf(m) ? 'Overdue' : dueMonth(m)));
   // 14 Dec: while messaging, the same list without members still joining (no title, nothing to reach them by).
-  const list = (order === 'abc' ? [...sorted, ...joiningAll].sort(abc)
-    : order === 'mode' ? [...joiningAll, ...sorted].sort((a, b) => rank(a) - rank(b) || abc(a, b)) : [...sorted, ...joiningAll])
+  const list = (order === 'repay' ? [...owing.sort(repayCmp), ...membersAll.filter((m) => !(owedOf(m) > 0)).sort(abc), ...joiningAll.sort(abc)]
+    : order === 'mode' ? [...joiningAll, ...sorted].sort((a, b) => rank(a) - rank(b) || abc(a, b))
+      : [...ready.list.map((r) => r.m), ...membersAll.filter((m) => !ready.byKey.has(m.key)).sort(abc), ...joiningAll.sort(abc)])
     .filter(match).filter((m) => !ready.picking || !isJoining.has(m.key));
   const left = ready.picking ? 0 : list.length - n;
+  // The Financed sort's group of a row (members not financed under one divider; members joining have none).
+  const groupKey = (m) => (isJoining.has(m.key) ? '' : owedOf(m) > 0 ? groupOf(m) : 'Not financed');
+  const divider = (key, text) => (
+    <li key={key} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0' }}>
+      <span style={{ flex: 1, borderTop: `1px solid ${C.muted}` }} />
+      <span style={{ color: C.muted, fontSize: 11, fontWeight: 700, letterSpacing: 0.4, whiteSpace: 'nowrap' }}>{text}</span>
+      <span style={{ flex: 1, borderTop: `1px solid ${C.muted}` }} />
+    </li>);
   const onQr = async (text) => {
     setScan(false);
     // Her crop agreement QR (her Ready share, 23 Oct): straight to L11 with that share picked.
@@ -136,9 +208,85 @@ export default function Members({ go }) {
   const field = { height: 44, borderRadius: R.button, border: 0, background: C.raised, color: C.text, fontFamily: FONT, fontSize: 14 };
   const pillBtn = { ...field, height: 36, borderRadius: R.round, fontWeight: 700, padding: '0 14px', display: 'flex', alignItems: 'center',
     gap: 8, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 };
+  // One row of the list (15 Dec: a function, so the cash line can go before a row).
+  const cutKey = cashSort ? ready.list.find((r) => r.tone && r.tone !== 'ok')?.m.key : undefined;
+  const rowOf = (m, i) => {
+    if (isJoining.has(m.key)) {
+      return <ListRow key={m.key} first={i === 0} title={personal(m)} sub={<span style={{ color: C.muted }}>{shortNote(m.note)}</span>}
+        trailing={<span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span style={{ height: 24, padding: '0 8px', borderRadius: R.round, background: C.raised, color: C.muted, fontSize: 11, fontWeight: 700, letterSpacing: 0.4,
+            display: 'flex', alignItems: 'center' }}>Joining</span><ChevronIcon color={C.muted} /></span>}
+        onClick={() => pick(m.key)} />;
+    }
+    // 14 Dec: in the Mode sort every row shows its mode, also a member with cash ready. 15 Dec: dots and the cash
+    // chip in the Agreements sort only.
+    const r = order === 'new' ? ready.byKey.get(m.key) : null;
+    if (!r) {
+      const mode = order === 'mode' && MODE_TEXT[modeOf(m)];
+      if (ready.picking) {
+        const how = ready.howOf(m);
+        return <ListRow key={m.key} first={i === 0} title={personal(m)} sub={<span style={{ color: C.muted }}>{m.label}</span>}
+          trailing={<span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8 }}><ReachChip how={how} /></span>}
+          lead={<ReadyCircle on={!!ready.picked[m.key]} can={!!how} known={!!ready.reach} />}
+          onClick={() => how && ready.toggle(m.key)} />;
+      }
+      // 15 Dec (executive decision): the contact name over the farm name only; the farm name as the title when the
+      // contact book has no name. In the Repay sort a member who owes: when it is due (coral when overdue, Harvested
+      // once reported) and what is left in the chip.
+      const contact = m.address && book.data?.names.get(m.address)?.name;
+      const owes = order === 'repay' && owedOf(m) > 0;
+      const late = owes && overdueOf(m);
+      const f = owes ? fins.get(m.key) : null;
+      // 17 Dec: the dots only; the due date is in the divider.
+      const when = owes && Number.isFinite(harvestedOf(m)) ? 'Harvested' : '';
+      const sub = owes ? <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+        {f?.fin.length > 0 && <ReadyDots r={{ xs: f.fin.map((x) => ({ token: x.token, name: x.crop, crop: x.crop_key, colour: x.colour })) }} colourOf={ready.colourOf} />}
+        <span style={{ color: late ? C.coral : C.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{when || (f?.fin.length ? '' : m.label)}</span></span>
+        : contact ? <span style={{ color: C.muted }}>{m.label}</span> : undefined;
+      // The warning left of the amount; a tap says why in the info bar.
+      const warn = f?.issue && (
+        <button type="button" aria-label={f.issue === 'repay' ? 'Hard to repay' : 'Crop health issue'}
+          onClick={(ev) => { ev.stopPropagation(); ready.setNote(issueText(f.issue, f.outlook, f.health)); }}
+          style={{ width: 28, height: 24, padding: 0, border: 0, borderRadius: R.round, background: C.raised, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+          <WarnIcon size={14} color={f.issue === 'repay' ? C.coral : C.gold} /></button>);
+      const chipStyle = { height: 24, padding: '0 8px', borderRadius: R.round, background: C.raised, color: C.muted, fontSize: 11, fontWeight: 700, letterSpacing: 0.4,
+        display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' };
+      return <ListRow key={m.key} first={i === 0} title={personal(m)} sub={sub}
+        trailing={mode ? <span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span style={chipStyle}>{mode}</span><ChevronIcon color={C.muted} /></span>
+          : owes ? <span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+            {warn}
+            <span style={{ height: 24, padding: '0 10px', borderRadius: R.round, border: `1px solid ${late ? C.coral : C.muted}`, color: late ? C.coral : C.text, fontSize: 12, fontWeight: 700,
+              display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>{inr(owedOf(m))}</span><ChevronIcon color={C.muted} /></span> : undefined}
+        onClick={() => pick(m.key)} />;
+    }
+    // Cash ready: the crop dots in place of the farm name, the amount in place of the chevron, and the row
+    // coloured while a sort is chosen (11 Dec: green covered by the office cash, orange by brings, red beyond).
+    const how = ready.howOf(m);
+    const on = !!ready.picked[m.key];
+    const last = ready.sentAt[m.key];
+    // 15 Dec (executive decision): a loan of another season not repaid yet: no owed amount, the chip says Repay
+    // first and the dots are grey.
+    const repayFirst = m.loans.some((x) => (x.left || 0) > 0);
+    return (
+      <ListRow key={m.key} first={i === 0} title={personal(m)}
+        sub={<span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><ReadyDots r={r} colourOf={ready.colourOf} grey={repayFirst} /></span>}
+        sub2={last && `${last.how === 'sms' ? 'SMS' : 'Notification'} sent ${new Date(last.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`}
+        // 14 Dec: the amount in the chip's place (as Joining), with the chevron back.
+        trailing={<span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+          {ready.picking && <ReachChip how={how} />}
+          <span style={{ height: 24, padding: '0 10px', borderRadius: R.round, border: `1px solid ${C.muted}`, color: C.text, fontSize: 12, fontWeight: 700,
+            display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>{repayFirst ? 'Repay first' : inr(r.total)}</span><ChevronIcon color={C.muted} /></span>}
+        lead={ready.picking && <ReadyCircle on={on} can={!!how} known={!!ready.reach} />}
+        onClick={() => (ready.picking ? how && ready.toggle(m.key) : pick(m.key))}
+        // 15 Dec (executive decision): no red tint for now (a row the cash does not cover stays plain).
+        style={cashSort && r.tone && r.tone !== 'short' ? { background: TONE[r.tone], borderTop: 0, borderRadius: R.button, padding: '12px 10px', margin: '0 -10px 4px', width: 'calc(100% + 20px)' } : undefined} />
+    );
+  };
   return (
     <MapCard style={{ padding: '0 8px', fontFamily: FONT, color: C.text }} head={head} map={map} full={!half}
       tools={<LegendChips legend={legend} onChange={setLegend} />} toolsEnd={<StyleSwitch />}>
+      {note}
       <section aria-label="Members" style={{ background: C.ink, borderRadius: R.card, boxShadow: SHADOW, padding: '14px 22px 22px',
         display: 'flex', flexDirection: 'column', gap: 12, fontSize: 14, lineHeight: 1.5 }}>
         {/* 12 Dec: when the buttons don't fit beside it, "N members" goes up a line; the buttons stay on one line. */}
@@ -181,51 +329,17 @@ export default function Members({ go }) {
         {msg && <span style={{ color: C.coral, fontWeight: 700 }}>{msg}</span>}
         <ReadyBar ready={ready} order={order} setOrder={setOrder} sub={sub} setSub={setSub} />
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', borderTop: `1px solid ${C.raised}` }}>
-          {list.slice(0, ready.picking ? list.length : n).map((m, i) => {
-            if (isJoining.has(m.key)) {
-              return <ListRow key={m.key} first={i === 0} title={personal(m)} sub={<span style={{ color: C.muted }}>{m.note || 'SMS sent'}</span>}
-                trailing={<span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ height: 24, padding: '0 10px', borderRadius: R.round, border: `1px solid ${C.muted}`, color: C.muted, fontSize: 12, fontWeight: 600,
-                    display: 'flex', alignItems: 'center' }}>Joining</span><ChevronIcon color={C.muted} /></span>}
-                onClick={() => pick(m.key)} />;
-            }
-            // 14 Dec: in the Mode sort every row shows its mode, also a member with cash ready.
-            const r = order === 'mode' ? null : ready.byKey.get(m.key);
-            const owed = <span style={{ color: m.loans.some((x) => x.overdue) ? C.coral : C.muted }}>{owedText(m)}</span>;
-            if (!r) {
-              const mode = order === 'mode' && MODE_TEXT[modeOf(m)];
-              if (ready.picking) {
-                const how = ready.howOf(m);
-                return <ListRow key={m.key} first={i === 0} title={personal(m)} sub={<span style={{ color: C.muted }}>{m.label}</span>}
-                  trailing={<span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8 }}><ReachChip how={how} /></span>}
-                  lead={<ReadyCircle on={!!ready.picked[m.key]} can={!!how} known={!!ready.reach} />}
-                  onClick={() => how && ready.toggle(m.key)} />;
-              }
-              return <ListRow key={m.key} first={i === 0} title={personal(m)} sub={<span style={{ color: m.loans.some((x) => x.overdue) ? C.coral : C.muted }}>{owedText(m) ? `${m.label} · ${owedText(m)}` : m.label}</span>}
-                trailing={mode ? <span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ height: 24, padding: '0 10px', borderRadius: R.round, border: `1px solid ${C.muted}`, color: C.muted, fontSize: 12, fontWeight: 600,
-                    display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>{mode}</span><ChevronIcon color={C.muted} /></span> : undefined}
-                onClick={() => pick(m.key)} />;
-            }
-            // Cash ready: the crop dots in place of the farm name, the amount in place of the chevron, and the row
-            // coloured while a sort is chosen (11 Dec: green covered by the office cash, orange by brings, red beyond).
-            const how = ready.howOf(m);
-            const on = !!ready.picked[m.key];
-            const last = ready.sentAt[m.key];
-            return (
-              <ListRow key={m.key} first={i === 0} title={personal(m)}
-                sub={<span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><ReadyDots r={r} colourOf={ready.colourOf} />{owedText(m) && owed}</span>}
-                sub2={last && `${last.how === 'sms' ? 'SMS' : 'Notification'} sent ${new Date(last.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`}
-                // 14 Dec: the amount in the chip's place (as Joining), with the chevron back.
-                trailing={<span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-                  {ready.picking && <ReachChip how={how} />}
-                  <span style={{ height: 24, padding: '0 10px', borderRadius: R.round, border: `1px solid ${C.muted}`, color: C.text, fontSize: 12, fontWeight: 700,
-                    display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>{inr(r.total)}</span><ChevronIcon color={C.muted} /></span>}
-                lead={ready.picking && <ReadyCircle on={on} can={!!how} known={!!ready.reach} />}
-                onClick={() => (ready.picking ? how && ready.toggle(m.key) : pick(m.key))}
-                style={cashSort && r.tone ? { background: TONE[r.tone], borderTop: 0, borderRadius: R.button, padding: '12px 10px', margin: '0 -10px 4px', width: 'calc(100% + 20px)' } : undefined} />
-            );
-          })}
+          {list.slice(0, ready.picking ? list.length : n).flatMap((m, i) => (
+            // 15 Dec (executive decision): in the Agreements sort a line where the cash at the office stops covering the
+            // members above it (at the top when it covers none), in place of the red tint.
+            cashSort && !ready.picking && m.key === cutKey ? [
+              <li key={`cut-${m.key}`} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0' }}>
+                <span style={{ flex: 1, borderTop: `1px solid ${C.muted}` }} />
+                <span style={{ color: C.muted, fontSize: 11, fontWeight: 700, letterSpacing: 0.4, whiteSpace: 'nowrap' }}>{i === 0 ? 'No cash available' : 'Cash available ends here'}</span>
+                <span style={{ flex: 1, borderTop: `1px solid ${C.muted}` }} />
+              </li>, rowOf(m, i)]
+              : order === 'repay' && !ready.picking && (i === 0 || groupKey(list[i - 1]) !== groupKey(m)) && groupKey(m) ? [divider(`g-${m.key}`, groupKey(m)), rowOf(m, i)]
+                : [rowOf(m, i)]))}
           {waiting && <li><SkeletonRows rows={5} /></li>}
           {!waiting && !list.length && <li style={{ color: C.muted, padding: '12px 0', borderTop: `1px solid ${C.raised}` }}>
             {needle ? 'No member found.' : 'No members yet.'}</li>}

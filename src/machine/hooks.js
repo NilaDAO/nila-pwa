@@ -27,6 +27,9 @@ export const TYPE_NAMES = {
   14: 'Combine harvester', 15: 'Paddy reaper', 16: 'Thresher', 17: 'Tractor + boom sprayer', 18: 'Power sprayer',
   19: 'Drone sprayer', 20: 'Laser land leveller', 21: 'Tractor + mulcher', 22: 'Groundnut digger', 23: 'Sugarcane harvester',
   24: 'Baler',
+  // 17 Dec (executive decision): the pump's acre is an acre watered; one claim may cover several waterings (machinery
+  // has no area cap for it).
+  25: 'Pump',
 };
 /** The voucher categories of LS Add a voucher (2 Nov). Only Mechanisation exists on-chain (machinery prices an acre
  *  of machine work); the other categories are samples of what the union could offer, not on-chain yet: they need their
@@ -59,6 +62,15 @@ export const unitsOf = (acres, rate, tractor) => (tractor > 0 ? Math.ceil(Math.r
 export const acresFor = (units, rate, tractor) => (rate > 0 ? Math.floor(Math.round((units * tractor) / rate * 1e6) / 1e6) / 100 : 0);
 /** Acres with up to two decimals ("1.07 ac"). */
 export const acresText = (a) => `${Math.round(Number(a || 0) * 100) / 100} ac`;
+/** The pump: priced and claimed by the acre watered (17 Dec). */
+export const PUMP = 25;
+export const isPump = (t) => Number(t) === PUMP;
+/** "an acre", or "an acre watered" for the pump. */
+export const perAcre = (t) => (isPump(t) ? 'an acre watered' : 'an acre');
+/** acresText, with "watered" for the pump ("1.5 ac watered"). */
+export const workText = (t, a) => `${acresText(a)}${isPump(t) ? ' watered' : ''}`;
+/** Waterings of an area (one decimal): "3 waterings". */
+export const wateringsText = (a, area) => { const n = area > 0 ? Math.round((a / area) * 10) / 10 : 0; return `${n} ${n === 1 ? 'watering' : 'waterings'}`; };
 
 /** A crop agreement's crop family and area as machinery reads them from its token id (FoodToken packTokenId: crop code
  *  at bit 204, area in m² at bit 148): { family, centiAcres } (rounded up, as the contract's area cap). */

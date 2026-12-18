@@ -8,7 +8,7 @@
 //  - cash: the property outline of each member with a crop agreement taken up (cash drawn), with the name (25 Nov);
 //  - harvests: what grows on each area now, from the record (its crop's colour; unidentified in grey).
 // (Crop plan keeps the leader's own property, CropPlanFlow.)
-import { useCallback, useContext, useMemo } from 'react';
+import { useCallback, useContext, useMemo, useState } from 'react';
 import { areasOf } from '../plan/record';
 import AreaMap, { ringsOf } from '../plan/AreaMap';
 import { useCropCatalogue, usePlanClient } from '../plan/hooks';
@@ -19,7 +19,9 @@ import { UNION_START } from '../shell/MapStage';
 import { SOIL_COLOUR } from '../border/BorderMap';
 import { LabelsCtx } from '../shell/stageCtx';
 import { useContactBook } from '../union/hooks';
-import { PRESETS } from './MapLegend';
+import { GROW_NAMES, GROW_NEXT, PRESETS } from './MapLegend';
+import { healthOf, sowOf } from './financed';
+import { NoteBar } from '../loan/AssetParts';
 
 // Where the union map looks before any member has land on it: UNION_START (MapStage).
 
@@ -49,7 +51,8 @@ const EMPTY = '#6B7280';
 // focus (3 Dec, G2): one member's key: the map zooms to her land, her title's fields outlined with their names; the
 // others as on Members. A tap on her land goes back to the list, on another member's to theirs.
 // setLegend (4 Dec): the tab's legend setter; a tap on the Agreements chip switches Ready ⇄ Taken up.
-export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = true, focus = null, setLegend = null) {
+// only (17 Dec): the member keys to draw, one per line ('' = all): Members' search shows only its results on the map.
+export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = true, focus = null, setLegend = null, only = '') {
   const fill = legend?.fill || 'none';
   const client = usePlanClient();
   const api = on ? client : null;
@@ -67,7 +70,10 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
     return list.map((m) => { const n = m.address && book.data.names.get(m.address)?.name; return n ? { ...m, label: n } : m; });
   }, [members.data, names, book.data]);
   const me = s?.stellarAddress;
-  const pick = useCallback((key) => {
+  // 18 Dec: a tap on an unverified agreement's area says what the satellite sees (the info bar), in place of opening her.
+  const [note, setNote] = useState(null);
+  const pick = useCallback((key, why) => {
+    if (why) { setNote({ text: why, n: Date.now() }); return; }
     const m = all.find((x) => x.key === key);
     if (!m) return;
     window.location.hash = focus && key === focus ? '#/members' : m.address && m.address === me ? '#/crop' : `#/members/${m.route}`;
@@ -112,7 +118,12 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
     const scale = sums.length ? { lo, hi, overdue: [...totals.values()].some((t) => t.overdue) } : undefined;
     const heatOf = (t) => (t.overdue || !(hi > lo) ? 0.75 : 0.15 + (0.6 * (t.sum - lo)) / (hi - lo));
     const add = (id, geometry, lab) => { if (geometry && !label[id]) { zones.push({ zone_id: id, geometry }); label[id] = { ...lab, regular: true }; } };
+    const keep = only ? new Set(only.split('\n')) : null;
+    const grow = GROW_NAMES[legend?.grow] ? legend.grow : 'growing';
+    const grown = { growing: 0, harvested: 0, issues: 0, unverified: 0 };
+    const whyOf = {};
     for (const m of all) {
+      if (keep && !keep.has(m.key)) continue;
       const areas = areasOf(m.record).filter((z) => z.geometry);   // 14 Nov: scattered unknown pieces shared out (plan/scattered.js)
       if (!areas.length && !m.places.length) continue;
       const under = [];   // this member's fill: [id, geometry, colour, text?]
@@ -127,19 +138,46 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
           (m.places.length ? m.places.map((p) => p.geometry) : areas.map((z) => z.geometry)).forEach((g, i) => under.push([`a${i}`, g, colour, undefined, heatOf(t)]));
         }
       } else if (fill === 'growing') {
-        // What grows on each area now, in its crop's colour, named by its crop.
-        const now = growing(m.record);
-        areas.forEach((z) => {
-          const k = now[z.zone_id];
-          if (k === undefined || k === 'unknown') return;   // 3 Dec: unidentified crops not drawn (her land grey, below)
-          const c = cropOf(k);
-          under.push([`g${z.zone_id}`, z.geometry, c.colour, c.name]);
+        // 18 Dec (executive decision): her crop agreements' own areas (from the chain, not the satellite's guess), in the
+        // crop's colour: growing solid; harvested (the harvest reported on chain) faded with a white edge; not sown yet a
+        // dashed outline only; a health or water issue of the record an icon on its name (no outline).
+        const now = Date.now() / 1000;
+        const mine = (shares.data?.[m.address]?.shares || []).filter((x) => !x.lapsed).map((x) => ({ ...x, sow: sowOf(x.token) }));
+        const health = Object.fromEntries(healthOf(m.record, mine).map((h) => [h.zone, h]));
+        const byId = Object.fromEntries(areas.map((z) => [String(z.zone_id), z]));
+        const seen = new Set();
+        // 18 Dec: one agreement, one label: its areas joined to its first (one chip, no lines between them); counted once.
+        mine.forEach((x) => {
+          const zids = (x.zones || []).map(String).filter((zid) => byId[zid] && !seen.has(zid));
+          if (!zids.length) return;
+          zids.forEach((zid) => seen.add(zid));
+          const c = cropOf(x.crop_key || x.crop);
+          const hs = zids.map((zid) => health[zid]).filter(Boolean);
+          const water = hs.some((h) => h.water === 'short') ? 'short' : hs.some((h) => h.water) ? 'watch' : '';
+          const warn = [...(hs.some((h) => h.issue) ? [{ icon: 'health', colour: C.gold }] : []), ...(water ? [{ icon: 'water', colour: water === 'short' ? C.coral : C.gold }] : [])];
+          // 18 Dec: the record's verification: unverified if any of its areas is, verified when all are, else pending.
+          const vs = hs.map((h) => h.verification).filter(Boolean);
+          const unv = vs.find((v) => v.status === 'unverified');
+          const verified = vs.length === zids.length && vs.every((v) => v.status === 'verified');
+          if (unv) grown.unverified += 1;
+          const why = unv ? `The satellite sees ${unv.crop_seen ? String(unv.crop_seen).replace(/_/g, ' ') : 'another crop'}${unv.sos_seen ? `, sown about ${new Date(unv.sos_seen).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}` : ''}.` : '';
+          if (unv) warn.push({ icon: 'unverified', colour: C.gold });
+          const state = x.harvested > 0 ? 'harvested' : x.sow && new Date(x.sow).getTime() / 1000 > now ? 'later' : 'growing';
+          grown[state === 'later' ? 'growing' : state] += 1;
+          if (warn.some((w) => w.icon !== 'unverified')) grown.issues += 1;
+          const on = grow === 'unverified' ? !!unv : grow === 'issues' ? warn.some((w) => w.icon !== 'unverified') : grow === state || (grow === 'growing' && state === 'later');
+          const look = { ...(state === 'harvested' ? { sub: 'Harvested', edge: '#ffffff', borderless: false } : {}),
+            ...(state === 'later' ? { outline: true, dashed: true, borderless: false } : {}), ...(warn.length ? { warn } : {}), ...(on ? {} : { dim: true }),
+            ...(verified ? { acc: true } : {}) };
+          if (why) zids.forEach((zid) => { whyOf[`${m.key}#g${zid}`] = why; });
+          zids.forEach((zid, i) => under.push([`g${zid}`, byId[zid].geometry, c.colour, c.name, state === 'harvested' ? 0.2 : undefined,
+            i ? { ...look, join: `${m.key}#g${zids[0]}` } : look]));
         });
-        // 3 Dec: land with no known crop now: an empty, grey fill (no label), so it reads as nothing growing.
+        // No crop agreement on her land: an empty, grey fill (no label), as before.
         if (!under.length) (m.places.length ? m.places.map((p) => p.geometry) : areas.map((z) => z.geometry)).forEach((g, i) => under.push([`e${i}`, g, EMPTY]));
       }
       const dim = focus && m.key !== focus ? { dim: true } : {};   // 3 Dec: in G2 the others fade behind her land
-      under.forEach(([id, g, colour, text, heat]) => add(`${m.key}#${id}`, g, { ...(text ? { text } : { hide: true }), colour, borderless: true, ...(heat != null ? { heat } : {}), ...dim }));
+      under.forEach(([id, g, colour, text, heat, more]) => add(`${m.key}#${id}`, g, { ...(text ? { text } : { hide: true }), colour, borderless: true, ...(heat != null ? { heat } : {}), ...(more || {}), ...dim }));
       // The property outline, white, with her name (on the growing fill the crops carry the names). 3 Dec: with a fill
       // (soil, agreements, growing) and labels off, the outlines go too (MapStage), the fill alone.
       const named = fill !== 'growing';
@@ -150,6 +188,8 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
       const own = focus && m.key === focus && (m.fields || []).some((f) => f.geometry);
       // 4 Dec: on Agreements only the properties with one in the switch keep their white outline (and her own in G2).
       if (fill === 'agreements' && !under.length && !(focus && m.key === focus)) continue;
+      // 18 Dec (executive decision): on Growing no white property outlines (labels on or off), the crops alone; G2 keeps hers.
+      if (fill === 'growing' && !own) continue;
       if (own) {
         // G2 (3 Dec): her title's fields. Farm: each field by its name (as on her land title); Name: her full name from
         // the contact book on her land, as on Members.
@@ -162,13 +202,16 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
       }
       count += fill === 'none' ? 1 : under.some((u) => u[2] !== EMPTY) ? 1 : 0;
     }
-    const chip = `${fill === 'agreements' ? (legend?.agree === 'ready' ? 'Ready' : 'Taken up') : FILTER_NAMES[fill] || fill} · ${count}`;
+    const chip = fill === 'growing' ? `${GROW_NAMES[grow]} · ${grown[grow]}`
+      : `${fill === 'agreements' ? (legend?.agree === 'ready' ? 'Ready' : 'Taken up') : FILTER_NAMES[fill] || fill} · ${count}`;
     // No property to show (26 Oct): the satellite map centred on the union's land, the chip saying 0.
     const fm = focus ? all.find((x) => x.key === focus) : null;
-    const box = fm ? unionBox([fm.fields?.length ? { places: fm.fields } : fm]) : unionBox(all);
-    const map = <AreaMap record={zones.length || box ? { zones } : null} center={zones.length || box ? undefined : unionCentre(all)} labels={label} onSelect={(z) => z && pick(String(z).split('#')[0])}
+    const box = fm ? unionBox([fm.fields?.length ? { places: fm.fields } : fm]) : unionBox(keep ? all.filter((m) => keep.has(m.key)) : all);
+    const map = <AreaMap record={zones.length || box ? { zones } : null} center={zones.length || box ? undefined : unionCentre(all)} labels={label} onSelect={(z) => z && pick(String(z).split('#')[0], whyOf[String(z)])}
       fitSide={16} fitBottom={fitBottom} fitTo={box} closer={fm ? 0 : 0.3} chip={fm ? undefined : chip}
-      onChip={fill === 'agreements' && !fm && setLegend ? () => setLegend((v) => ({ ...v, agree: v.agree === 'ready' ? 'taken' : 'ready' })) : undefined} labelZoom={15} names={fill !== 'growing'} scale={scale} fly />;
-    return { map, count, loading: !members.data };
-  }, [all, fill, legend?.agree, focus, names, book.data, shares.data, catalogue.data, pick, fitBottom, members.data]);
+      onChip={!fm && setLegend ? (fill === 'agreements' ? () => setLegend((v) => ({ ...v, agree: v.agree === 'ready' ? 'taken' : 'ready' }))
+        : fill === 'growing' ? () => setLegend((v) => ({ ...v, grow: GROW_NEXT[GROW_NAMES[v.grow] ? v.grow : 'growing'] })) : undefined) : undefined} labelZoom={15} names={fill !== 'growing'} scale={scale} fly />;
+    // The note goes beside the map card, not into the map element (the stage reads the element's props).
+    return { map, note: note ? <NoteBar key={note.n}>{note.text}</NoteBar> : null, count, loading: !members.data };
+  }, [all, fill, legend?.agree, legend?.grow, note, focus, names, book.data, shares.data, catalogue.data, pick, fitBottom, members.data, only]);
 }
