@@ -95,7 +95,10 @@ export default function Members({ go }) {
   const needle = ((/^G/.test(pasted) && cfg && accountOf(cfg, pasted)) || pasted || q.trim()).toLowerCase();
   // A member holds a land title (24 Oct); people still onboarding (keypad link, fields sent, title on its way) are
   // listed under "Joining"; anyone else (no title and no onboarding, e.g. a test borrower) is not listed.
-  const hits = (m, n) => !n || [m.label, book.data?.names.get(m.address)?.name, m.name, m.phone, m.address, ...m.lands.map(String)].some((v) => String(v || '').toLowerCase().includes(n));
+  // 18 Dec: also by crop ("paddy"): the crops of her crop agreements, not the lapsed ones.
+  const shares = useUnionShares(api);
+  const cropsOf = (m) => (shares.data?.[m.address]?.shares || []).filter((x) => !x.lapsed).flatMap((x) => [x.crop, x.crop_key]);
+  const hits = (m, n) => !n || [m.label, book.data?.names.get(m.address)?.name, m.name, m.phone, m.address, ...m.lands.map(String), ...cropsOf(m)].some((v) => String(v || '').toLowerCase().includes(n));
   const match = (m) => hits(m, needle);
   // 17 Dec: the map shows only the search's results; deferred, so typing stays quick while the map redraws.
   const mapNeedle = useDeferredValue(needle);
@@ -120,7 +123,6 @@ export default function Members({ go }) {
   const abc = (a, b) => personal(a).localeCompare(personal(b), undefined, { sensitivity: 'base' });
   // 15 Dec (executive decision): Repay, members with an open loan first: overdue first (default), harvested (the
   // harvest reported on chain, repayment due now), due soonest or largest first.
-  const shares = useUnionShares(api);
   const owedOf = (m) => m.loans.reduce((t, x) => t + (x.left || 0), 0);
   const dueOf = (m) => Math.min(...m.loans.filter((x) => (x.left || 0) > 0).map((x) => x.due || Infinity));
   const harvestedOf = (m) => Math.min(...(shares.data?.[m.address]?.shares || []).filter((x) => x.loan && x.harvested).map((x) => x.harvested), Infinity);
