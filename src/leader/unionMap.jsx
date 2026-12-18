@@ -144,21 +144,24 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
         const health = Object.fromEntries(healthOf(m.record, mine).map((h) => [h.zone, h]));
         const byId = Object.fromEntries(areas.map((z) => [String(z.zone_id), z]));
         const seen = new Set();
-        mine.forEach((x) => (x.zones || []).map(String).forEach((zid) => {
-          const z = byId[zid];
-          if (!z || seen.has(zid)) return;
-          seen.add(zid);
+        // 18 Dec: one agreement, one label: its areas joined to its first (one chip, no lines between them); counted once.
+        mine.forEach((x) => {
+          const zids = (x.zones || []).map(String).filter((zid) => byId[zid] && !seen.has(zid));
+          if (!zids.length) return;
+          zids.forEach((zid) => seen.add(zid));
           const c = cropOf(x.crop_key || x.crop);
-          const h = health[zid];
-          const warn = [...(h?.issue ? [{ icon: 'health', colour: C.gold }] : []), ...(h?.water ? [{ icon: 'water', colour: h.water === 'short' ? C.coral : C.gold }] : [])];
+          const hs = zids.map((zid) => health[zid]).filter(Boolean);
+          const water = hs.some((h) => h.water === 'short') ? 'short' : hs.some((h) => h.water) ? 'watch' : '';
+          const warn = [...(hs.some((h) => h.issue) ? [{ icon: 'health', colour: C.gold }] : []), ...(water ? [{ icon: 'water', colour: water === 'short' ? C.coral : C.gold }] : [])];
           const state = x.harvested > 0 ? 'harvested' : x.sow && new Date(x.sow).getTime() / 1000 > now ? 'later' : 'growing';
           grown[state === 'later' ? 'growing' : state] += 1;
           if (warn.length) grown.issues += 1;
           const on = grow === 'issues' ? warn.length > 0 : grow === state || (grow === 'growing' && state === 'later');
-          under.push([`g${zid}`, z.geometry, c.colour, c.name, state === 'harvested' ? 0.2 : undefined, {
-            ...(state === 'harvested' ? { sub: 'Harvested', edge: '#ffffff', borderless: false } : {}), ...(state === 'later' ? { outline: true, dashed: true, borderless: false } : {}),
-            ...(warn.length ? { warn } : {}), ...(on ? {} : { dim: true }) }]);
-        }));
+          const look = { ...(state === 'harvested' ? { sub: 'Harvested', edge: '#ffffff', borderless: false } : {}),
+            ...(state === 'later' ? { outline: true, dashed: true, borderless: false } : {}), ...(warn.length ? { warn } : {}), ...(on ? {} : { dim: true }) };
+          zids.forEach((zid, i) => under.push([`g${zid}`, byId[zid].geometry, c.colour, c.name, state === 'harvested' ? 0.2 : undefined,
+            i ? { ...look, join: `${m.key}#g${zids[0]}` } : look]));
+        });
         // No crop agreement on her land: an empty, grey fill (no label), as before.
         if (!under.length) (m.places.length ? m.places.map((p) => p.geometry) : areas.map((z) => z.geometry)).forEach((g, i) => under.push([`e${i}`, g, EMPTY]));
       }
