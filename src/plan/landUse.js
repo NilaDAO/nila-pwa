@@ -22,6 +22,8 @@ export const LAND_USE = {
 export const LAND_USE_SOURCE = 'NRSC 2016–19';
 // Below this zoom no tiles: the map is drawn for villages, and a whole district's tile is heavy on NRSC's server.
 export const LAND_USE_MIN_ZOOM = 12;
+// Above this zoom the tiles of this zoom, enlarged (AreaMap): no more detail at 1:10,000, far fewer calls to NRSC.
+export const LAND_USE_MAX_ZOOM = 16;
 // 21 Dec: at 4× the patterns blend into a solid colour; the land under it shows through.
 export const LAND_USE_OPACITY = 0.4;
 

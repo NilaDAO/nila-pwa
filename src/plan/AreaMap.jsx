@@ -7,7 +7,7 @@ import { LabelsCtx } from '../shell/stageCtx';
 import { areasOf, recordOutline } from './record';
 import SharedGoogleMap from '../shell/SharedGoogleMap';
 import { useFieldMapLoaded } from '../register/FieldMap';
-import { LAND_USE_MIN_ZOOM, LAND_USE_OPACITY, landUseTile } from './landUse';
+import { LAND_USE_MAX_ZOOM, LAND_USE_MIN_ZOOM, LAND_USE_OPACITY, landUseTile } from './landUse';
 
 // Pinned 1.9.4 with Subresource Integrity (Leaflet's published hashes): unpkg cannot change the code.
 const CSS = { href: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', integrity: 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=' };
@@ -257,12 +257,20 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
     // opacity every new tile showed solid first and faded to it after a zoom.
     const cql = landUse;
     const type = { tileSize: new g.Size(256, 256), minZoom: LAND_USE_MIN_ZOOM, maxZoom: 20, name: 'Land use',
+      // Past LAND_USE_MAX_ZOOM a tile is its part of the parent tile there, enlarged: NRSC's 1:10,000 map has no more
+      // detail, and every zoom level asked NRSC for its own tiles (many calls, many refused).
       getTile: (c, z, doc) => {
+        const box = doc.createElement('div');
+        box.style.cssText = 'width:256px;height:256px;overflow:hidden;position:relative';
+        if (z < LAND_USE_MIN_ZOOM) return box;
+        const k = 2 ** Math.max(0, z - LAND_USE_MAX_ZOOM);
         const img = doc.createElement('img');
         img.alt = '';
-        img.style.cssText = `width:256px;height:256px;border:0;display:block;opacity:${LAND_USE_OPACITY}`;
-        if (z >= LAND_USE_MIN_ZOOM) img.src = landUseTile(cql, c.x, c.y, z);
-        return img;
+        img.style.cssText = `position:absolute;left:${-(c.x % k) * 256}px;top:${-(c.y % k) * 256}px;width:${256 * k}px;height:${256 * k}px;`
+          + `max-width:none;border:0;opacity:${LAND_USE_OPACITY}`;
+        img.src = landUseTile(cql, Math.floor(c.x / k), Math.floor(c.y / k), z - Math.log2(k));
+        box.appendChild(img);
+        return box;
       },
       releaseTile: () => {} };
     m.overlayMapTypes.push(type);
@@ -460,7 +468,7 @@ function LeafletAreaMap({ record, labels = {}, height = 220, selected = null, fo
     // landUse (21 Dec): NRSC's land-use tiles over the imagery, as on the Google map.
     if (landUse) {
       const Tiles = L.TileLayer.extend({ getTileUrl: (c) => landUseTile(landUse, c.x, c.y, c.z) });
-      new Tiles('', { minZoom: LAND_USE_MIN_ZOOM, maxZoom: 19, opacity: LAND_USE_OPACITY, attribution: 'NRSC/ISRO' }).addTo(map);
+      new Tiles('', { minZoom: LAND_USE_MIN_ZOOM, maxZoom: 19, maxNativeZoom: LAND_USE_MAX_ZOOM, opacity: LAND_USE_OPACITY, attribution: 'NRSC/ISRO' }).addTo(map);
     }
     if (!record) { map.setView([center.lat, center.lng], zoom); return () => map.remove(); }
     const areas = areasOf(record);
