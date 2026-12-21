@@ -7,7 +7,7 @@ import { LabelsCtx } from '../shell/stageCtx';
 import { areasOf, recordOutline } from './record';
 import SharedGoogleMap from '../shell/SharedGoogleMap';
 import { useFieldMapLoaded } from '../register/FieldMap';
-import { LAND_USE_MIN_ZOOM, landUseTile } from './landUse';
+import { LAND_USE_MIN_ZOOM, LAND_USE_OPACITY, landUseTile } from './landUse';
 
 // Pinned 1.9.4 with Subresource Integrity (Leaflet's published hashes): unpkg cannot change the code.
 const CSS = { href: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', integrity: 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=' };
@@ -254,7 +254,7 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
     dropOverlay();
     if (!landUse) return;
     const type = new g.ImageMapType({ getTileUrl: (c, z) => landUseTile(landUse, c.x, c.y, z), tileSize: new g.Size(256, 256),
-      minZoom: LAND_USE_MIN_ZOOM, maxZoom: 20, opacity: 1, name: 'Land use' });
+      minZoom: LAND_USE_MIN_ZOOM, maxZoom: 20, opacity: LAND_USE_OPACITY, name: 'Land use' });
     m.overlayMapTypes.push(type);
     overlay.current = { map: m, type, cql: landUse };
   };
@@ -450,7 +450,7 @@ function LeafletAreaMap({ record, labels = {}, height = 220, selected = null, fo
     // landUse (21 Dec): NRSC's land-use tiles over the imagery, as on the Google map.
     if (landUse) {
       const Tiles = L.TileLayer.extend({ getTileUrl: (c) => landUseTile(landUse, c.x, c.y, c.z) });
-      new Tiles('', { minZoom: LAND_USE_MIN_ZOOM, maxZoom: 19, opacity: 1, attribution: 'NRSC/ISRO' }).addTo(map);
+      new Tiles('', { minZoom: LAND_USE_MIN_ZOOM, maxZoom: 19, opacity: LAND_USE_OPACITY, attribution: 'NRSC/ISRO' }).addTo(map);
     }
     if (!record) { map.setView([center.lat, center.lng], zoom); return () => map.remove(); }
     const areas = areasOf(record);
