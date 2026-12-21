@@ -17,13 +17,14 @@ import { currentSeason } from '../plan/ActivePlan';
 import { fmtKg, rowsInSeason, zonesOf } from '../plan/PlanResult';
 import { rowOf, useMyLand, useMyShares } from '../loan/MyShares';
 import { useUnionOffice } from '../union/office';
+import { LAND_USE } from '../plan/landUse';
 
 export { useStage } from './stageCtx';
 
 const same = (a, b) => (a === b) || (!!a && !!b && a.record === b.record && a.selected === b.selected && a.onSelect === b.onSelect
   && a.fitBottom === b.fitBottom && a.chip === b.chip && !!a.onChip === !!b.onChip && !!a.names === !!b.names && !!a.plain === !!b.plain && JSON.stringify(a.fitTo || null) === JSON.stringify(b.fitTo || null)
   // 18 Nov: focus too; without it every highlight (a tapped tile or area, a crop agreement's areas) was dropped as the same map.
-  && JSON.stringify(a.focus || null) === JSON.stringify(b.focus || null) && JSON.stringify(a.scale || null) === JSON.stringify(b.scale || null) && JSON.stringify(a.center || null) === JSON.stringify(b.center || null) && JSON.stringify(a.labels || {}) === JSON.stringify(b.labels || {}));
+  && a.landUse === b.landUse && a.landKey === b.landKey && JSON.stringify(a.focus || null) === JSON.stringify(b.focus || null) && JSON.stringify(a.scale || null) === JSON.stringify(b.scale || null) && JSON.stringify(a.center || null) === JSON.stringify(b.center || null) && JSON.stringify(a.labels || {}) === JSON.stringify(b.labels || {}));
 
 const LOGO = `${process.env.PUBLIC_URL || ''}/images/reg-logo.png`;
 
@@ -58,6 +59,20 @@ const Scale = ({ lo, hi, overdue }) => (
         <div style={{ width: 10, height: 10, borderRadius: 3, background: 'rgba(230,146,131,0.75)' }} />
       </div>
     )}
+  </div>
+);
+
+/** The land-use legend (21 Dec): top right, as the heat map's scale, NRSC's classes of the view shown (plan/landUse.js). */
+const LandKey = ({ view }) => (
+  <div style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 16px)', right: 12, zIndex: 2, pointerEvents: 'none',
+    background: 'rgba(18,18,18,0.85)', color: '#F1F5F9', borderRadius: 12, padding: '8px 10px', fontFamily: 'Inter, system-ui, sans-serif',
+    fontSize: 12, fontWeight: 700, display: 'flex', flexDirection: 'column', gap: 6 }}>
+    {(LAND_USE[view]?.key || []).map(([name, colour]) => (
+      <div key={name} style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'flex-end' }}>
+        <span>{name}</span>
+        <div style={{ width: 10, height: 10, borderRadius: 3, background: colour }} />
+      </div>
+    ))}
   </div>
 );
 
@@ -96,6 +111,7 @@ export default function MapStage({ children }) {
           <AreaMap {...last.current} labels={props?.record || props?.center ? shownLabels : last.current.labels} chipsOff={off} height="100%" />
           {(props?.record || props?.center) && props.chip && <Chip text={props.chip} onClick={props.onChip} />}
           {(props?.record || props?.center) && props.scale && <Scale {...props.scale} />}
+          {(props?.record || props?.center) && props.landKey && <LandKey view={props.landKey} />}
         </div>
       )}
       {props?.record || props?.center ? null : (

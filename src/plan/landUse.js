@@ -6,16 +6,25 @@ const LAYER = 'SISDP_P2:LULC_PHASE_II';
 
 // The classes by NRSC's codes (REG_DESCRI: ALCLCL01 single crop, ALCLCL02 multiple crop, ALFLFL01 fallow;
 // LULC_1 'WL' every wasteland: salt affected, waterlogged, gullied, rocky, scrub; 'WB' every water body).
+// key: the legend top right (MapStage), NRSC's class names with the colour each class shows at 4× (TILE_PX): its fill
+// and pattern blended, sampled from NRSC's tiles around the union (21 Dec); classes not found there are left out.
 export const LAND_USE = {
-  crops: { name: 'Crops a year', cql: "REG_DESCRI IN ('ALCLCL01','ALCLCL02','ALFLFL01')" },
-  problem: { name: 'Problem land', cql: "LULC_1='WL'" },
-  water: { name: 'Water sources', cql: "LULC_1='WB'" },   // lake / pond, reservoir / tank, river, stream, wetland
+  crops: { name: 'Crops a year', cql: "REG_DESCRI IN ('ALCLCL01','ALCLCL02','ALFLFL01')",
+    key: [['Single crop', '#fcf676'], ['Multiple crop', '#f3e095'], ['Fallow', '#bb997f']] },
+  problem: { name: 'Problem land', cql: "LULC_1='WL'",
+    key: [['Saline', '#e5aaf2'], ['Saline-sodic', '#ae80fb'], ['Sodic', '#daa1e4'], ['Barren rocky', '#fa98f5'], ['Stony waste', '#dd7eed'],
+      ['Dense scrub', '#f937fb'], ['Sparse scrub', '#a22a9d']] },
+  water: { name: 'Water sources', cql: "LULC_1='WB'",   // lake / pond, reservoir / tank, river, stream, canal, wetland
+    key: [['Reservoir / tank', '#56a4cc'], ['Lake / pond', '#6098f7'], ['River', '#0833c6'], ['Canal', '#3b44f3']] },
 };
 export const LAND_USE_SOURCE = 'NRSC 2016–19';
 // Below this zoom no tiles: the map is drawn for villages, and a whole district's tile is heavy on NRSC's server.
 export const LAND_USE_MIN_ZOOM = 12;
 
 const R = 20037508.342789244;
+// 21 Dec (executive decision): each 256 px tile fetched at 4×: NRSC draws its class names into the tiles (no option to
+// leave them out), and scaled down they shrink to a blur; the legend names the classes instead. ~16 KB a tile.
+const TILE_PX = 1024;
 
 /** One 256 px web-mercator tile (x, y, z) of the classes in cql, as a WMS GetMap URL. */
 export function landUseTile(cql, x, y, z) {
@@ -23,6 +32,6 @@ export function landUseTile(cql, x, y, z) {
   const minX = -R + x * size;
   const maxY = R - y * size;
   return `${WMS}?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=${LAYER}&STYLES=&SRS=EPSG:3857`
-    + `&BBOX=${minX},${maxY - size},${minX + size},${maxY}&WIDTH=256&HEIGHT=256&FORMAT=image/png&TRANSPARENT=true`
+    + `&BBOX=${minX},${maxY - size},${minX + size},${maxY}&WIDTH=${TILE_PX}&HEIGHT=${TILE_PX}&FORMAT=image/png&TRANSPARENT=true`
     + `&CQL_FILTER=${encodeURIComponent(cql)}`;
 }
