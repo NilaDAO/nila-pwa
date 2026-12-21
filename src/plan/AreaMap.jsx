@@ -253,8 +253,18 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
     if (overlay.current?.map === m && overlay.current.cql === landUse) return;
     dropOverlay();
     if (!landUse) return;
-    const type = new g.ImageMapType({ getTileUrl: (c, z) => landUseTile(landUse, c.x, c.y, z), tileSize: new g.Size(256, 256),
-      minZoom: LAND_USE_MIN_ZOOM, maxZoom: 20, opacity: LAND_USE_OPACITY, name: 'Land use' });
+    // 21 Dec: our own tiles (a map type with getTile), each image at the opacity from the start: with ImageMapType's
+    // opacity every new tile showed solid first and faded to it after a zoom.
+    const cql = landUse;
+    const type = { tileSize: new g.Size(256, 256), minZoom: LAND_USE_MIN_ZOOM, maxZoom: 20, name: 'Land use',
+      getTile: (c, z, doc) => {
+        const img = doc.createElement('img');
+        img.alt = '';
+        img.style.cssText = `width:256px;height:256px;border:0;display:block;opacity:${LAND_USE_OPACITY}`;
+        if (z >= LAND_USE_MIN_ZOOM) img.src = landUseTile(cql, c.x, c.y, z);
+        return img;
+      },
+      releaseTile: () => {} };
     m.overlayMapTypes.push(type);
     overlay.current = { map: m, type, cql: landUse };
   };
