@@ -7,6 +7,7 @@ import { LabelsCtx } from '../shell/stageCtx';
 import { areasOf, recordOutline } from './record';
 import SharedGoogleMap from '../shell/SharedGoogleMap';
 import { useFieldMapLoaded } from '../register/FieldMap';
+import { LAND_USE_MIN_ZOOM, landUseTile } from './landUse';
 
 // Pinned 1.9.4 with Subresource Integrity (Leaflet's published hashes): unpkg cannot change the code.
 const CSS = { href: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', integrity: 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=' };
@@ -234,12 +235,29 @@ function flyTo(m, view) {
 /** center ({ lat, lng }): where the map looks when there is no record to draw (26 Oct: a leader's filter with nothing
  *  in it shows the union's land, never a black screen). */
 // focus (17 Nov): several areas shown at once (a tapped job tile's areas): they stand out, the others fade, the map fits them.
-function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, focus = null, onSelect, fitBottom, fitSide = 40, center, zoom = 14, chipsOff = false, fitTo = null, closer = 0, plain: plainProp, labelZoom = 0, fly = false }) {
+function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, focus = null, onSelect, fitBottom, fitSide = 40, center, zoom = 14, chipsOff = false, fitTo = null, closer = 0, plain: plainProp, labelZoom = 0, fly = false, landUse = null }) {
   // 3 Dec: the style is one choice for the whole stage (MapStage, kept on the phone); a map may still set plain itself.
   const stageStyle = useContext(LabelsCtx).style;
   const plain = plainProp ?? stageStyle === 'terrain';
   const map = useRef(null);
   const drawn = useRef([]);
+  // landUse (21 Dec): NRSC's land-use tiles of these classes (a CQL filter, landUse.js) over the base map.
+  const overlay = useRef(null);
+  const dropOverlay = () => {
+    const o = overlay.current; overlay.current = null;
+    if (!o) return;
+    const arr = o.map.overlayMapTypes; const i = arr.getArray().indexOf(o.type);
+    if (i >= 0) arr.removeAt(i);
+  };
+  const putOverlay = (m, g) => {
+    if (overlay.current?.map === m && overlay.current.cql === landUse) return;
+    dropOverlay();
+    if (!landUse) return;
+    const type = new g.ImageMapType({ getTileUrl: (c, z) => landUseTile(landUse, c.x, c.y, z), tileSize: new g.Size(256, 256),
+      minZoom: LAND_USE_MIN_ZOOM, maxZoom: 20, opacity: 0.8, name: 'Land use' });
+    m.overlayMapTypes.push(type);
+    overlay.current = { map: m, type, cql: landUse };
+  };
   const lastBox = useRef(null);
   const fitted = useRef(null);
   // labelZoom (3 Dec, the union maps): the name chips only from this zoom in; zoomed out they blur into one another.
@@ -261,6 +279,7 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
     // 4 Dec: the plain road map (the map ID's style drawn flat); the terrain type added Google's hill shading.
     const type = plain ? 'roadmap' : 'satellite';
     if (m.getMapTypeId() !== type) m.setMapTypeId(type);
+    putOverlay(m, g);
     drawn.current.forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; });
     drawn.current = [];
     if (!record) {
@@ -401,25 +420,25 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
       }
     }
   };
-  useEffect(draw, [record, labels, selected, focus, onSelect, height, fitBottom, center, zoom, chipsOff, fitTo, closer, plain, labelZoom]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(draw, [record, labels, selected, focus, onSelect, height, fitBottom, center, zoom, chipsOff, fitTo, closer, plain, labelZoom, landUse]); // eslint-disable-line react-hooks/exhaustive-deps
   // 3 Dec: a tap asking for labels while zoomed out past labelZoom zooms in to it, so the labels appear.
   const { shown } = useContext(LabelsCtx);
   useEffect(() => {
     const m = map.current;
     if (shown && labelZoom && m && m.getZoom() < labelZoom) m.setZoom(labelZoom);
   }, [shown]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => { drawn.current.forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; }); }, []);
+  useEffect(() => () => { drawn.current.forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; }); dropOverlay(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div style={{ height, width: '100%', background: '#25361f' }} aria-label="Map of your areas">
       <SharedGoogleMap style={{ height: '100%', width: '100%' }} options={G_OPTIONS} listeners={{ zoom_changed: showChips }}
         onLoad={(m) => { map.current = m; m.setZoom(17); m.setCenter({ lat: 11.878671, lng: 78.964561 }); draw(); }}
         onResume={(m) => { map.current = m; draw(); }}
-        onPark={() => { drawn.current.forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; }); drawn.current = []; map.current = null; }} />
+        onPark={() => { drawn.current.forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; }); drawn.current = []; dropOverlay(); map.current = null; }} />
     </div>
   );
 }
 
-function LeafletAreaMap({ record, labels = {}, height = 220, selected = null, focus = null, onSelect, fitBottom, center, zoom = 14, chipsOff = false }) {
+function LeafletAreaMap({ record, labels = {}, height = 220, selected = null, focus = null, onSelect, fitBottom, center, zoom = 14, chipsOff = false, landUse = null }) {
   const box = useRef();
   const ready = useLeaflet();
   useEffect(() => {
@@ -428,6 +447,11 @@ function LeafletAreaMap({ record, labels = {}, height = 220, selected = null, fo
     const map = L.map(box.current, { zoomControl: false });
     map.attributionControl.setPrefix(false);
     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Esri World Imagery' }).addTo(map);
+    // landUse (21 Dec): NRSC's land-use tiles over the imagery, as on the Google map.
+    if (landUse) {
+      const Tiles = L.TileLayer.extend({ getTileUrl: (c) => landUseTile(landUse, c.x, c.y, c.z) });
+      new Tiles('', { minZoom: LAND_USE_MIN_ZOOM, maxZoom: 19, opacity: 0.8, attribution: 'NRSC/ISRO' }).addTo(map);
+    }
     if (!record) { map.setView([center.lat, center.lng], zoom); return () => map.remove(); }
     const areas = areasOf(record);
     const group = L.featureGroup().addTo(map);
@@ -494,7 +518,7 @@ function LeafletAreaMap({ record, labels = {}, height = 220, selected = null, fo
     if (focused.length) map.fitBounds(L.featureGroup(focused).getBounds(), { paddingTopLeft: [24, 80], paddingBottomRight: [24, fitBottom ?? Math.round(window.innerHeight * 0.55)] });
     else if (group.getLayers().length) map.fitBounds(group.getBounds(), { padding: [16, 16] });
     return () => map.remove();
-  }, [ready, record, labels, selected, focus, onSelect, fitBottom, center, zoom, chipsOff]);
+  }, [ready, record, labels, selected, focus, onSelect, fitBottom, center, zoom, chipsOff, landUse]);
   return (
     <>
       <style>{`.nila-area-label{background:${C.ink};color:${C.text};border:0;border-radius:9999px;padding:2px 8px;font:700 11px Inter,system-ui,sans-serif;box-shadow:none;text-align:center}.nila-area-label:before{display:none}`}</style>

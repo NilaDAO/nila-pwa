@@ -19,7 +19,8 @@ import { UNION_START } from '../shell/MapStage';
 import { SOIL_COLOUR } from '../border/BorderMap';
 import { LabelsCtx } from '../shell/stageCtx';
 import { useContactBook } from '../union/hooks';
-import { GROW_NAMES, GROW_NEXT, PRESETS } from './MapLegend';
+import { GROW_NAMES, GROW_NEXT, PRESETS, SOIL_NAMES, SOIL_NEXT } from './MapLegend';
+import { LAND_USE, LAND_USE_SOURCE } from '../plan/landUse';
 import { healthOf, sowOf } from './financed';
 import { NoteBar } from '../loan/AssetParts';
 
@@ -54,6 +55,9 @@ const EMPTY = '#6B7280';
 // only (17 Dec): the member keys to draw, one per line ('' = all): Members' search shows only its results on the map.
 export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = true, focus = null, setLegend = null, only = '') {
   const fill = legend?.fill || 'none';
+  // 21 Dec: Soil's switch; Crops a year / Problem land draw NRSC's land use, not her soil picks.
+  const soilView = fill === 'soil' && SOIL_NAMES[legend?.soil] ? legend.soil : 'soil';
+  const landUse = fill === 'soil' ? LAND_USE[soilView] : null;
   const client = usePlanClient();
   const api = on ? client : null;
   const s = useNilaSigner();
@@ -127,7 +131,7 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
       const areas = areasOf(m.record).filter((z) => z.geometry);   // 14 Nov: scattered unknown pieces shared out (plan/scattered.js)
       if (!areas.length && !m.places.length) continue;
       const under = [];   // this member's fill: [id, geometry, colour, text?]
-      if (fill === 'soil') {
+      if (fill === 'soil' && !landUse) {
         // Her fields in their soil's colour (as on the border screens); no soil set, no fill.
         (m.fields || []).filter((f) => f.geometry && SOIL_COLOUR[f.soil]).forEach((f, i) => under.push([`s${i}`, f.geometry, SOIL_COLOUR[f.soil]]));
       } else if (fill === 'agreements') {
@@ -202,7 +206,7 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
       }
       count += fill === 'none' ? 1 : under.some((u) => u[2] !== EMPTY) ? 1 : 0;
     }
-    const chip = fill === 'growing' ? `${GROW_NAMES[grow]} · ${grown[grow]}`
+    const chip = landUse ? `${landUse.name} · ${LAND_USE_SOURCE}` : fill === 'growing' ? `${GROW_NAMES[grow]} · ${grown[grow]}`
       : `${fill === 'agreements' ? (legend?.agree === 'ready' ? 'Ready' : 'Taken up') : FILTER_NAMES[fill] || fill} · ${count}`;
     // No property to show (26 Oct): the satellite map centred on the union's land, the chip saying 0.
     const fm = focus ? all.find((x) => x.key === focus) : null;
@@ -210,8 +214,9 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
     const map = <AreaMap record={zones.length || box ? { zones } : null} center={zones.length || box ? undefined : unionCentre(all)} labels={label} onSelect={(z) => z && pick(String(z).split('#')[0], whyOf[String(z)])}
       fitSide={16} fitBottom={fitBottom} fitTo={box} closer={fm ? 0 : 0.3} chip={fm ? undefined : chip}
       onChip={!fm && setLegend ? (fill === 'agreements' ? () => setLegend((v) => ({ ...v, agree: v.agree === 'ready' ? 'taken' : 'ready' }))
-        : fill === 'growing' ? () => setLegend((v) => ({ ...v, grow: GROW_NEXT[GROW_NAMES[v.grow] ? v.grow : 'growing'] })) : undefined) : undefined} labelZoom={15} names={fill !== 'growing'} scale={scale} fly />;
+        : fill === 'growing' ? () => setLegend((v) => ({ ...v, grow: GROW_NEXT[GROW_NAMES[v.grow] ? v.grow : 'growing'] }))
+        : fill === 'soil' ? () => setLegend((v) => ({ ...v, soil: SOIL_NEXT[SOIL_NAMES[v.soil] ? v.soil : 'soil'] })) : undefined) : undefined} labelZoom={15} names={fill !== 'growing'} scale={scale} fly landUse={landUse?.cql || null} />;
     // The note goes beside the map card, not into the map element (the stage reads the element's props).
     return { map, note: note ? <NoteBar key={note.n}>{note.text}</NoteBar> : null, count, loading: !members.data };
-  }, [all, fill, legend?.agree, legend?.grow, note, focus, names, book.data, shares.data, catalogue.data, pick, fitBottom, members.data, only]);
+  }, [all, fill, landUse, legend?.agree, legend?.grow, note, focus, names, book.data, shares.data, catalogue.data, pick, fitBottom, members.data, only]);
 }

@@ -18,6 +18,9 @@ export const FILLS = [['none', 'Property'], ['soil', 'Soil'], ['agreements', 'Ag
 // map's chip: the chosen state full, the others faded.
 export const GROW_NAMES = { growing: 'Growing', harvested: 'Harvested', issues: 'Issues', unverified: 'Unverified' };
 export const GROW_NEXT = { growing: 'harvested', harvested: 'issues', issues: 'unverified', unverified: 'growing' };
+// 21 Dec (executive decision): Soil's switch in the same pill: the leader's soil picks, or NRSC's land use (plan/landUse.js).
+export const SOIL_NAMES = { soil: 'Soil', crops: 'Crops a year', problem: 'Problem land' };
+export const SOIL_NEXT = { soil: 'crops', crops: 'problem', problem: 'soil' };
 
 // The legend per tab, shared by the tab and the screens opened from it (G2 from Members), until a tap on the tab bar
 // resets it (resetLegend, Shell). Kept in memory only.
@@ -76,6 +79,16 @@ export function LegendChips({ legend, onChange }) {
               <>
                 <button type="button" aria-label={`${GROW_NAMES[g]} shown; show ${GROW_NAMES[GROW_NEXT[g]].toLowerCase()}`}
                   onClick={() => set('grow', GROW_NEXT[g])} style={part}>{GROW_NAMES[g]}</button>
+                <span aria-hidden="true" style={{ width: 1, height: 16, background: 'rgba(241,245,249,0.25)' }} />
+              </>
+            );
+          })()}
+          {legend.fill === 'soil' && (() => {
+            const k = SOIL_NAMES[legend.soil] ? legend.soil : 'soil';
+            return (
+              <>
+                <button type="button" aria-label={`${SOIL_NAMES[k]} shown; show ${SOIL_NAMES[SOIL_NEXT[k]].toLowerCase()}`}
+                  onClick={() => set('soil', SOIL_NEXT[k])} style={part}>{SOIL_NAMES[k]}</button>
                 <span aria-hidden="true" style={{ width: 1, height: 16, background: 'rgba(241,245,249,0.25)' }} />
               </>
             );
