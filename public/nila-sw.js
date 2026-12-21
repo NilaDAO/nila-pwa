@@ -1,5 +1,5 @@
 /* public/sw.js */
-// version 24
+// version 25
 import { precacheAndRoute, createHandlerBoundToURL, cleanupOutdatedCaches } from 'workbox-precaching';
 import { registerRoute } from 'workbox-routing';
 import { CacheFirst } from 'workbox-strategies';
@@ -49,6 +49,29 @@ new CacheFirst({
   ],
 })
 );
+// 3️⃣a Land-use tiles (21 Dec, NRSC's Bhuvan Panchayat map service, plan/landUse.js): kept on the phone, the same
+// village's tiles are asked again and again. Fetched with CORS (Bhuvan allows any origin), so the cache holds the
+// real image (a map's <img> asks no-cors, and an opaque answer is never cached and costs much quota); only images are
+// kept, never an error answer. NRSC's map is of 2016–19 and does not change: no expiry, the oldest dropped past 4,000.
+const LAND_USE_CACHE = 'land-use';
+registerRoute(
+  ({ url }) => url.origin === 'https://bhuvanpanchayat.nrsc.gov.in' && url.pathname.startsWith('/geoserver2/'),
+  async ({ request }) => {
+    const cache = await caches.open(LAND_USE_CACHE);
+    const hit = await cache.match(request.url);
+    if (hit) return hit;
+    const res = await fetch(request.url, { mode: 'cors', credentials: 'omit' });
+    if (res.ok && (res.headers.get('content-type') || '').startsWith('image/')) {
+      await cache.put(request.url, res.clone());
+      if (Math.random() < 0.02) {
+        const keys = await cache.keys();
+        await Promise.all(keys.slice(0, Math.max(0, keys.length - 4000)).map((k) => cache.delete(k)));
+      }
+    }
+    return res;
+  }
+);
+
 // 3️⃣ Images → CacheFirst
 registerRoute(
   ({request}) => request.destination === 'image',
