@@ -17,7 +17,7 @@ import { currentSeason } from '../plan/ActivePlan';
 import { fmtKg, rowsInSeason, zonesOf } from '../plan/PlanResult';
 import { rowOf, useMyLand, useMyShares } from '../loan/MyShares';
 import { useUnionOffice } from '../union/office';
-import { LAND_USE } from '../plan/landUse';
+import { LAND_USE, LAND_USE_SOURCE } from '../plan/landUse';
 
 export { useStage } from './stageCtx';
 
@@ -62,17 +62,21 @@ const Scale = ({ lo, hi, overdue }) => (
   </div>
 );
 
-/** The land-use legend (21 Dec): top right, as the heat map's scale, NRSC's classes of the view shown (plan/landUse.js). */
-const LandKey = ({ view }) => (
-  <div style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 16px)', right: 12, zIndex: 2, pointerEvents: 'none',
+/** The land-use legend (21 Dec): top right, as the heat map's scale, NRSC's classes of the view shown (plan/landUse.js).
+ *  It carries the map chip too (its name above, the source below; a tap switches the view as the chip did). */
+const LandKey = ({ view, onClick }) => (
+  <div role={onClick ? 'button' : undefined} onClick={onClick} style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 16px)', right: 12, zIndex: 2,
+    pointerEvents: onClick ? 'auto' : 'none', cursor: onClick ? 'pointer' : undefined,
     background: 'rgba(18,18,18,0.85)', color: '#F1F5F9', borderRadius: 12, padding: '8px 10px', fontFamily: 'Inter, system-ui, sans-serif',
     fontSize: 12, fontWeight: 700, display: 'flex', flexDirection: 'column', gap: 6 }}>
+    <div style={{ fontSize: 14, textAlign: 'right' }}>{LAND_USE[view]?.name}</div>
     {(LAND_USE[view]?.key || []).map(([name, colour]) => (
       <div key={name} style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'flex-end' }}>
         <span>{name}</span>
         <div style={{ width: 10, height: 10, borderRadius: 3, background: colour }} />
       </div>
     ))}
+    <div style={{ fontWeight: 400, opacity: 0.7, textAlign: 'right' }}>{LAND_USE_SOURCE}</div>
   </div>
 );
 
@@ -109,9 +113,9 @@ export default function MapStage({ children }) {
         // Clipped: the map's tiles reach past its box and would otherwise make the page taller than the card.
         <div style={{ position: 'fixed', inset: 0, zIndex: 0, overflow: 'hidden' }} data-testid={props?.record || props?.center ? 'map-stage' : undefined}>
           <AreaMap {...last.current} labels={props?.record || props?.center ? shownLabels : last.current.labels} chipsOff={off} height="100%" />
-          {(props?.record || props?.center) && props.chip && <Chip text={props.chip} onClick={props.onChip} />}
+          {(props?.record || props?.center) && props.chip && !props.landKey && <Chip text={props.chip} onClick={props.onChip} />}
           {(props?.record || props?.center) && props.scale && <Scale {...props.scale} />}
-          {(props?.record || props?.center) && props.landKey && <LandKey view={props.landKey} />}
+          {(props?.record || props?.center) && props.landKey && <LandKey view={props.landKey} onClick={props.onChip} />}
         </div>
       )}
       {props?.record || props?.center ? null : (
