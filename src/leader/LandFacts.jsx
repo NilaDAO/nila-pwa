@@ -2,7 +2,7 @@
 // from its summary on G2. Water sources (with a water test), soil tests per field (the soil type is the one picked with
 // the field's border), trees. Kept by the node and written into her field record at its next save; entries are added,
 // never edited (a new test is a new entry). Messages in the info bar.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import MapCard from '../shell/MapCard';
 import { NoteBar } from '../loan/AssetParts';
 import { C, FONT, R } from '../shell/tokens';
@@ -51,11 +51,38 @@ function Num({ label, value, onChange, hint }) {
   );
 }
 
-/** The add form for one kind; onSaved(text) after the node took it. */
-function AddForm({ kind, fields, onCancel, onSaved, onError, add, point, setPoint }) {
-  const [e, setE] = useState(kind === 'soil' && fields.length === 1 ? { field: fields[0] } : {});
+/** 22 Dec (executive decision): the add form one step at a time, its hint in the info bar at each step; the first step
+ *  is the point (a tap on the map above, or the phone's location). */
+const STEPS = {
+  water: [
+    ['point', 'Tap the map where the water source is, or use your location.'],
+    ['type', 'Pick the kind of water source.'],
+    ['fields', 'Pick the fields it waters.'],
+    ['depth', 'The depth of the well in feet, if known.'],
+    ['test', 'The water test from the meter; RSC only from a lab report. Skip if not tested.'],
+  ],
+  soil: [
+    ['point', 'Tap the map where the sample was taken, or use your location.'],
+    ['field', 'Pick the field of the sample.'],
+    ['test', 'Soil mixed with 2 parts water, read after 30 minutes. ESP only from a lab report.'],
+  ],
+  trees: [
+    ['point', 'Tap the map where the trees stand, or use your location.'],
+    ['kind', 'Pick the kind of tree.'],
+    ['count', 'How many trees of this kind.'],
+    ['field', 'Pick the field they stand on.'],
+  ],
+};
+const TITLE = { water: 'New water source', soil: 'New soil test', trees: 'New trees' };
+
+/** The add form for one kind; onSaved(text) after the node took it; onNote(text) puts a step's hint in the info bar. */
+function AddForm({ kind, fields, onCancel, onSaved, onError, onNote, add, point, setPoint }) {
+  const [e, setE] = useState(fields.length === 1 ? (kind === 'water' ? { fields: [fields[0]] } : { field: fields[0] }) : {});
   const set = (k) => (v) => setE((x) => ({ ...x, [k]: v }));
-  const ok = kind === 'water' ? !!e.type : kind === 'soil' ? !!e.field && (e.ec || e.ph || e.esp) : !!e.kind && Number(e.count) > 0 && !!e.field;
+  const steps = STEPS[kind];
+  const [i, setI] = useState(0);
+  const [what, hint] = steps[i];
+  useEffect(() => { onNote(hint); }, [hint]); // eslint-disable-line react-hooks/exhaustive-deps
   const [locating, setLocating] = useState(false);
   const here = () => {
     if (!navigator.geolocation) { onError('This phone gives no location'); return; }
@@ -63,37 +90,40 @@ function AddForm({ kind, fields, onCancel, onSaved, onError, add, point, setPoin
     navigator.geolocation.getCurrentPosition((p) => { setLocating(false); setPoint({ lat: p.coords.latitude, lng: p.coords.longitude }); },
       () => { setLocating(false); onError('Location not found: tap the map instead'); }, { enableHighAccuracy: true, timeout: 20000 });
   };
+  // What each step needs before Next; optional steps (depth, a water test) may go on empty.
+  const ready = { point: !!point, type: !!e.type, fields: true, depth: true, kind: !!e.kind, count: Number(e.count) > 0, field: !!e.field,
+    test: kind === 'soil' ? !!(e.ec || e.ph || e.esp) : true }[what];
+  const last = i === steps.length - 1;
   const save = () => add.mutate({ kind, entry: point ? { ...e, lat: +point.lat.toFixed(6), lng: +point.lng.toFixed(6) } : e }, {
     onSuccess: () => onSaved(kind === 'water' ? 'Water source saved' : kind === 'soil' ? `Soil test saved for ${e.field}` : 'Trees saved'),
     onError: (x) => onError(x.message) });
   return (
-    <Card title={kind === 'water' ? 'New water source' : kind === 'soil' ? 'New soil test' : 'New trees'}>
-      {/* 22 Dec: where it is: a tap on the map above, or the phone's location. */}
-      <span style={{ color: C.muted }}>{point ? `Point set · ${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}` : 'Tap the map where it is, or use your location.'}</span>
-      <button type="button" style={{ ...btn, opacity: locating ? 0.5 : 1 }} disabled={locating} onClick={here}>{locating ? 'Finding your location…' : 'Use my location'}</button>
-      {kind === 'water' && (<>
-        <span style={{ fontWeight: 700 }}>Type</span><Chips options={WATER_TYPES} value={e.type} onPick={set('type')} />
-        {fields.length > 0 && (<><span style={{ fontWeight: 700 }}>Waters</span><Chips many options={fields} value={e.fields || []} onPick={set('fields')} /></>)}
-        <Num label="Depth (ft)" value={e.depth_ft} onChange={set('depth_ft')} />
-        <span style={{ fontWeight: 700 }}>Water test</span>
+    <Card title={`${TITLE[kind]} · ${i + 1} of ${steps.length}`}>
+      {what === 'point' && (<>
+        {point && <Row k="Point" v={`${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`} />}
+        <button type="button" style={{ ...btn, opacity: locating ? 0.5 : 1 }} disabled={locating} onClick={here}>{locating ? 'Finding your location…' : 'Use my location'}</button>
+      </>)}
+      {what === 'type' && <Chips options={WATER_TYPES} value={e.type} onPick={set('type')} />}
+      {what === 'fields' && <Chips many options={fields} value={e.fields || []} onPick={set('fields')} />}
+      {what === 'depth' && <Num label="Depth (ft)" value={e.depth_ft} onChange={set('depth_ft')} />}
+      {what === 'test' && kind === 'water' && (<>
         <Num label="EC (dS/m)" value={e.ec} onChange={set('ec')} />
         <Num label="pH" value={e.ph} onChange={set('ph')} />
         <Num label="RSC (from a lab)" value={e.rsc} onChange={set('rsc')} />
       </>)}
-      {kind === 'soil' && (<>
-        <span style={{ fontWeight: 700 }}>Field</span><Chips options={fields} value={e.field} onPick={set('field')} />
-        <Num label="Soil EC (dS/m)" value={e.ec} onChange={set('ec')} hint="Soil mixed with 2 parts water, read after 30 minutes" />
+      {what === 'test' && kind === 'soil' && (<>
+        <Num label="Soil EC (dS/m)" value={e.ec} onChange={set('ec')} />
         <Num label="Soil pH" value={e.ph} onChange={set('ph')} />
         <Num label="Sodium ESP % (from a lab)" value={e.esp} onChange={set('esp')} />
       </>)}
-      {kind === 'trees' && (<>
-        <span style={{ fontWeight: 700 }}>Kind</span><Chips options={TREE_KINDS} value={e.kind} onPick={set('kind')} />
-        <Num label="Number" value={e.count} onChange={set('count')} />
-        <span style={{ fontWeight: 700 }}>Field</span><Chips options={fields} value={e.field} onPick={set('field')} />
-      </>)}
+      {what === 'field' && <Chips options={fields} value={e.field} onPick={set('field')} />}
+      {what === 'kind' && <Chips options={TREE_KINDS} value={e.kind} onPick={set('kind')} />}
+      {what === 'count' && <Num label="Number" value={e.count} onChange={set('count')} />}
       <div style={{ display: 'flex', gap: 8 }}>
-        <button type="button" style={btn} onClick={onCancel}>Cancel</button>
-        <button type="button" style={{ ...btn, opacity: ok && !add.isPending ? 1 : 0.5 }} disabled={!ok || add.isPending} onClick={save}>Save</button>
+        <button type="button" style={btn} onClick={() => (i ? setI(i - 1) : onCancel())}>{i ? 'Back' : 'Cancel'}</button>
+        {last
+          ? <button type="button" style={{ ...btn, opacity: ready && !add.isPending ? 1 : 0.5 }} disabled={!ready || add.isPending} onClick={save}>Save</button>
+          : <button type="button" style={{ ...btn, opacity: ready ? 1 : 0.5 }} disabled={!ready} onClick={() => setI(i + 1)}>Next</button>}
       </div>
     </Card>
   );
@@ -134,7 +164,7 @@ export default function LandFacts({ landId, fields = [], soils = {}, record, lab
             {ADD.map(([k, name]) => <option key={k} value={k} disabled={k !== 'water' && !fields.length}>{name}</option>)}
           </select>
         )}
-        {form && <AddForm kind={form} fields={fields} add={add} point={point} setPoint={setPoint} onCancel={close} onError={say} onSaved={(t) => { close(); say(t); }} />}
+        {form && <AddForm kind={form} fields={fields} add={add} point={point} setPoint={setPoint} onCancel={close} onError={say} onNote={say} onSaved={(t) => { close(); say(t); }} />}
         {water.map((w) => (
           <Card key={`w${w.id}`} title={w.type}>
             {w.fields?.length > 0 && <Row k="Waters" v={w.fields.join(', ')} />}

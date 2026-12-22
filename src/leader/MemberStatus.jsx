@@ -382,7 +382,9 @@ export default function MemberStatus({ id, go }) {
     return <RouteToField fields={routeFields} office={office} onBack={() => setStep()} />;
   }
   // 22 Dec: her fields' names and the soil picked with each border (the record's areas carry it per field).
-  const fieldNames = [...new Set(routeFields.map((f) => f.name))];
+  // Her field names from the title (the route's parts may be the property's outline, named "Property").
+  const fieldNames = [...new Set((titleFields.length ? titleFields.map((f, i) => f.name || f.properties?.name || `Field ${i + 1}`)
+    : (m.record?.zones || []).map((z) => z.field).filter(Boolean)))];
   const soils = Object.fromEntries((m.record?.zones || []).filter((z) => z.field && z.soil).map((z) => [z.field, z.soil]));
   const landLines = groundLines(ground.data, soils);
   const soilTypes = [...new Set(Object.values(soils).map((n) => SOIL_NAME[n]).filter(Boolean))];
