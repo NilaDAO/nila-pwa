@@ -111,10 +111,15 @@ function PhotoReads({ kind, landId, e, setE, onError }) {
 
 /** The add form for one kind; onSaved(text) after the node took it; onNote(text) puts a step's hint in the info bar.
  *  uses: another land's water source tapped on the map, to confirm only. */
-function AddForm({ kind, landId, fields, onSaved, onError, onNote, add, point, i, setI }) {
+function AddForm({ kind, landId, fields, onSaved, onError, onNote, add, point, i, setI, onTitle }) {
   const [e, setE] = useState(fields.length === 1 && kind !== 'water' ? { field: fields[0] } : {});
   const set = (k) => (v) => setE((x) => ({ ...x, [k]: v }));
-  const steps = STEPS[kind];
+  // The confirmed type (or kind, or the soil test's field) becomes the screen's title (22 Dec).
+  const named = e.type || e.kind || (kind === 'soil' && e.field ? `Field ${e.field}` : null);
+  useEffect(() => { onTitle(named); }, [named]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Depth only for a well (22 Dec): 50 ft a step for a borewell, 5 ft for an open well.
+  const steps = STEPS[kind].filter(([w]) => w !== 'depth' || ['Borewell', 'Open well'].includes(e.type));
+  const depthStep = e.type === 'Borewell' ? 50 : 5;
   const [what, hint] = steps[i];
   // A chip (type, kind, field) asks the same confirm popover; Confirm takes it and goes on (on the last step: saves).
   const [pending, setPending] = useState(null);
@@ -128,9 +133,9 @@ function AddForm({ kind, landId, fields, onSaved, onError, onNote, add, point, i
     onError: (x) => onError(x.message) });
   if (what === 'point') return null;   // the point is set and confirmed on the map
   return (
-    <Card title={e.type || e.kind || (kind === 'soil' && e.field ? `Field ${e.field}` : undefined)}>
+    <Card>
       {what === 'type' && <Chips options={WATER_TYPES} value={e.type} onPick={setPending} />}
-      {what === 'depth' && <Stepper value={Number(e.depth_ft) || 0} set={set('depth_ft')} step={10} unit="ft" label="Depth" />}
+      {what === 'depth' && <Stepper value={Number(e.depth_ft) || 0} set={set('depth_ft')} step={depthStep} unit="ft" label="Depth" />}
       {what === 'test' && <PhotoReads kind={kind} landId={landId} e={e} setE={setE} onError={onError} />}
       {what === 'field' && <Chips options={fields} value={e.field} onPick={setPending} />}
       {what === 'kind' && <Chips options={TREE_KINDS} value={e.kind} onPick={setPending} />}
@@ -176,9 +181,10 @@ export default function LandFacts({ landId, fields = [], record, labels, onBack 
   const [uses, setUses] = useState(null);
   const [step, setStep] = useState(0);
   const [asking, setAsking] = useState(false);   // the tap's popover is open
+  const [named, setNamed] = useState(null);
   const [note, setNote] = useState(null);
   const say = useCallback((text) => setNote({ text, n: Date.now() }), []);
-  const open = (k) => { setPoint(null); setUses(null); setStep(0); setForm(k); };
+  const open = (k) => { setPoint(null); setUses(null); setStep(0); setNamed(null); setForm(k); };
   const close = () => { setForm(null); setPoint(null); setUses(null); setAsking(false); };
   const near = useGroundNear(landId, form === 'water' ? middle(record) : null);
   const water = [...(g.data?.water || [])].reverse();
@@ -218,7 +224,7 @@ export default function LandFacts({ landId, fields = [], record, labels, onBack 
     pointIcon={form === 'trees' ? 'tree' : form === 'soil' ? 'soil' : form ? 'water' : null}
     pins={pinData} onPin={onPin} fitBottom={form ? window.innerHeight - half + 16 : undefined} />;
   return (
-    <MapCard full={false} top={form ? half : undefined} map={map} toolsEnd={<StyleSwitch />} header={{ title: form ? TITLE[form] : 'Resources', onBack: form ? close : onBack }} style={{ fontFamily: FONT, color: C.text, fontSize: 14, lineHeight: 1.5 }}>
+    <MapCard full={false} top={form ? half : undefined} map={map} toolsEnd={<StyleSwitch />} header={{ title: form ? named || TITLE[form] : 'Resources', onBack: form ? close : onBack }} style={{ fontFamily: FONT, color: C.text, fontSize: 14, lineHeight: 1.5 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: 24 }}>
         {!form && (
           <select aria-label="Add" value="" onChange={(e) => e.target.value && open(e.target.value)}
@@ -227,7 +233,7 @@ export default function LandFacts({ landId, fields = [], record, labels, onBack 
             {ADD.map(([k, name]) => <option key={k} value={k} disabled={k !== 'water' && !fields.length}>{name}</option>)}
           </select>
         )}
-        {form && <AddForm kind={form} landId={landId} fields={fields} add={add} point={point} i={step} setI={setStep}
+        {form && <AddForm kind={form} landId={landId} fields={fields} add={add} point={point} i={step} setI={setStep} onTitle={setNamed}
           onError={say} onNote={say} onSaved={(t) => { close(); say(t); }} />}
         {water.map((w) => (
           <Card key={`w${w.id}`} title={w.type}>
