@@ -63,7 +63,11 @@ const STEPS = {
     ['point', 'Tap the map where the water source is, or tap a water source she already uses.'],
     ['type', 'Pick the kind of water source.'],
     ['depth', 'The depth of the well in feet.'],
-    ['test', 'Take a photo of the pen\'s screen in the water, or of the lab\'s letter. Skip if not tested.'],
+  ],
+  // 22 Dec: a water source's test comes later, as its own entry (like a soil test).
+  water_test: [
+    ['point', 'Tap the water source to test.'],
+    ['test', 'Take a photo of the pen\'s screen in the water, or of the lab\'s letter.'],
   ],
   soil: [
     ['point', 'Tap the map where the sample was taken.'],
@@ -78,7 +82,7 @@ const STEPS = {
   ],
 };
 const HERE = { water: 'Add the water source here?', soil: 'Add the soil test here?', trees: 'Add the trees here?' };
-const TITLE = { water: 'Add a water source', soil: 'Add a soil test', trees: 'Add trees' };
+const TITLE = { water: 'Add a water source', water_test: 'Add a water test', soil: 'Add a soil test', trees: 'Add trees' };
 const READ_NAME = { ec: ['EC', ' dS/m'], ph: ['pH', ''], rsc: ['RSC', ''], esp: ['Sodium (ESP)', ' %'] };
 const b64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
 
@@ -101,7 +105,7 @@ function PhotoReads({ kind, landId, e, setE, onError }) {
     {busy && <span style={{ color: C.muted, textAlign: 'center' }}>Reading…</span>}
     <button type="button" style={btn} disabled={busy} onClick={() => setCam(null)}>Cancel</button>
   </>);
-  const lab = kind === 'water' ? 'water_lab' : 'soil_lab';
+  const lab = kind === 'soil' ? 'soil_lab' : 'water_lab';
   return (<>
     {Object.keys(READ_NAME).filter((k) => e[k] != null).map((k) => <Row key={k} k={READ_NAME[k][0]} v={`${num(e[k])}${READ_NAME[k][1]}`} />)}
     <button type="button" style={btn} onClick={() => setCam('pen')}>Photo of the pen</button>
@@ -111,11 +115,11 @@ function PhotoReads({ kind, landId, e, setE, onError }) {
 
 /** The add form for one kind; onSaved(text) after the node took it; onNote(text) puts a step's hint in the info bar.
  *  uses: another land's water source tapped on the map, to confirm only. */
-function AddForm({ kind, landId, fields, onSaved, onError, onNote, add, point, i, setI, onTitle }) {
+function AddForm({ kind, landId, fields, onSaved, onError, onNote, add, point, i, setI, onTitle, well }) {
   const [e, setE] = useState(fields.length === 1 && kind !== 'water' ? { field: fields[0] } : {});
   const set = (k) => (v) => setE((x) => ({ ...x, [k]: v }));
   // The confirmed type (or kind, or the soil test's field) becomes the screen's title (22 Dec).
-  const named = e.type || e.kind || (kind === 'soil' && e.field ? `Field ${e.field}` : null);
+  const named = (kind === 'water_test' && well?.type) || e.type || e.kind || (kind === 'soil' && e.field ? `Field ${e.field}` : null);
   useEffect(() => { onTitle(named); }, [named]); // eslint-disable-line react-hooks/exhaustive-deps
   // Depth only for a well (22 Dec): 50 ft a step for a borewell, 5 ft for an open well.
   const steps = STEPS[kind].filter(([w]) => w !== 'depth' || ['Borewell', 'Open well'].includes(e.type));
@@ -126,10 +130,10 @@ function AddForm({ kind, landId, fields, onSaved, onError, onNote, add, point, i
   const CHIP_STEPS = { type: 'type', kind: 'kind', field: 'field' };
   useEffect(() => { onNote(hint); }, [hint]); // eslint-disable-line react-hooks/exhaustive-deps
   const ready = { point: !!point, type: !!e.type, depth: Number(e.depth_ft) > 0, kind: !!e.kind, count: Number(e.count) > 0, field: !!e.field,
-    test: kind === 'soil' ? !!(e.ec != null || e.ph != null || e.esp != null) : true }[what];
+    test: !!(e.ec != null || e.ph != null || e.esp != null || e.rsc != null) }[what];
   const last = i === steps.length - 1;
-  const save = (e2) => add.mutate({ kind, entry: point ? { ...(e2 || e), lat: +point.lat.toFixed(6), lng: +point.lng.toFixed(6) } : (e2 || e) }, {
-    onSuccess: () => onSaved(kind === 'water' ? 'Water source saved' : kind === 'soil' ? `Soil test saved for ${(e2 || e).field}` : 'Trees saved'),
+  const save = (e2) => add.mutate({ kind, entry: kind === 'water_test' ? { ...(e2 || e), well: well.id } : point ? { ...(e2 || e), lat: +point.lat.toFixed(6), lng: +point.lng.toFixed(6) } : (e2 || e) }, {
+    onSuccess: () => onSaved(kind === 'water_test' ? 'Water test saved' : kind === 'water' ? 'Water source saved' : kind === 'soil' ? `Soil test saved for ${(e2 || e).field}` : 'Trees saved'),
     onError: (x) => onError(x.message) });
   if (what === 'point') return null;   // the point is set and confirmed on the map
   return (
@@ -159,7 +163,7 @@ function AddForm({ kind, landId, fields, onSaved, onError, onNote, add, point, i
 
 const chevron = { appearance: 'none', WebkitAppearance: 'none', backgroundRepeat: 'no-repeat', backgroundPosition: 'right 13px center', backgroundSize: '18px 18px',
   backgroundImage: `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='${C.text}' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='m6 9 6 6 6-6'/></svg>`)}")` };
-const ADD = [['water', 'Water source'], ['soil', 'Soil test'], ['trees', 'Trees']];
+const ADD = [['water', 'Water source'], ['water_test', 'Water test'], ['soil', 'Soil test'], ['trees', 'Trees']];
 
 const BLUE = '#4FA3E0'; const GREEN = '#7FB069'; const BROWN = '#C08A5B';
 /** The middle of her first field ([lng, lat] rings), where the nearby water sources are looked up from. */
@@ -182,13 +186,20 @@ export default function LandFacts({ landId, fields = [], record, labels, onBack 
   const [step, setStep] = useState(0);
   const [asking, setAsking] = useState(false);   // the tap's popover is open
   const [named, setNamed] = useState(null);
+  const [testOf, setTestOf] = useState(null);     // the water source a water test is for ({ id, type })
   const [note, setNote] = useState(null);
   const say = useCallback((text) => setNote({ text, n: Date.now() }), []);
-  const open = (k) => { setPoint(null); setUses(null); setStep(0); setNamed(null); setForm(k); };
-  const close = () => { setForm(null); setPoint(null); setUses(null); setAsking(false); };
+  const open = (k) => { setPoint(null); setUses(null); setTestOf(null); setStep(0); setNamed(null); setForm(k); };
+  const close = () => { setForm(null); setPoint(null); setUses(null); setTestOf(null); setAsking(false); };
   const near = useGroundNear(landId, form === 'water' ? middle(record) : null);
   const water = [...(g.data?.water || [])].reverse();
   const used = [...(g.data?.uses || [])].reverse();
+  const lastTest = {};   // the latest water test per water source
+  (g.data?.water_test || []).forEach((t) => { lastTest[t.well] = t; });
+  const testRows = (t) => t && (<>
+    {Object.keys(READ_NAME).filter((k) => t[k] != null).map((k) => <Row key={k} k={READ_NAME[k][0]} v={v(t[k], READ_NAME[k][1])} />)}
+    <Row k="Tested" v={day(t.at)} />
+  </>);
   const tests = [...(g.data?.soil || [])].reverse();
   const trees = [...(g.data?.trees || [])].reverse();
   const pinData = useMemo(() => {
@@ -205,23 +216,30 @@ export default function LandFacts({ landId, fields = [], record, labels, onBack 
   }, [g.data, near.data, form]);
   const onPin = useCallback((key) => {
     if (key[0] === 'n') { const w = (near.data || []).find((x) => `n${x.id}` === key); if (w) { setUses(w); setPoint({ lat: w.lat, lng: w.lng }); setAsking(true); } return; }
+    // A water test: a tap on one of her water sources (her own, or one she uses) asks to test it.
+    if (form === 'water_test' && step === 0 && (key[0] === 'w' || key[0] === 'u')) {
+      const src = key[0] === 'w' ? (g.data?.water || []).find((x) => `w${x.id}` === key) : (g.data?.uses || []).find((x) => `u${x.id}` === key);
+      if (src) { setTestOf({ id: key[0] === 'w' ? src.id : src.well, type: src.type || 'Water source' }); setAsking(true); }
+      return;
+    }
     const p = pinData.find((x) => x.key === key);
     if (p) say(p.title);
-  }, [near.data, pinData, say]);
+  }, [near.data, pinData, say, form, step, g.data]);
   const tapMap = useCallback((p) => { setUses(null); setPoint(p); setAsking(true); }, []);
-  const cancelPoint = () => { setAsking(false); setPoint(null); setUses(null); };
+  const cancelPoint = () => { setAsking(false); setPoint(null); setUses(null); setTestOf(null); };
   // Confirm on the map (22 Dec): another land's water source is saved as used; a new point goes on to the next step.
   const confirm = useCallback(() => {
+    if (testOf) { setAsking(false); setStep(1); return; }
     if (uses) add.mutate({ kind: 'uses', entry: { well: uses.id } }, { onSuccess: () => { setAsking(false); close(); say('Water source confirmed'); }, onError: (x) => say(x.message) });
     else { setAsking(false); setStep(1); }
-  }, [uses, add, say]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [uses, testOf, add, say]); // eslint-disable-line react-hooks/exhaustive-deps
   const empty = !water.length && !used.length && !tests.length && !trees.length;
   const v = (x, unit = '') => (x == null ? '—' : `${num(x)}${unit}`);
   // While a card is being added the card leaves the top half to the map, which takes the tap for its point.
   const half = Math.round(window.innerHeight * 0.5);
   // The soil map: her fields in their soil's colour, the Soil type legend top right (MapStage's LandKey).
-  const map = <AreaMap record={record} labels={labels} landKey="soil" onPoint={form && step === 0 ? tapMap : undefined} point={form ? point : null}
-    pointIcon={form === 'trees' ? 'tree' : form === 'soil' ? 'soil' : form ? 'water' : null}
+  const map = <AreaMap record={record} labels={labels} landKey="soil" onPoint={form && form !== 'water_test' && step === 0 ? tapMap : undefined} point={form ? point : null}
+    pointIcon={form === 'trees' ? 'tree' : form === 'soil' ? 'soil' : form === 'water' ? 'water' : null}
     pins={pinData} onPin={onPin} fitBottom={form ? window.innerHeight - half + 16 : undefined} />;
   return (
     <MapCard full={false} top={form ? half : undefined} map={map} toolsEnd={<StyleSwitch />} header={{ title: form ? named || TITLE[form] : 'Resources', onBack: form ? close : onBack }} style={{ fontFamily: FONT, color: C.text, fontSize: 14, lineHeight: 1.5 }}>
@@ -230,20 +248,21 @@ export default function LandFacts({ landId, fields = [], record, labels, onBack 
           <select aria-label="Add" value="" onChange={(e) => e.target.value && open(e.target.value)}
             style={{ height: 44, borderRadius: R.button, border: 0, backgroundColor: C.raised, color: C.text, fontFamily: FONT, fontSize: 14, fontWeight: 700, padding: '0 44px 0 12px', ...chevron }}>
             <option value="">Add</option>
-            {ADD.map(([k, name]) => <option key={k} value={k} disabled={k !== 'water' && !fields.length}>{name}</option>)}
+            {ADD.map(([k, name]) => <option key={k} value={k} disabled={k === 'water_test' ? !water.length && !used.length : k !== 'water' && !fields.length}>{name}</option>)}
           </select>
         )}
-        {form && <AddForm kind={form} landId={landId} fields={fields} add={add} point={point} i={step} setI={setStep} onTitle={setNamed}
+        {form && <AddForm kind={form} landId={landId} fields={fields} add={add} point={point} i={step} setI={setStep} onTitle={setNamed} well={testOf}
           onError={say} onNote={say} onSaved={(t) => { close(); say(t); }} />}
         {water.map((w) => (
           <Card key={`w${w.id}`} title={w.type}>
             {w.depth_ft != null && <Row k="Depth" v={`${w.depth_ft} ft`} />}
-            {Object.keys(READ_NAME).filter((k) => w[k] != null).map((k) => <Row key={k} k={READ_NAME[k][0]} v={v(w[k], READ_NAME[k][1])} />)}
+            {testRows(lastTest[w.id] || (w.ec != null || w.ph != null ? w : null))}
             <Row k="Added" v={day(w.at)} />
           </Card>
         ))}
         {used.map((w) => (
           <Card key={`u${w.id}`} title={`${w.type || 'Water source'} on land ${w.of_land}`}>
+            {testRows(lastTest[w.well])}
             <Row k="Confirmed" v={day(w.at)} />
           </Card>
         ))}
@@ -262,8 +281,8 @@ export default function LandFacts({ landId, fields = [], record, labels, onBack 
         {empty && !form && <Card><span style={{ color: C.muted }}>Nothing added yet.</span></Card>}
       </div>
       {/* The tap's popover (22 Dec): Cancel to tap again, Confirm to go on (or to record the use). */}
-      {form && asking && point && (
-        <ConfirmCard title={uses ? `Does the member use this ${(uses.type || 'water source').toLowerCase()} on land ${uses.land_id}?` : HERE[form]}
+      {form && asking && (point || testOf) && (
+        <ConfirmCard title={testOf ? `Test this ${testOf.type.toLowerCase()}?` : uses ? `Does the member use this ${(uses.type || 'water source').toLowerCase()} on land ${uses.land_id}?` : HERE[form]}
           ok={add.isPending ? 'Saving…' : 'Confirm'} okDisabled={add.isPending} onCancel={cancelPoint} onOk={confirm} />
       )}
       {note && <NoteBar key={note.n}>{note.text}</NoteBar>}
