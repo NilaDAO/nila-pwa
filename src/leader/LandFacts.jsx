@@ -115,13 +115,13 @@ export default function LandFacts({ landId, fields = [], soils = {}, record, lab
   const close = () => { setForm(null); setPoint(null); };
   // While a card is being added the card leaves the top half to the map, which takes the tap for its point.
   const half = Math.round(window.innerHeight * 0.5);
-  const map = <AreaMap record={record} labels={labels} onPoint={form ? setPoint : undefined} point={form ? point : null}
+  // The soil map: her fields in their soil's colour, the Soil type legend top right (MapStage's LandKey).
+  const map = <AreaMap record={record} labels={labels} landKey="soil" onPoint={form ? setPoint : undefined} point={form ? point : null}
     fitBottom={form ? window.innerHeight - half + 16 : undefined} />;
-  const soilFields = Object.keys(soils).sort();
   const water = [...(g.data?.water || [])].reverse();
   const tests = [...(g.data?.soil || [])].reverse();
   const trees = [...(g.data?.trees || [])].reverse();
-  const empty = !soilFields.length && !water.length && !tests.length && !trees.length;
+  const empty = !water.length && !tests.length && !trees.length;
   const v = (x, unit = '') => (x == null ? '—' : `${num(x)}${unit}`);
   return (
     <MapCard full={false} top={form ? half : undefined} map={map} header={{ title: 'Resources', onBack: form ? close : onBack }} style={{ fontFamily: FONT, color: C.text, fontSize: 14, lineHeight: 1.5 }}>
@@ -146,11 +146,6 @@ export default function LandFacts({ landId, fields = [], soils = {}, record, lab
             <Row k="Added" v={day(w.at)} />
           </Card>
         ))}
-        {soilFields.length > 0 && (
-          <Card title="Soil type">
-            {soilFields.map((f) => <Row key={f} k={f} v={SOIL_NAME[soils[f]] || '—'} />)}
-          </Card>
-        )}
         {tests.map((t) => (
           <Card key={`s${t.id}`} title={`Soil test · ${t.field}`}>
             <Row k="EC" v={v(t.ec, ' dS/m')} />

@@ -6,7 +6,7 @@
 // DESIGN GAPs (left out, no data or no call yet): crop health, Batches (the Harvests tab), the lending chart and the
 // repayment outlook, the rate on her investment, Plan next year, refreshing the record.
 import { goBack } from '../shell/goBack';
-import BorderMap from '../border/BorderMap';
+import BorderMap, { SOIL_COLOUR } from '../border/BorderMap';
 import { useBorderClient, useBorderJob } from '../border/hooks';
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -396,7 +396,11 @@ export default function MemberStatus({ id, go }) {
   if (step === 'land' && groundLand != null) {
     // Her fields on the map, where a tap (or her location) sets the point of a well, trees or a test.
     const landRecord = titleFields.length ? { zones: titleFields.map((f, i) => ({ zone_id: f.id || `f${i}`, geometry: f.geometry })) } : m.record;
-    const landLabels = titleFields.length ? Object.fromEntries(titleFields.map((f, i) => [f.id || `f${i}`, { text: f.name || `Field ${i + 1}`, colour: '#ffffff', outline: true }])) : labels;
+    // 22 Dec: her fields in their soil's colour (the soil map), with the Soil type legend (MapStage).
+    const soilOf = (name) => SOIL_COLOUR[soils[name]];
+    const landLabels = titleFields.length
+      ? Object.fromEntries(titleFields.map((f, i) => [f.id || `f${i}`, soilOf(f.name) ? { text: f.name || `Field ${i + 1}`, colour: soilOf(f.name) } : { text: f.name || `Field ${i + 1}`, colour: '#ffffff', outline: true }]))
+      : Object.fromEntries((m.record?.zones || []).map((z) => [z.zone_id, soilOf(z.field) ? { text: z.name || z.field, colour: soilOf(z.field) } : { text: z.name || z.field, colour: '#ffffff', outline: true }]));
     return <LandFacts landId={groundLand} fields={fieldNames} soils={soils} record={landRecord} labels={landLabels} onBack={() => setStep()} />;
   }
   return (
