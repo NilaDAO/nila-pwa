@@ -2,7 +2,12 @@
 // strength. As a map type every tile carried the opacity itself, and on a zoom the old zoom's tiles stayed under the new
 // ones until they loaded: two or three 40 % layers looked solid. Here the sheet's opacity covers them all once, and the
 // old tiles go only when every new one has loaded (or failed).
-import { LAND_USE_MAX_ZOOM, LAND_USE_MIN_ZOOM, LAND_USE_OPACITY, landUseTile } from './landUse';
+import { LAND_USE_MAX_ZOOM, LAND_USE_MIN_ZOOM, LAND_USE_OPACITY, LAND_USE_SOURCE, landUseAt, landUseTile } from './landUse';
+
+/** 22 Dec: a tap on the map (not on a field) names the view's patch there, through onTap (the info bar's text). */
+export const landUseTap = (cql, lat, lng, onTap) => landUseAt(cql, lat, lng)
+  .then((name) => onTap(name ? `${name} · ${LAND_USE_SOURCE}` : 'Nothing of this view here'))
+  .catch(() => onTap("NRSC's map did not answer"));
 
 const lngOf = (x, n) => (x / n) * 360 - 180;
 const latOf = (y, n) => {
@@ -18,7 +23,7 @@ const tileY = (lat, n) => {
 const MAX_TILES = 48;
 
 /** An OverlayView drawing the classes in cql (landUse.js) over map m; setMap(null) removes it. */
-export function landUseLayer(g, m, cql) {
+export function landUseLayer(g, m, cql, onTap) {
   const ov = new g.OverlayView();
   const sheet = document.createElement('div');
   sheet.style.cssText = `position:absolute;left:0;top:0;opacity:${LAND_USE_OPACITY};pointer-events:none`;
@@ -39,9 +44,13 @@ export function landUseLayer(g, m, cql) {
     img.style.width = `${b.x - a.x}px`; img.style.height = `${b.y - a.y}px`;
   };
   // draw follows zooms; after a pan the map only moves its panes, so the tiles newly in view come on 'idle'.
-  let idle = null;
-  ov.onAdd = () => { ov.getPanes().overlayLayer.appendChild(sheet); idle = g.event.addListener(m, 'idle', () => ov.draw()); };
-  ov.onRemove = () => { sheet.remove(); tiles.clear(); want = new Set(); if (idle) idle.remove(); idle = null; };
+  let idle = null; let tap = null;
+  ov.onAdd = () => {
+    ov.getPanes().overlayLayer.appendChild(sheet);
+    idle = g.event.addListener(m, 'idle', () => ov.draw());
+    if (onTap) tap = g.event.addListener(m, 'click', (e) => { if (e.latLng && m.getZoom() >= LAND_USE_MIN_ZOOM) landUseTap(cql, e.latLng.lat(), e.latLng.lng(), onTap); });
+  };
+  ov.onRemove = () => { sheet.remove(); tiles.clear(); want = new Set(); [idle, tap].forEach((l) => l && l.remove()); idle = null; tap = null; };
   ov.draw = () => {
     const bounds = m.getBounds();
     const zoom = m.getZoom();

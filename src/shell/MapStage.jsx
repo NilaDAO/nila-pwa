@@ -18,6 +18,10 @@ import { fmtKg, rowsInSeason, zonesOf } from '../plan/PlanResult';
 import { rowOf, useMyLand, useMyShares } from '../loan/MyShares';
 import { useUnionOffice } from '../union/office';
 import { LAND_USE, LAND_USE_SOURCE } from '../plan/landUse';
+import { SOIL_COLOUR } from '../border/BorderMap';
+
+// 22 Dec: the leader's soil picks (LeaderBorder's SOILS) in the same legend, no source line (her own picks).
+const SOIL_TYPE = { name: 'Soil type', key: [['Red', SOIL_COLOUR[1]], ['Black', SOIL_COLOUR[2]], ['Sandy', SOIL_COLOUR[3]], ['Clay / tank silt', SOIL_COLOUR[4]], ['Gravelly', SOIL_COLOUR[5]]] };
 
 export { useStage } from './stageCtx';
 
@@ -64,21 +68,21 @@ const Scale = ({ lo, hi, overdue }) => (
 
 /** The land-use legend (21 Dec): top right, as the heat map's scale, NRSC's classes of the view shown (plan/landUse.js).
  *  It carries the map chip too (its name above, the source below; a tap switches the view as the chip did). */
-const LandKey = ({ view, onClick }) => (
+const LandKey = ({ view, onClick }) => { const v = LAND_USE[view] || SOIL_TYPE; return (
   <div role={onClick ? 'button' : undefined} onClick={onClick} style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 16px)', right: 12, zIndex: 2,
     pointerEvents: onClick ? 'auto' : 'none', cursor: onClick ? 'pointer' : undefined,
     background: 'rgba(18,18,18,0.85)', color: '#F1F5F9', borderRadius: 12, padding: '8px 10px', fontFamily: 'Inter, system-ui, sans-serif',
     fontSize: 12, fontWeight: 700, display: 'flex', flexDirection: 'column', gap: 6 }}>
-    <div style={{ fontSize: 14, textAlign: 'right' }}>{LAND_USE[view]?.name}</div>
-    {(LAND_USE[view]?.key || []).map(([name, colour]) => (
+    <div style={{ fontSize: 14, textAlign: 'right' }}>{v.name}</div>
+    {v.key.map(([name, colour]) => (
       <div key={name} style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'flex-end' }}>
         <span>{name}</span>
         <div style={{ width: 10, height: 10, borderRadius: 3, background: colour }} />
       </div>
     ))}
-    <div style={{ fontWeight: 400, opacity: 0.7, textAlign: 'right' }}>{LAND_USE_SOURCE}</div>
+    {LAND_USE[view] && <div style={{ fontWeight: 400, opacity: 0.7, textAlign: 'right' }}>{LAND_USE_SOURCE}</div>}
   </div>
-);
+); };
 
 const LABELS_KEY = 'nila.map.labels';
 const NAMES_KEY = 'nila.map.names';

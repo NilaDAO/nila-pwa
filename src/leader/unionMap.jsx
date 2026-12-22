@@ -55,7 +55,7 @@ const EMPTY = '#6B7280';
 // only (17 Dec): the member keys to draw, one per line ('' = all): Members' search shows only its results on the map.
 export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = true, focus = null, setLegend = null, only = '') {
   const fill = legend?.fill || 'none';
-  // 21 Dec: Soil's switch; Crops a year / Problem land draw NRSC's land use, not her soil picks.
+  // 21 Dec: Soil's switch; Crop seasons / Land condition / Water sources draw NRSC's land use, not her soil picks.
   const soilView = fill === 'soil' && SOIL_NAMES[legend?.soil] ? legend.soil : 'soil';
   const landUse = fill === 'soil' ? LAND_USE[soilView] : null;
   const client = usePlanClient();
@@ -76,6 +76,8 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
   const me = s?.stellarAddress;
   // 18 Dec: a tap on an unverified agreement's area says what the satellite sees (the info bar), in place of opening her.
   const [note, setNote] = useState(null);
+  // 22 Dec: a tap on a land-use patch names its class in the info bar.
+  const onLand = useCallback((text) => setNote({ text, n: Date.now() }), []);
   const pick = useCallback((key, why) => {
     if (why) { setNote({ text: why, n: Date.now() }); return; }
     const m = all.find((x) => x.key === key);
@@ -215,8 +217,8 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
       fitSide={16} fitBottom={fitBottom} fitTo={box} closer={fm ? 0 : 0.3} chip={fm ? undefined : chip}
       onChip={!fm && setLegend ? (fill === 'agreements' ? () => setLegend((v) => ({ ...v, agree: v.agree === 'ready' ? 'taken' : 'ready' }))
         : fill === 'growing' ? () => setLegend((v) => ({ ...v, grow: GROW_NEXT[GROW_NAMES[v.grow] ? v.grow : 'growing'] }))
-        : fill === 'soil' ? () => setLegend((v) => ({ ...v, soil: SOIL_NEXT[SOIL_NAMES[v.soil] ? v.soil : 'soil'] })) : undefined) : undefined} labelZoom={15} names={fill !== 'growing'} scale={scale} fly landUse={landUse?.cql || null} landKey={landUse ? soilView : undefined} />;
+        : fill === 'soil' ? () => setLegend((v) => ({ ...v, soil: SOIL_NEXT[SOIL_NAMES[v.soil] ? v.soil : 'soil'] })) : undefined) : undefined} labelZoom={15} names={fill !== 'growing'} scale={scale} fly landUse={landUse?.cql || null} landKey={fill === 'soil' ? soilView : undefined} onLand={onLand} />;
     // The note goes beside the map card, not into the map element (the stage reads the element's props).
     return { map, note: note ? <NoteBar key={note.n}>{note.text}</NoteBar> : null, count, loading: !members.data };
-  }, [all, fill, landUse, soilView, legend?.agree, legend?.grow, note, focus, names, book.data, shares.data, catalogue.data, pick, fitBottom, members.data, only]);
+  }, [all, fill, landUse, soilView, legend?.agree, legend?.grow, note, focus, names, book.data, shares.data, catalogue.data, pick, onLand, fitBottom, members.data, only]);
 }

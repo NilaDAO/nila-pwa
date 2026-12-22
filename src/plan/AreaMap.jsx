@@ -8,7 +8,7 @@ import { areasOf, recordOutline } from './record';
 import SharedGoogleMap from '../shell/SharedGoogleMap';
 import { useFieldMapLoaded } from '../register/FieldMap';
 import { LAND_USE_MAX_ZOOM, LAND_USE_MIN_ZOOM, LAND_USE_OPACITY, landUseTile } from './landUse';
-import { landUseLayer } from './landUseLayer';
+import { landUseLayer, landUseTap } from './landUseLayer';
 
 // Pinned 1.9.4 with Subresource Integrity (Leaflet's published hashes): unpkg cannot change the code.
 const CSS = { href: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', integrity: 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=' };
@@ -236,7 +236,7 @@ function flyTo(m, view) {
 /** center ({ lat, lng }): where the map looks when there is no record to draw (26 Oct: a leader's filter with nothing
  *  in it shows the union's land, never a black screen). */
 // focus (17 Nov): several areas shown at once (a tapped job tile's areas): they stand out, the others fade, the map fits them.
-function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, focus = null, onSelect, fitBottom, fitSide = 40, center, zoom = 14, chipsOff = false, fitTo = null, closer = 0, plain: plainProp, labelZoom = 0, fly = false, landUse = null }) {
+function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, focus = null, onSelect, fitBottom, fitSide = 40, center, zoom = 14, chipsOff = false, fitTo = null, closer = 0, plain: plainProp, labelZoom = 0, fly = false, landUse = null, onLand }) {
   // 3 Dec: the style is one choice for the whole stage (MapStage, kept on the phone); a map may still set plain itself.
   const stageStyle = useContext(LabelsCtx).style;
   const plain = plainProp ?? stageStyle === 'terrain';
@@ -254,7 +254,7 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
     if (overlay.current?.map === m && overlay.current.cql === landUse) return;
     dropOverlay();
     if (!landUse) return;
-    overlay.current = { map: m, layer: landUseLayer(g, m, landUse), cql: landUse };
+    overlay.current = { map: m, layer: landUseLayer(g, m, landUse, onLand), cql: landUse };
   };
   const lastBox = useRef(null);
   const fitted = useRef(null);
@@ -436,7 +436,7 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
   );
 }
 
-function LeafletAreaMap({ record, labels = {}, height = 220, selected = null, focus = null, onSelect, fitBottom, center, zoom = 14, chipsOff = false, landUse = null }) {
+function LeafletAreaMap({ record, labels = {}, height = 220, selected = null, focus = null, onSelect, fitBottom, center, zoom = 14, chipsOff = false, landUse = null, onLand }) {
   const box = useRef();
   const ready = useLeaflet();
   useEffect(() => {
@@ -449,6 +449,7 @@ function LeafletAreaMap({ record, labels = {}, height = 220, selected = null, fo
     if (landUse) {
       const Tiles = L.TileLayer.extend({ getTileUrl: (c) => landUseTile(landUse, c.x, c.y, c.z) });
       new Tiles('', { minZoom: LAND_USE_MIN_ZOOM, maxZoom: 19, maxNativeZoom: LAND_USE_MAX_ZOOM, opacity: LAND_USE_OPACITY, attribution: 'NRSC/ISRO' }).addTo(map);
+      if (onLand) map.on('click', (e) => { if (map.getZoom() >= LAND_USE_MIN_ZOOM) landUseTap(landUse, e.latlng.lat, e.latlng.lng, onLand); });
     }
     if (!record) { map.setView([center.lat, center.lng], zoom); return () => map.remove(); }
     const areas = areasOf(record);
@@ -516,7 +517,7 @@ function LeafletAreaMap({ record, labels = {}, height = 220, selected = null, fo
     if (focused.length) map.fitBounds(L.featureGroup(focused).getBounds(), { paddingTopLeft: [24, 80], paddingBottomRight: [24, fitBottom ?? Math.round(window.innerHeight * 0.55)] });
     else if (group.getLayers().length) map.fitBounds(group.getBounds(), { padding: [16, 16] });
     return () => map.remove();
-  }, [ready, record, labels, selected, focus, onSelect, fitBottom, center, zoom, chipsOff, landUse]);
+  }, [ready, record, labels, selected, focus, onSelect, fitBottom, center, zoom, chipsOff, landUse, onLand]);
   return (
     <>
       <style>{`.nila-area-label{background:${C.ink};color:${C.text};border:0;border-radius:9999px;padding:2px 8px;font:700 11px Inter,system-ui,sans-serif;box-shadow:none;text-align:center}.nila-area-label:before{display:none}`}</style>
