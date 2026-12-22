@@ -13,14 +13,17 @@ export const PRESETS = {
   cash: { fill: 'agreements', agree: 'taken' },
   harvests: { fill: 'growing', agree: 'taken' },
 };
-export const FILLS = [['none', 'Property'], ['soil', 'Soil'], ['agreements', 'Agreements'], ['growing', 'Growing']];
+export const FILLS = [['none', 'Property'], ['soil', 'Soil'], ['resources', 'Resources'], ['agreements', 'Agreements'], ['growing', 'Growing']];
 // 18 Dec (executive decision): Growing's switch in the same pill (as Agreements' Ready / Taken up), also a tap on the
 // map's chip: the chosen state full, the others faded.
 export const GROW_NAMES = { growing: 'Growing', harvested: 'Harvested', issues: 'Issues', unverified: 'Unverified' };
 export const GROW_NEXT = { growing: 'harvested', harvested: 'issues', issues: 'unverified', unverified: 'growing' };
 // 21 Dec (executive decision): Soil's switch in the same pill: the leader's soil picks, or NRSC's land use (plan/landUse.js).
-export const SOIL_NAMES = { soil: 'Soil type', crops: 'Crop seasons', problem: 'Land condition', water: 'Water sources', trees: 'Trees' };
-export const SOIL_NEXT = { soil: 'crops', crops: 'problem', problem: 'water', water: 'trees', trees: 'soil' };
+export const SOIL_NAMES = { soil: 'Soil type', crops: 'Crop seasons', problem: 'Land condition' };
+export const SOIL_NEXT = { soil: 'crops', crops: 'problem', problem: 'soil' };
+// 22 Dec (executive decision): Resources, its own fill: Water sources and Trees (were under Soil), as G2's Resources.
+export const RES_NAMES = { water: 'Water sources', trees: 'Trees' };
+export const RES_NEXT = { water: 'trees', trees: 'water' };
 
 // The legend per tab, shared by the tab and the screens opened from it (G2 from Members), until a tap on the tab bar
 // resets it (resetLegend, Shell). Kept in memory only.
@@ -89,6 +92,16 @@ export function LegendChips({ legend, onChange }) {
               <>
                 <button type="button" aria-label={`${SOIL_NAMES[k]} shown; show ${SOIL_NAMES[SOIL_NEXT[k]].toLowerCase()}`}
                   onClick={() => set('soil', SOIL_NEXT[k])} style={part}>{SOIL_NAMES[k]}</button>
+                <span aria-hidden="true" style={{ width: 1, height: 16, background: 'rgba(241,245,249,0.25)' }} />
+              </>
+            );
+          })()}
+          {legend.fill === 'resources' && (() => {
+            const k = RES_NAMES[legend.res] ? legend.res : 'water';
+            return (
+              <>
+                <button type="button" aria-label={`${RES_NAMES[k]} shown; show ${RES_NAMES[RES_NEXT[k]].toLowerCase()}`}
+                  onClick={() => set('res', RES_NEXT[k])} style={part}>{RES_NAMES[k]}</button>
                 <span aria-hidden="true" style={{ width: 1, height: 16, background: 'rgba(241,245,249,0.25)' }} />
               </>
             );

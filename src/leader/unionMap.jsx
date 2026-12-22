@@ -20,7 +20,7 @@ import { UNION_START } from '../shell/MapStage';
 import { SOIL_COLOUR } from '../border/BorderMap';
 import { LabelsCtx } from '../shell/stageCtx';
 import { useContactBook } from '../union/hooks';
-import { GROW_NAMES, GROW_NEXT, PRESETS, SOIL_NAMES, SOIL_NEXT } from './MapLegend';
+import { GROW_NAMES, GROW_NEXT, PRESETS, RES_NAMES, RES_NEXT, SOIL_NAMES, SOIL_NEXT } from './MapLegend';
 import { CANOPY_GREEN, LAND_USE, LAND_USE_SOURCE } from '../plan/landUse';
 import { saltFlags } from '../plan/saltFlag';
 import { healthOf, sowOf } from './financed';
@@ -42,7 +42,7 @@ export function unionCentre(members) {
   }
   return k ? { lat: Math.round((lat / k) * 1e5) / 1e5, lng: Math.round((lng / k) * 1e5) / 1e5 } : UNION_START;
 }
-export const FILTER_NAMES = { none: 'Members', soil: 'Soil', agreements: 'Agreements', growing: 'Growing now' };
+export const FILTER_NAMES = { none: 'Members', soil: 'Soil', resources: 'Resources', agreements: 'Agreements', growing: 'Growing now' };
 
 /** { map, count }: the union map for a tab. fitBottom: the room the card leaves at the bottom (px). on: false reads
  *  nothing (a member's app, where the hook is still called). */
@@ -61,8 +61,10 @@ const LAND_GREY = '#cbd5e1';                     // the properties on NRSC's vie
 export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = true, focus = null, setLegend = null, only = '') {
   const fill = legend?.fill || 'none';
   // 21 Dec: Soil's switch; Crop seasons / Land condition / Water sources draw NRSC's land use, not her soil picks.
-  const soilView = fill === 'soil' && SOIL_NAMES[legend?.soil] ? legend.soil : 'soil';
-  const landUse = fill === 'soil' ? LAND_USE[soilView] : null;
+  // The view under Soil (Soil type, Crop seasons, Land condition) or Resources (Water sources, Trees); null otherwise.
+  const soilView = fill === 'soil' ? (SOIL_NAMES[legend?.soil] ? legend.soil : 'soil')
+    : fill === 'resources' ? (RES_NAMES[legend?.res] ? legend.res : 'water') : null;
+  const landUse = soilView ? LAND_USE[soilView] || null : null;
   const client = usePlanClient();
   const api = on ? client : null;
   const s = useNilaSigner();
@@ -80,7 +82,7 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
   }, [members.data, names, book.data]);
   const me = s?.stellarAddress;
   // 22 Dec: the Water sources view shows every water source the leaders registered (Resources), as drops.
-  const waterView = fill === 'soil' && soilView === 'water';
+  const waterView = soilView === 'water';
   const anyLand = (members.data || []).find((m) => m.titleId != null)?.titleId;
   const wells = useQuery({ queryKey: ['plan', 'ground-union', String(anyLand)], enabled: !!api && waterView && anyLand != null, staleTime: 60_000,
     queryFn: () => { const c = unionCentre(members.data); return api.groundNear(anyLand, c.lat, c.lng, 15, true); } });
@@ -88,7 +90,7 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
     [waterView, wells.data]);
   // 22 Dec (executive decision): the Trees view: the canopy Dynamic World sees (the node, once a month) in green, and the
   // trees the leaders registered as tree icons (a little larger for more trees), their kinds counted in the legend.
-  const treeView = fill === 'soil' && soilView === 'trees';
+  const treeView = soilView === 'trees';
   const centre = useMemo(() => unionCentre(members.data), [members.data]);
   // The union's property outlines go to the node, which answers the canopy inside them (Meta, 1 m; kept 30 days there).
   const outlines = useMemo(() => (members.data || []).flatMap((m) => (m.places?.length ? m.places : areasOf(m.record)).map((p) => p.geometry).filter(Boolean)).slice(0, 400),
@@ -163,7 +165,7 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
     const grown = { growing: 0, harvested: 0, issues: 0, unverified: 0 };
     const whyOf = {};
     // 22 Dec: on Land condition, our own salt readings next to NRSC's: flagged fields in NRSC's saline pink, a warning.
-    const salt = fill === 'soil' && soilView === 'problem' ? saltFlags(all) : null;
+    const salt = soilView === 'problem' ? saltFlags(all) : null;
     for (const m of all) {
       if (keep && !keep.has(m.key)) continue;
       const areas = areasOf(m.record).filter((z) => z.geometry);   // 14 Nov: scattered unknown pieces shared out (plan/scattered.js)
@@ -282,7 +284,8 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
       fitSide={16} fitBottom={fitBottom} fitTo={box} closer={fm ? 0 : 0.3} chip={fm ? undefined : chip}
       onChip={!fm && setLegend ? (fill === 'agreements' ? () => setLegend((v) => ({ ...v, agree: v.agree === 'ready' ? 'taken' : 'ready' }))
         : fill === 'growing' ? () => setLegend((v) => ({ ...v, grow: GROW_NEXT[GROW_NAMES[v.grow] ? v.grow : 'growing'] }))
-        : fill === 'soil' ? () => setLegend((v) => ({ ...v, soil: SOIL_NEXT[SOIL_NAMES[v.soil] ? v.soil : 'soil'] })) : undefined) : undefined} labelZoom={15} names={fill !== 'growing'} scale={scale} fly landUse={landUse?.cql || null} landKey={fill === 'soil' ? soilView : undefined} onLand={onLand} pins={wellPins || treePins} onPin={pinTap} landRows={treeRows} />;
+        : fill === 'soil' ? () => setLegend((v) => ({ ...v, soil: SOIL_NEXT[SOIL_NAMES[v.soil] ? v.soil : 'soil'] }))
+        : fill === 'resources' ? () => setLegend((v) => ({ ...v, res: RES_NEXT[RES_NAMES[v.res] ? v.res : 'water'] })) : undefined) : undefined} labelZoom={15} names={fill !== 'growing'} scale={scale} fly landUse={landUse?.cql || null} landKey={soilView || undefined} onLand={onLand} pins={wellPins || treePins} onPin={pinTap} landRows={treeRows} />;
     // The note goes beside the map card, not into the map element (the stage reads the element's props).
     return { map, note: note ? <NoteBar key={note.n}>{note.text}</NoteBar> : null, count, loading: !members.data };
   }, [all, fill, landUse, soilView, legend?.agree, legend?.grow, note, focus, names, book.data, shares.data, catalogue.data, pick, onLand, fitBottom, members.data, only, wellPins, treePins, treeRows, treeView, canopy.data, pinTap]);
