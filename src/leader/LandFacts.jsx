@@ -169,6 +169,16 @@ const chevron = { appearance: 'none', WebkitAppearance: 'none', backgroundRepeat
   backgroundImage: `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='${C.text}' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='m6 9 6 6 6-6'/></svg>`)}")` };
 const ADD = [['water', 'Water source'], ['water_test', 'Water test'], ['soil', 'Soil test'], ['trees', 'Trees']];
 
+/** Her saved water sources, trees and tests as map pins (Resources and G2's map, 22 Dec). */
+export function groundPins(g) {
+  const at = (x) => x.lat != null && x.lng != null;
+  return [
+    ...(g?.water || []).filter(at).map((w) => ({ key: `w${w.id}`, lat: w.lat, lng: w.lng, icon: 'water', title: w.type })),
+    ...(g?.uses || []).filter(at).map((w) => ({ key: `u${w.id}`, lat: w.lat, lng: w.lng, icon: 'water', title: w.type })),
+    ...(g?.trees || []).filter(at).map((t) => ({ key: `t${t.id}`, lat: t.lat, lng: t.lng, icon: 'tree', title: `${t.kind} ${t.count}` })),
+    ...(g?.soil || []).filter(at).map((t) => ({ key: `s${t.id}`, lat: t.lat, lng: t.lng, icon: 'soil', title: `Soil test ${t.field}` })),
+  ];
+}
 const BLUE = '#4FA3E0'; const GREEN = '#7FB069'; const BROWN = '#C08A5B';
 /** The middle of her first field ([lng, lat] rings), where the nearby water sources are looked up from. */
 function middle(record) {

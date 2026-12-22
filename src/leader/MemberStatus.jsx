@@ -8,7 +8,7 @@
 import { goBack } from '../shell/goBack';
 import BorderMap, { SOIL_COLOUR } from '../border/BorderMap';
 import { useBorderClient, useBorderJob } from '../border/hooks';
-import { useEffect, useMemo, useState } from 'react';
+import { cloneElement, useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import QRCode from 'qrcode';
 import { Keypair } from '@stellar/stellar-sdk';
@@ -28,7 +28,7 @@ import { areasOf } from '../plan/record';
 import { rowsInSeason } from '../plan/PlanResult';
 import { SEASON, areaNames } from '../loan/MyShares';
 import { SkeletonRows } from '../shell/Skeleton';
-import LandFacts, { SOIL_NAME, groundLines } from './LandFacts';
+import LandFacts, { SOIL_NAME, groundLines, groundPins } from './LandFacts';
 import { useGround } from '../plan/hooks';
 import { inr } from '../plan/ui';
 import { joinedHere, markJoined, useLoanDues, useUnionMembers, useUnionShares } from './unionMembers';
@@ -322,6 +322,9 @@ export default function MemberStatus({ id, go }) {
     : m.record ? <AreaMap record={m.record} labels={labels} onSelect={() => go('members')} />
       // No land (13 Nov: e.g. her title removed): the union's land, as the crop plan's no-title map.
       : <AreaMap record={null} center={unionCentre(members.data)} />;
+  // 22 Dec: her water sources, trees and tests on G2's map too (the Resources icons).
+  const pins = groundPins(ground.data);   // no hook here: early returns above
+  const mapWithPins = pins.length && map?.type === AreaMap ? cloneElement(map, { pins }) : map;
   const myLands = new Set([m.titleId, ...(m.lands || [])].filter((x) => x != null).map(String));
   const titled = myLands.size > 0;   // 20 Nov: a land title in the union (investing needs one)
   const waiting = (pendingPlans.data?.plans || []).find((p) => myLands.has(String(p.land_id)));
@@ -399,7 +402,7 @@ export default function MemberStatus({ id, go }) {
     return <LandFacts landId={groundLand} fields={fieldNames} record={landRecord} labels={landLabels} onBack={() => setStep()} />;
   }
   return (
-    <MapCard full={false} map={map} tools={onUnionMap ? <LegendChips legend={legend} onChange={setLegend} /> : undefined} toolsEnd={onUnionMap ? <StyleSwitch /> : undefined} header={{ title: (m.address && book.data?.names.get(m.address)?.name) || m.label, onBack: () => goBack('members'), onSettings: () => go('settings'), busy: refreshing,
+    <MapCard full={false} map={mapWithPins} tools={onUnionMap ? <LegendChips legend={legend} onChange={setLegend} /> : undefined} toolsEnd={onUnionMap ? <StyleSwitch /> : undefined} header={{ title: (m.address && book.data?.names.get(m.address)?.name) || m.label, onBack: () => goBack('members'), onSettings: () => go('settings'), busy: refreshing,
       onRefresh: refresh }}
       style={{ fontFamily: FONT, color: C.text, fontSize: 14, lineHeight: 1.5 }}>
       {/* The card's 22 px side padding (MapCard takes the sheet's padding back for screens with cards of their own). */}
