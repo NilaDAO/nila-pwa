@@ -507,10 +507,10 @@ export default function MemberStatus({ id, go }) {
         </Section>
       )}
       {groundLand != null && (
-        // 22 Dec: the summary; Add (right of the title) opens the screen (LandFacts).
+        // 22 Dec: the summary; View (right of the title) opens the screen (LandFacts): what was added, and Add.
         <div>
           <Section title="Resources" right={<button type="button" onClick={() => setStep('land')}
-            style={{ height: 32, padding: '0 14px', borderRadius: 12, border: 0, background: C.raised, color: C.text, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>Add</button>}>
+            style={{ height: 32, padding: '0 14px', borderRadius: 12, border: 0, background: C.raised, color: C.text, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>View</button>}>
             {/* One row: "1.2 acres on 2 fields with sandy and gravelly soil" (the soil types each once, "soil" once). */}
             {hasLand && <Row k="Property" v={`${acres.toFixed(1)} acres${fields.length ? ` on ${fields.length} field${fields.length > 1 ? 's' : ''}` : ''}${soilTypes.length ? ` with ${soilTypes.map((t) => t.replace(/ soil$/, '').toLowerCase()).join(' and ')} soil` : ''}`} />}
             {/* A row only for what was added; when nothing was, one muted line says so. */}
