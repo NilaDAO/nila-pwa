@@ -28,7 +28,7 @@ import { areasOf } from '../plan/record';
 import { rowsInSeason } from '../plan/PlanResult';
 import { SEASON, areaNames } from '../loan/MyShares';
 import { SkeletonRows } from '../shell/Skeleton';
-import LandFacts, { groundLines } from './LandFacts';
+import LandFacts, { SOIL_NAME, groundLines } from './LandFacts';
 import { useGround } from '../plan/hooks';
 import { inr } from '../plan/ui';
 import { joinedHere, markJoined, useLoanDues, useUnionMembers, useUnionShares } from './unionMembers';
@@ -393,6 +393,7 @@ export default function MemberStatus({ id, go }) {
   const fieldNames = [...new Set(routeFields.map((f) => f.name))];
   const soils = Object.fromEntries((m.record?.zones || []).filter((z) => z.field && z.soil).map((z) => [z.field, z.soil]));
   const landLines = groundLines(ground.data, soils);
+  const soilTypes = [...new Set(Object.values(soils).map((n) => SOIL_NAME[n]).filter(Boolean))];
   if (step === 'land' && groundLand != null) {
     // Her fields on the map, where a tap (or her location) sets the point of a well, trees or a test.
     const landRecord = titleFields.length ? { zones: titleFields.map((f, i) => ({ zone_id: f.id || `f${i}`, geometry: f.geometry })) } : m.record;
@@ -512,9 +513,10 @@ export default function MemberStatus({ id, go }) {
       {groundLand != null && (
         // 22 Dec: the summary; the screen (LandFacts) adds water sources, soil tests and trees.
         <Section title="Resources">
-          <Row k="Water" v={landLines.water[0] ? `${landLines.water[0]}${landLines.water.length > 1 ? ` +${landLines.water.length - 1}` : ''}` : '—'} />
-          <Row k="Soil" v={landLines.soil.length ? landLines.soil.map((l) => l.split(' · ').slice(0, 2).join(' ')).join(' · ') : '—'} />
-          <Row k="Trees" v={landLines.trees || '—'} />
+          {/* 22 Dec: a row only for what was added; the soil as its types, each once (most lands have one). */}
+          {landLines.water.length > 0 && <Row k="Water" v={`${landLines.water[0]}${landLines.water.length > 1 ? ` +${landLines.water.length - 1}` : ''}`} />}
+          {soilTypes.length > 0 && <Row k="Soil" v={soilTypes.join(' · ')} />}
+          {landLines.trees && <Row k="Trees" v={landLines.trees} />}
           <button type="button" style={{ ...btn(), flex: 'none', width: '100%' }} onClick={() => setStep('land')}>Open</button>
         </Section>
       )}
