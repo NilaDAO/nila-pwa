@@ -505,15 +505,18 @@ export default function MemberStatus({ id, go }) {
       )}
       {groundLand != null && (
         // 22 Dec: the summary; the screen (LandFacts) adds water sources, soil tests and trees.
-        <Section title="Resources">
-          {/* 22 Dec: Property (acres) and Fields moved here from the rows above; no Land row (her farm name is G2's title). */}
-          {/* One row: "1.2 acres on 2 fields with sandy soil" (the soil types each once). */}
-          {hasLand && <Row k="Property" v={`${acres.toFixed(1)} acres${fields.length ? ` on ${fields.length} field${fields.length > 1 ? 's' : ''}` : ''}${soilTypes.length ? ` with ${soilTypes.map((t) => t.toLowerCase()).join(' and ')}` : ''}`} />}
-          {/* 22 Dec: a row only for what was added; the soil as its types, each once (most lands have one). */}
-          {landLines.water.length > 0 && <Row k="Water" v={`${landLines.water[0]}${landLines.water.length > 1 ? ` +${landLines.water.length - 1}` : ''}`} />}
-          {landLines.trees && <Row k="Trees" v={landLines.trees} />}
-          <button type="button" style={{ ...btn(), flex: 'none', width: '100%' }} onClick={() => setStep('land')}>Open</button>
-        </Section>
+        {/* 22 Dec: the whole section opens Resources (a chevron after the title, no Open button). */}
+        <div role="button" tabIndex={0} aria-label="Open resources" onClick={() => setStep('land')} onKeyDown={(e) => e.key === 'Enter' && setStep('land')} style={{ cursor: 'pointer' }}>
+          <Section title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>Resources
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={C.text} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6" /></svg></span>}>
+            {/* One row: "1.2 acres on 2 fields with sandy and gravelly soil" (the soil types each once, "soil" once). */}
+            {hasLand && <Row k="Property" v={`${acres.toFixed(1)} acres${fields.length ? ` on ${fields.length} field${fields.length > 1 ? 's' : ''}` : ''}${soilTypes.length ? ` with ${soilTypes.map((t) => t.replace(/ soil$/, '').toLowerCase()).join(' and ')} soil` : ''}`} />}
+            {/* A row only for what was added; when nothing was, one muted line says so. */}
+            {landLines.water.length > 0 && <Row k="Water" v={`${landLines.water[0]}${landLines.water.length > 1 ? ` +${landLines.water.length - 1}` : ''}`} />}
+            {landLines.trees && <Row k="Trees" v={landLines.trees} />}
+            {!landLines.water.length && !landLines.trees && <span style={{ color: C.muted, fontSize: 14 }}>No water source or trees yet</span>}
+          </Section>
+        </div>
       )}
       {m.loans.length > 0 && (
         <Section title="Lending" right={`${inr(owed)} owed now`}>
