@@ -8,6 +8,7 @@ import { NoteBar } from '../loan/AssetParts';
 import { C, FONT, R } from '../shell/tokens';
 import { useAddGround, useGround, useGroundNear, usePlanClient } from '../plan/hooks';
 import CameraView from '../shell/CameraView';
+import { Stepper } from '../loan/AssetParts';
 import { Card, ConfirmCard, Row } from '../shell/SettingsParts';
 import AreaMap from '../plan/AreaMap';
 import { StyleSwitch } from './MapLegend';
@@ -61,7 +62,7 @@ const STEPS = {
   water: [
     ['point', 'Tap the map where the water source is, or tap a water source she already uses.'],
     ['type', 'Pick the kind of water source.'],
-    ['depth', 'The depth of the well in feet, if known.'],
+    ['depth', 'The depth of the well in feet.'],
     ['test', 'Take a photo of the pen\'s screen in the water, or of the lab\'s letter. Skip if not tested.'],
   ],
   soil: [
@@ -119,7 +120,7 @@ function AddForm({ kind, landId, fields, onSaved, onError, onNote, add, point, i
   const [pending, setPending] = useState(null);
   const CHIP_STEPS = { type: 'type', kind: 'kind', field: 'field' };
   useEffect(() => { onNote(hint); }, [hint]); // eslint-disable-line react-hooks/exhaustive-deps
-  const ready = { point: !!point, type: !!e.type, depth: true, kind: !!e.kind, count: Number(e.count) > 0, field: !!e.field,
+  const ready = { point: !!point, type: !!e.type, depth: Number(e.depth_ft) > 0, kind: !!e.kind, count: Number(e.count) > 0, field: !!e.field,
     test: kind === 'soil' ? !!(e.ec != null || e.ph != null || e.esp != null) : true }[what];
   const last = i === steps.length - 1;
   const save = (e2) => add.mutate({ kind, entry: point ? { ...(e2 || e), lat: +point.lat.toFixed(6), lng: +point.lng.toFixed(6) } : (e2 || e) }, {
@@ -129,7 +130,7 @@ function AddForm({ kind, landId, fields, onSaved, onError, onNote, add, point, i
   return (
     <Card title={e.type || e.kind || (kind === 'soil' && e.field ? `Field ${e.field}` : undefined)}>
       {what === 'type' && <Chips options={WATER_TYPES} value={e.type} onPick={setPending} />}
-      {what === 'depth' && <Num label="Depth (ft)" value={e.depth_ft} onChange={set('depth_ft')} />}
+      {what === 'depth' && <Stepper value={Number(e.depth_ft) || 0} set={set('depth_ft')} step={10} unit="ft" label="Depth" />}
       {what === 'test' && <PhotoReads kind={kind} landId={landId} e={e} setE={setE} onError={onError} />}
       {what === 'field' && <Chips options={fields} value={e.field} onPick={setPending} />}
       {what === 'kind' && <Chips options={TREE_KINDS} value={e.kind} onPick={setPending} />}
