@@ -504,8 +504,7 @@ export default function MemberStatus({ id, go }) {
         </Section>
       )}
       {groundLand != null && (
-        // 22 Dec: the summary; the screen (LandFacts) adds water sources, soil tests and trees.
-        {/* 22 Dec: the whole section opens Resources (a chevron after the title, no Open button). */}
+        // 22 Dec: the summary; the whole section opens the screen (LandFacts): a chevron after the title, no Open button.
         <div role="button" tabIndex={0} aria-label="Open resources" onClick={() => setStep('land')} onKeyDown={(e) => e.key === 'Enter' && setStep('land')} style={{ cursor: 'pointer' }}>
           <Section title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>Resources
             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={C.text} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6" /></svg></span>}>
