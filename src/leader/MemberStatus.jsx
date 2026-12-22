@@ -396,7 +396,7 @@ export default function MemberStatus({ id, go }) {
     const landLabels = titleFields.length
       ? Object.fromEntries(titleFields.map((f, i) => [f.id || `f${i}`, soilOf(f.name) ? { text: f.name || `Field ${i + 1}`, colour: soilOf(f.name) } : { text: f.name || `Field ${i + 1}`, colour: '#ffffff', outline: true }]))
       : Object.fromEntries((m.record?.zones || []).map((z) => [z.zone_id, soilOf(z.field) ? { text: z.name || z.field, colour: soilOf(z.field) } : { text: z.name || z.field, colour: '#ffffff', outline: true }]));
-    return <LandFacts landId={groundLand} fields={fieldNames} soils={soils} record={landRecord} labels={landLabels} onBack={() => setStep()} />;
+    return <LandFacts landId={groundLand} fields={fieldNames} record={landRecord} labels={landLabels} onBack={() => setStep()} />;
   }
   return (
     <MapCard full={false} map={map} tools={onUnionMap ? <LegendChips legend={legend} onChange={setLegend} /> : undefined} toolsEnd={onUnionMap ? <StyleSwitch /> : undefined} header={{ title: (m.address && book.data?.names.get(m.address)?.name) || m.label, onBack: () => goBack('members'), onSettings: () => go('settings'), busy: refreshing,
