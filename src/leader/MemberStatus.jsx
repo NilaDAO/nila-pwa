@@ -505,11 +505,10 @@ export default function MemberStatus({ id, go }) {
         // 22 Dec: the summary; the screen (LandFacts) adds water sources, soil tests and trees.
         <Section title="Resources">
           {/* 22 Dec: Property (acres) and Fields moved here from the rows above; no Land row (her farm name is G2's title). */}
-          {hasLand && <Row k="Property" v={`${acres.toFixed(1)} acres`} />}
-          {hasLand && <Row k="Fields" v={fields.length || '—'} />}
+          {/* One row: acres, fields and the soil types (each once). */}
+          {hasLand && <Row k="Property" v={[`${acres.toFixed(1)} acres`, fields.length ? `${fields.length} field${fields.length > 1 ? 's' : ''}` : null, ...soilTypes].filter(Boolean).join(' · ')} />}
           {/* 22 Dec: a row only for what was added; the soil as its types, each once (most lands have one). */}
           {landLines.water.length > 0 && <Row k="Water" v={`${landLines.water[0]}${landLines.water.length > 1 ? ` +${landLines.water.length - 1}` : ''}`} />}
-          {soilTypes.length > 0 && <Row k="Soil" v={soilTypes.join(' · ')} />}
           {landLines.trees && <Row k="Trees" v={landLines.trees} />}
           <button type="button" style={{ ...btn(), flex: 'none', width: '100%' }} onClick={() => setStep('land')}>Open</button>
         </Section>
