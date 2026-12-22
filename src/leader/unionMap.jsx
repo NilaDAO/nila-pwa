@@ -8,6 +8,7 @@
 //  - cash: the property outline of each member with a crop agreement taken up (cash drawn), with the name (25 Nov);
 //  - harvests: what grows on each area now, from the record (its crop's colour; unidentified in grey).
 // (Crop plan keeps the leader's own property, CropPlanFlow.)
+import { useQuery } from '@tanstack/react-query';
 import { useCallback, useContext, useMemo, useState } from 'react';
 import { areasOf } from '../plan/record';
 import AreaMap, { ringsOf } from '../plan/AreaMap';
@@ -77,6 +78,13 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
     return list.map((m) => { const n = m.address && book.data.names.get(m.address)?.name; return n ? { ...m, label: n } : m; });
   }, [members.data, names, book.data]);
   const me = s?.stellarAddress;
+  // 22 Dec: the Water sources view shows every water source the leaders registered (Resources), as drops.
+  const waterView = fill === 'soil' && soilView === 'water';
+  const anyLand = (members.data || []).find((m) => m.titleId != null)?.titleId;
+  const wells = useQuery({ queryKey: ['plan', 'ground-union', String(anyLand)], enabled: !!api && waterView && anyLand != null, staleTime: 60_000,
+    queryFn: () => { const c = unionCentre(members.data); return api.groundNear(anyLand, c.lat, c.lng, 15, true); } });
+  const wellPins = useMemo(() => (waterView ? (wells.data || []).map((w) => ({ key: `w${w.id}`, lat: w.lat, lng: w.lng, icon: 'water', title: w.type })) : null),
+    [waterView, wells.data]);
   // 18 Dec: a tap on an unverified agreement's area says what the satellite sees (the info bar), in place of opening her.
   const [note, setNote] = useState(null);
   // 22 Dec: a tap on a land-use patch names its class in the info bar.
@@ -230,8 +238,8 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
       fitSide={16} fitBottom={fitBottom} fitTo={box} closer={fm ? 0 : 0.3} chip={fm ? undefined : chip}
       onChip={!fm && setLegend ? (fill === 'agreements' ? () => setLegend((v) => ({ ...v, agree: v.agree === 'ready' ? 'taken' : 'ready' }))
         : fill === 'growing' ? () => setLegend((v) => ({ ...v, grow: GROW_NEXT[GROW_NAMES[v.grow] ? v.grow : 'growing'] }))
-        : fill === 'soil' ? () => setLegend((v) => ({ ...v, soil: SOIL_NEXT[SOIL_NAMES[v.soil] ? v.soil : 'soil'] })) : undefined) : undefined} labelZoom={15} names={fill !== 'growing'} scale={scale} fly landUse={landUse?.cql || null} landKey={fill === 'soil' ? soilView : undefined} onLand={onLand} />;
+        : fill === 'soil' ? () => setLegend((v) => ({ ...v, soil: SOIL_NEXT[SOIL_NAMES[v.soil] ? v.soil : 'soil'] })) : undefined) : undefined} labelZoom={15} names={fill !== 'growing'} scale={scale} fly landUse={landUse?.cql || null} landKey={fill === 'soil' ? soilView : undefined} onLand={onLand} pins={wellPins} />;
     // The note goes beside the map card, not into the map element (the stage reads the element's props).
     return { map, note: note ? <NoteBar key={note.n}>{note.text}</NoteBar> : null, count, loading: !members.data };
-  }, [all, fill, landUse, soilView, legend?.agree, legend?.grow, note, focus, names, book.data, shares.data, catalogue.data, pick, onLand, fitBottom, members.data, only]);
+  }, [all, fill, landUse, soilView, legend?.agree, legend?.grow, note, focus, names, book.data, shares.data, catalogue.data, pick, onLand, fitBottom, members.data, only, wellPins]);
 }

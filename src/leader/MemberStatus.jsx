@@ -324,7 +324,7 @@ export default function MemberStatus({ id, go }) {
       : <AreaMap record={null} center={unionCentre(members.data)} />;
   // 22 Dec: her water sources, trees and tests on G2's map too (the Resources icons).
   const pins = groundPins(ground.data);   // no hook here: early returns above
-  const mapWithPins = pins.length && map?.type === AreaMap ? cloneElement(map, { pins }) : map;
+  const mapWithPins = pins.length && map?.type === AreaMap ? cloneElement(map, { pins: [...(map.props.pins || []).filter((p) => !pins.some((q) => q.key === p.key)), ...pins] }) : map;
   const myLands = new Set([m.titleId, ...(m.lands || [])].filter((x) => x != null).map(String));
   const titled = myLands.size > 0;   // 20 Nov: a land title in the union (investing needs one)
   const waiting = (pendingPlans.data?.plans || []).find((p) => myLands.has(String(p.land_id)));
