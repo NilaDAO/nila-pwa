@@ -70,6 +70,11 @@ export default function AreaMap(props) {
 }
 
 // Every map can be zoomed and panned with one finger or the wheel (22 Oct, G1); a tap on an area still picks it.
+const PIN_ICON = {
+  water: '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
+  tree: '<path d="M8 19a4 4 0 0 1-2.24-7.32A3.5 3.5 0 0 1 9 6.03V6a3 3 0 1 1 6 0v.04a3.5 3.5 0 0 1 3.24 5.65A4 4 0 0 1 16 19Z"/><path d="M12 19v3"/>',
+  soil: '<path d="M10 2v7.5a2 2 0 0 1-.2.9L4.7 20.5a1 1 0 0 0 .9 1.5h12.8a1 1 0 0 0 .9-1.5l-5.1-10.1a2 2 0 0 1-.2-.9V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/>',
+};
 const G_OPTIONS = { mapTypeId: 'satellite', disableDefaultUI: true, gestureHandling: 'greedy', keyboardShortcuts: false, clickableIcons: false,
   maxZoom: 20, tilt: 0, mapId: '81119d6581b9e7e7a739d081', isFractionalZoomEnabled: true };   // 3 Dec: the map ID with the plain style (Terrain)
 
@@ -297,8 +302,10 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
     // pins (22 Dec, Resources): saved water sources, trees and tests as dots; a tap calls onPin(key).
     (pins || []).forEach((p) => {
       if (!g.marker?.AdvancedMarkerElement) return;
+      // 22 Dec: an icon in a round badge: water a drop, trees a tree, a soil test a flask; ring = another land's.
       const dot = document.createElement('div');
-      dot.style.cssText = `width:14px;height:14px;border-radius:50%;background:${p.ring ? 'transparent' : p.colour};border:3px solid ${p.ring ? p.colour : '#fff'};box-shadow:0 1px 4px rgba(0,0,0,.5);transform:translateY(50%);cursor:${onPin ? 'pointer' : 'default'}`;
+      dot.style.cssText = `width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-sizing:border-box;background:${p.ring ? 'rgba(17,17,17,.75)' : p.colour};border:2px solid ${p.ring ? p.colour : '#fff'};box-shadow:0 1px 4px rgba(0,0,0,.5);transform:translateY(50%);cursor:${onPin ? 'pointer' : 'default'}`;
+      dot.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${p.ring ? p.colour : '#fff'}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${PIN_ICON[p.icon] || ''}</svg>`;
       const mk = new g.marker.AdvancedMarkerElement({ map: m, position: { lat: p.lat, lng: p.lng }, content: dot, zIndex: 8, title: p.title || '', gmpClickable: !!onPin });
       if (onPin) mk.addListener('click', () => onPin(p.key));
       drawn.current.push(mk);

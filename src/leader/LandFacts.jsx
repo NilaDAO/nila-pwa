@@ -59,7 +59,7 @@ function Num({ label, value, onChange, hint }) {
  *  the photo is kept there by its hash. Depth is typed. */
 const STEPS = {
   water: [
-    ['point', 'Tap the map where the water source is. A blue ring is another land\'s water source: tap it if she uses that one.'],
+    ['point', 'Tap the map where the water source is. A ringed drop is another land\'s water source: tap it if she uses that one.'],
     ['type', 'Pick the kind of water source.'],
     ['depth', 'The depth of the well in feet, if known.'],
     ['test', 'Take a photo of the pen\'s screen in the water, or of the lab\'s letter. Skip if not tested.'],
@@ -184,13 +184,13 @@ export default function LandFacts({ landId, fields = [], record, labels, onBack 
   const pinData = useMemo(() => {
     const at = (x) => x.lat != null && x.lng != null;
     const own = [
-      ...(g.data?.water || []).filter(at).map((w) => ({ key: `w${w.id}`, lat: w.lat, lng: w.lng, colour: BLUE, title: w.type })),
-      ...(g.data?.uses || []).filter(at).map((w) => ({ key: `u${w.id}`, lat: w.lat, lng: w.lng, colour: BLUE, title: w.type })),
-      ...(g.data?.trees || []).filter(at).map((t) => ({ key: `t${t.id}`, lat: t.lat, lng: t.lng, colour: GREEN, title: `${t.kind} ${t.count}` })),
-      ...(g.data?.soil || []).filter(at).map((t) => ({ key: `s${t.id}`, lat: t.lat, lng: t.lng, colour: BROWN, title: `Soil test ${t.field}` })),
+      ...(g.data?.water || []).filter(at).map((w) => ({ key: `w${w.id}`, lat: w.lat, lng: w.lng, colour: BLUE, icon: 'water', title: w.type })),
+      ...(g.data?.uses || []).filter(at).map((w) => ({ key: `u${w.id}`, lat: w.lat, lng: w.lng, colour: BLUE, icon: 'water', title: w.type })),
+      ...(g.data?.trees || []).filter(at).map((t) => ({ key: `t${t.id}`, lat: t.lat, lng: t.lng, colour: GREEN, icon: 'tree', title: `${t.kind} ${t.count}` })),
+      ...(g.data?.soil || []).filter(at).map((t) => ({ key: `s${t.id}`, lat: t.lat, lng: t.lng, colour: BROWN, icon: 'soil', title: `Soil test ${t.field}` })),
     ];
     const usedIds = new Set((g.data?.uses || []).map((u) => u.well));
-    const other = form === 'water' ? (near.data || []).filter((w) => !usedIds.has(w.id)).map((w) => ({ key: `n${w.id}`, lat: w.lat, lng: w.lng, colour: BLUE, ring: true, title: w.type })) : [];
+    const other = form === 'water' ? (near.data || []).filter((w) => !usedIds.has(w.id)).map((w) => ({ key: `n${w.id}`, lat: w.lat, lng: w.lng, colour: BLUE, icon: 'water', ring: true, title: w.type })) : [];
     return [...own, ...other];
   }, [g.data, near.data, form]);
   const onPin = useCallback((key) => {
