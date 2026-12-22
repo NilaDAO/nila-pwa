@@ -262,12 +262,18 @@ export default function LandFacts({ landId, fields = [], record, labels, onBack 
         {/* 22 Dec: a + on the right (the phone's own pick list), not a full-width Add. */}
         {!form && (
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <select aria-label="Add" value="" onChange={(e) => e.target.value && open(e.target.value)}
-              style={{ width: 40, height: 40, borderRadius: R.round, border: 0, background: C.raised, color: C.text, fontFamily: FONT, fontSize: 22, fontWeight: 700,
-                textAlign: 'center', textAlignLast: 'center', padding: 0, appearance: 'none', WebkitAppearance: 'none', cursor: 'pointer' }}>
-              <option value="" disabled hidden>+</option>
-              {ADD.map(([k, name]) => <option key={k} value={k} disabled={k === 'water_test' ? !water.length && !used.length : k !== 'water' && !fields.length}>{name}</option>)}
-            </select>
+            {/* The Segmented control's look (Cash's Funds ↓ / ↑): ink track, 1 px raised line, a 40 × 40 icon item; the
+                phone's own pick list lies over it. */}
+            <div style={{ position: 'relative', padding: 2, borderRadius: 12, background: C.ink, boxShadow: `inset 0 0 0 1px ${C.raised}` }}>
+              <div style={{ width: 40, height: 40, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', color: C.text }}>
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
+              </div>
+              <select aria-label="Add" value="" onChange={(e) => e.target.value && open(e.target.value)}
+                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer', fontSize: 16 }}>
+                <option value="" disabled hidden>Add</option>
+                {ADD.map(([k, name]) => <option key={k} value={k} disabled={k === 'water_test' ? !water.length && !used.length : k !== 'water' && !fields.length}>{name}</option>)}
+              </select>
+            </div>
           </div>
         )}
         {form && <AddForm kind={form} landId={landId} fields={fields} add={add} point={point} i={step} setI={setStep} onTitle={setNamed} well={testOf}
