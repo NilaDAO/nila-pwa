@@ -313,7 +313,8 @@ export default function LandFacts({ landId, fields = [], record, labels, onBack 
           </Card>
         ))}
         {trees.map((t) => (
-          <Card key={`t${t.id}`} title={`${t.kind} · ${t.count}`}>
+          <Card key={`t${t.id}`} title={t.kind}>
+            <Row k="Number" v={String(t.count)} />
             {t.field && <Row k="Field" v={t.field} />}
           </Card>
         ))}
