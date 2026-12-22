@@ -9,6 +9,7 @@ import { C, FONT, R } from '../shell/tokens';
 import { useAddGround, useGround } from '../plan/hooks';
 import { Card, Row } from '../shell/SettingsParts';
 import AreaMap from '../plan/AreaMap';
+import { StyleSwitch } from './MapLegend';
 
 export const SOIL_NAME = { 1: 'Red soil', 2: 'Black soil', 3: 'Sandy soil', 4: 'Clay / tank silt', 5: 'Gravelly soil' };
 const WATER_TYPES = ['Borewell', 'Open well', 'Tank', 'Canal', 'Rain only'];
@@ -124,7 +125,7 @@ export default function LandFacts({ landId, fields = [], soils = {}, record, lab
   const empty = !water.length && !tests.length && !trees.length;
   const v = (x, unit = '') => (x == null ? '—' : `${num(x)}${unit}`);
   return (
-    <MapCard full={false} top={form ? half : undefined} map={map} header={{ title: 'Resources', onBack: form ? close : onBack }} style={{ fontFamily: FONT, color: C.text, fontSize: 14, lineHeight: 1.5 }}>
+    <MapCard full={false} top={form ? half : undefined} map={map} toolsEnd={<StyleSwitch />} header={{ title: 'Resources', onBack: form ? close : onBack }} style={{ fontFamily: FONT, color: C.text, fontSize: 14, lineHeight: 1.5 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: 24 }}>
         {!form && (
           <select aria-label="Add" value="" onChange={(e) => e.target.value && open(e.target.value)}
