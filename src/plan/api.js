@@ -93,7 +93,7 @@ export function planClient(signer) {
     addGround: (landId, kind, entry) => call('POST', `/plan/land/${landId}/ground`, { kind, entry }),
     groundPhoto: (landId, kind, image, contentType = 'image/jpeg') => call('POST', `/plan/land/${landId}/ground/photo`, { kind, image, content_type: contentType }),
     groundNear: (landId, lat, lng, km, everyone, kind) => call('GET', `/plan/land/${landId}/ground/near?lat=${lat.toFixed(5)}&lng=${lng.toFixed(5)}${km ? `&km=${km}` : ''}${everyone ? '&everyone=true' : ''}${kind ? `&kind=${kind}` : ''}`),
-    canopy: (landId, lat, lng, km) => call('GET', `/plan/land/${landId}/canopy?lat=${lat.toFixed(3)}&lng=${lng.toFixed(3)}&km=${km}`),
+    canopy: (landId, outlines) => call('POST', `/plan/land/${landId}/canopy`, { outlines }),
     extend: (planId) => call('POST', `/plan/${planId}/extend`, {}),
     plan: (planId) => call('GET', `/plan/${planId}`),
     // conditions (16 Nov): the ids of an edited plan's conditions the user ticked; the node refuses the accept without all.

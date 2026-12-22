@@ -90,8 +90,11 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
   // trees the leaders registered as tree icons (a little larger for more trees), their kinds counted in the legend.
   const treeView = fill === 'soil' && soilView === 'trees';
   const centre = useMemo(() => unionCentre(members.data), [members.data]);
-  const canopy = useQuery({ queryKey: ['plan', 'canopy', String(anyLand), centre.lat.toFixed(3), centre.lng.toFixed(3)], enabled: !!api && treeView && anyLand != null,
-    staleTime: 24 * 3600_000, retry: false, queryFn: () => api.canopy(anyLand, centre.lat, centre.lng, 3) });
+  // The union's property outlines go to the node, which answers the canopy inside them (Meta, 1 m; kept 30 days there).
+  const outlines = useMemo(() => (members.data || []).flatMap((m) => (m.places?.length ? m.places : areasOf(m.record)).map((p) => p.geometry).filter(Boolean)).slice(0, 400),
+    [members.data]);
+  const canopy = useQuery({ queryKey: ['plan', 'canopy', String(anyLand), outlines.length], enabled: !!api && treeView && anyLand != null && outlines.length > 0,
+    staleTime: 24 * 3600_000, retry: false, queryFn: () => api.canopy(anyLand, outlines) });
   const trees = useQuery({ queryKey: ['plan', 'trees-union', String(anyLand)], enabled: !!api && treeView && anyLand != null, staleTime: 60_000,
     queryFn: () => api.groundNear(anyLand, centre.lat, centre.lng, 15, true, 'trees') });
   const treePins = useMemo(() => (treeView ? (trees.data || []).map((t) => ({ key: `t${t.id}`, lat: t.lat, lng: t.lng, icon: 'tree',
@@ -171,7 +174,7 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
       const own0 = focus && m.key === focus && (m.fields || []).some((f) => f.geometry);
       if (landUse || treeView) (own0 ? m.fields.filter((f) => f.geometry).map((f) => f.geometry) : m.places.length ? m.places.map((p) => p.geometry) : areas.map((z) => z.geometry))
         .forEach((g, i) => under.push([`lu${i}`, g, LAND_GREY, i || soilView === 'problem' ? undefined : m.label]));   // Land condition: labels only on warnings
-      if (fill === 'soil' && !landUse) {
+      if (fill === 'soil' && !landUse && !treeView) {
         // Her fields in their soil's colour (as on the border screens); no soil set, no fill.
         (m.fields || []).filter((f) => f.geometry && SOIL_COLOUR[f.soil]).forEach((f, i) => under.push([`s${i}`, f.geometry, SOIL_COLOUR[f.soil]]));
       } else if (salt) {
@@ -268,7 +271,7 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
       const id = `canopy#c${i}`;
       zones.push({ zone_id: id, geometry: f.geometry });
       label[id] = { hide: true, colour: CANOPY_GREEN, borderless: true, regular: true };
-      whyOf[id] = 'Trees seen by the satellite (Dynamic World). Register them under Resources.';
+      whyOf[id] = 'Trees seen from above (Meta canopy height, 1 m). Register them under Resources.';
     });
     const chip = landUse ? `${landUse.name} · ${LAND_USE_SOURCE}` : fill === 'growing' ? `${GROW_NAMES[grow]} · ${grown[grow]}`
       : `${fill === 'agreements' ? (legend?.agree === 'ready' ? 'Ready' : 'Taken up') : FILTER_NAMES[fill] || fill} · ${count}`;
