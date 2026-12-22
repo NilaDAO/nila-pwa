@@ -43,12 +43,31 @@ const Chip = ({ text, onClick }) => (
 // Short amounts (4 Dec): 1k … 99k, then 1L, 1.5L, 12L (lakh); below 1,000 as is.
 const rupees = (v) => (v >= 100000 ? `${+(v / 100000).toFixed(v < 1000000 ? 1 : 0)}L` : v >= 1000 ? `${Math.round(v / 1000)}k` : `${Math.round(v)}`);
 
+/** Every map legend's box (22 Dec, executive decision): top right, a bit smaller, with an arrow that folds it to the
+ *  arrow alone and opens it again (kept on the phone for all legends). onClick: a tap on the legend itself. */
+const LEGEND_SHUT = 'nila.legend.shut';
+function LegendBox({ children, onClick }) {
+  const [shut, setShut] = useState(() => { try { return localStorage.getItem(LEGEND_SHUT) === '1'; } catch { return false; } });
+  const flip = (e) => { e.stopPropagation(); setShut((x) => { try { localStorage.setItem(LEGEND_SHUT, x ? '0' : '1'); } catch { /* private mode */ } return !x; }); };
+  return (
+    <div role={onClick && !shut ? 'button' : undefined} onClick={shut ? undefined : onClick} style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 16px)', right: 12, zIndex: 2,
+      pointerEvents: 'auto', cursor: onClick && !shut ? 'pointer' : undefined,
+      background: 'rgba(18,18,18,0.85)', color: '#F1F5F9', borderRadius: 10, padding: shut ? 4 : '6px 8px', fontFamily: 'Inter, system-ui, sans-serif',
+      fontSize: 11, fontWeight: 700, display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-end' }}>
+      <button type="button" aria-label={shut ? 'Show the legend' : 'Hide the legend'} onClick={flip}
+        style={{ width: 20, height: 16, border: 0, padding: 0, background: 'none', color: '#F1F5F9', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+          <path d={shut ? 'm6 9 6 6 6-6' : 'm18 15-6-6-6 6'} /></svg>
+      </button>
+      {!shut && children}
+    </div>
+  );
+}
+
 /** The agreements heat map's scale (4 Dec): top right, the highest total above, the lowest below, the fill's white from
  *  strong to faint between them; a coral swatch when a loan is overdue. */
 const Scale = ({ lo, hi, overdue }) => (
-  <div style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 16px)', right: 12, zIndex: 2, pointerEvents: 'none',
-    background: 'rgba(18,18,18,0.85)', color: '#F1F5F9', borderRadius: 12, padding: '8px 10px', fontFamily: 'Inter, system-ui, sans-serif',
-    fontSize: 12, fontWeight: 700, display: 'flex', flexDirection: 'column', gap: 6 }}>
+  <LegendBox>
     {/* 4 Dec: mirrored, the texts left and the bar right, against the map's right edge. */}
     <div style={{ display: 'flex', gap: 8, alignItems: 'stretch', justifyContent: 'flex-end' }}>
       <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', alignItems: 'flex-end' }}>
@@ -60,28 +79,25 @@ const Scale = ({ lo, hi, overdue }) => (
     {overdue && (
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'flex-end' }}>
         <span>Late</span>
-        <div style={{ width: 10, height: 10, borderRadius: 3, background: 'rgba(230,146,131,0.75)' }} />
+        <div style={{ width: 8, height: 8, borderRadius: 2, background: 'rgba(230,146,131,0.75)' }} />
       </div>
     )}
-  </div>
+  </LegendBox>
 );
 
 /** The land-use legend (21 Dec): top right, as the heat map's scale, NRSC's classes of the view shown (plan/landUse.js).
  *  It carries the map chip too (the source below; a tap switches the view as the chip did). 22 Dec: no name on top, the
  *  legend pill at the bottom names the view. */
 const LandKey = ({ view, onClick }) => { const v = LAND_USE[view] || SOIL_TYPE; return (
-  <div role={onClick ? 'button' : undefined} onClick={onClick} style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 16px)', right: 12, zIndex: 2,
-    pointerEvents: onClick ? 'auto' : 'none', cursor: onClick ? 'pointer' : undefined,
-    background: 'rgba(18,18,18,0.85)', color: '#F1F5F9', borderRadius: 12, padding: '8px 10px', fontFamily: 'Inter, system-ui, sans-serif',
-    fontSize: 12, fontWeight: 700, display: 'flex', flexDirection: 'column', gap: 6 }}>
+  <LegendBox onClick={onClick}>
     {v.key.map(([name, colour]) => (
-      <div key={name} style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'flex-end' }}>
+      <div key={name} style={{ display: 'flex', gap: 6, alignItems: 'center', justifyContent: 'flex-end' }}>
         <span>{name}</span>
-        <div style={{ width: 10, height: 10, borderRadius: 3, background: colour }} />
+        <div style={{ width: 8, height: 8, borderRadius: 2, background: colour }} />
       </div>
     ))}
     {LAND_USE[view] && <div style={{ fontWeight: 400, opacity: 0.7, textAlign: 'right' }}>{LAND_USE_SOURCE}</div>}
-  </div>
+  </LegendBox>
 ); };
 
 const LABELS_KEY = 'nila.map.labels';

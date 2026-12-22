@@ -308,7 +308,7 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
     // pins (22 Dec, Resources): saved water sources, trees and tests as dots; a tap calls onPin(key).
     (pins || []).forEach((p) => {
       if (!g.marker?.AdvancedMarkerElement) return;
-      const dot = glyph(p.icon, 24);
+      const dot = glyph(p.icon, p.size || 24);
       dot.style.cursor = onPin ? 'pointer' : 'default';
       const mk = new g.marker.AdvancedMarkerElement({ map: m, position: { lat: p.lat, lng: p.lng }, content: dot, zIndex: 8, title: p.title || '', gmpClickable: !!onPin });
       if (onPin) mk.addListener('click', () => onPin(p.key));

@@ -83,7 +83,7 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
   const anyLand = (members.data || []).find((m) => m.titleId != null)?.titleId;
   const wells = useQuery({ queryKey: ['plan', 'ground-union', String(anyLand)], enabled: !!api && waterView && anyLand != null, staleTime: 60_000,
     queryFn: () => { const c = unionCentre(members.data); return api.groundNear(anyLand, c.lat, c.lng, 15, true); } });
-  const wellPins = useMemo(() => (waterView ? (wells.data || []).map((w) => ({ key: `w${w.id}`, lat: w.lat, lng: w.lng, icon: 'water', title: w.type })) : null),
+  const wellPins = useMemo(() => (waterView ? (wells.data || []).map((w) => ({ key: `w${w.id}`, lat: w.lat, lng: w.lng, icon: 'water', size: 16, title: w.type })) : null),
     [waterView, wells.data]);
   // 18 Dec: a tap on an unverified agreement's area says what the satellite sees (the info bar), in place of opening her.
   const [note, setNote] = useState(null);
@@ -211,7 +211,8 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
       // 3 Dec: on the Property fill, rented land (the contact book's tenant tick) has a dashed outline, own land solid.
       const rented = fill === 'none' && !!(m.address && book.data?.state === 'ok' && book.data.names.get(m.address)?.tenant);
       const ten = rented ? { sub: 'Tenant' } : {};   // 3 Dec: a second line under the name on the Property fill
-      const line = { colour: '#ffffff', outline: true, ...dim, ...(rented ? { dashed: true } : {}), ...(fill !== 'none' && under.length ? { withLabels: true } : {}) };
+      // 22 Dec: on Water sources the property outlines dark grey, under the blue water and the drops.
+      const line = { colour: soilView === 'water' && fill === 'soil' ? '#4a4a4a' : '#ffffff', outline: true, ...dim, ...(rented ? { dashed: true } : {}), ...(fill !== 'none' && under.length ? { withLabels: true } : {}) };
       const own = focus && m.key === focus && (m.fields || []).some((f) => f.geometry);
       // 4 Dec: on Agreements only the properties with one in the switch keep their white outline (and her own in G2).
       if (fill === 'agreements' && !under.length && !(focus && m.key === focus)) continue;
