@@ -115,26 +115,36 @@ function AddForm({ kind, landId, fields, onSaved, onError, onNote, add, point, i
   const set = (k) => (v) => setE((x) => ({ ...x, [k]: v }));
   const steps = STEPS[kind];
   const [what, hint] = steps[i];
+  // A chip (type, kind, field) asks the same confirm popover; Confirm takes it and goes on (on the last step: saves).
+  const [pending, setPending] = useState(null);
+  const CHIP_STEPS = { type: 'type', kind: 'kind', field: 'field' };
   useEffect(() => { onNote(hint); }, [hint]); // eslint-disable-line react-hooks/exhaustive-deps
   const ready = { point: !!point, type: !!e.type, depth: true, kind: !!e.kind, count: Number(e.count) > 0, field: !!e.field,
     test: kind === 'soil' ? !!(e.ec != null || e.ph != null || e.esp != null) : true }[what];
   const last = i === steps.length - 1;
-  const save = () => add.mutate({ kind, entry: point ? { ...e, lat: +point.lat.toFixed(6), lng: +point.lng.toFixed(6) } : e }, {
-    onSuccess: () => onSaved(kind === 'water' ? 'Water source saved' : kind === 'soil' ? `Soil test saved for ${e.field}` : 'Trees saved'),
+  const save = (e2) => add.mutate({ kind, entry: point ? { ...(e2 || e), lat: +point.lat.toFixed(6), lng: +point.lng.toFixed(6) } : (e2 || e) }, {
+    onSuccess: () => onSaved(kind === 'water' ? 'Water source saved' : kind === 'soil' ? `Soil test saved for ${(e2 || e).field}` : 'Trees saved'),
     onError: (x) => onError(x.message) });
   if (what === 'point') return null;   // the point is set and confirmed on the map
   return (
     <Card>
-      {what === 'type' && <Chips options={WATER_TYPES} value={e.type} onPick={set('type')} />}
+      {what === 'type' && <Chips options={WATER_TYPES} value={e.type} onPick={setPending} />}
       {what === 'depth' && <Num label="Depth (ft)" value={e.depth_ft} onChange={set('depth_ft')} />}
       {what === 'test' && <PhotoReads kind={kind} landId={landId} e={e} setE={setE} onError={onError} />}
-      {what === 'field' && <Chips options={fields} value={e.field} onPick={set('field')} />}
-      {what === 'kind' && <Chips options={TREE_KINDS} value={e.kind} onPick={set('kind')} />}
+      {what === 'field' && <Chips options={fields} value={e.field} onPick={setPending} />}
+      {what === 'kind' && <Chips options={TREE_KINDS} value={e.kind} onPick={setPending} />}
+      {pending && (
+        <ConfirmCard title={what === 'field' ? `Field ${pending}?` : `${pending}?`} ok={add.isPending ? 'Saving…' : 'Confirm'} okDisabled={add.isPending}
+          onCancel={() => setPending(null)} onOk={() => {
+            const v = pending; setPending(null);
+            if (last) save({ ...e, [CHIP_STEPS[what]]: v }); else { set(CHIP_STEPS[what])(v); setI(i + 1); }
+          }} />
+      )}
       {what === 'count' && <Num label="Number" value={e.count} onChange={set('count')} />}
       {what !== 'point' && <div style={{ display: 'flex', gap: 8 }}>
         <button type="button" style={btn} onClick={() => setI(i - 1)}>Back</button>
-        {last
-          ? <button type="button" style={{ ...btn, opacity: ready && !add.isPending ? 1 : 0.5 }} disabled={!ready || add.isPending} onClick={save}>Save</button>
+        {CHIP_STEPS[what] ? null : last
+          ? <button type="button" style={{ ...btn, opacity: ready && !add.isPending ? 1 : 0.5 }} disabled={!ready || add.isPending} onClick={() => save()}>Save</button>
           : <button type="button" style={{ ...btn, opacity: ready ? 1 : 0.5 }} disabled={!ready} onClick={() => setI(i + 1)}>Next</button>}
       </div>}
     </Card>
