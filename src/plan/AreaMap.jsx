@@ -236,7 +236,7 @@ function flyTo(m, view) {
 /** center ({ lat, lng }): where the map looks when there is no record to draw (26 Oct: a leader's filter with nothing
  *  in it shows the union's land, never a black screen). */
 // focus (17 Nov): several areas shown at once (a tapped job tile's areas): they stand out, the others fade, the map fits them.
-function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, focus = null, onSelect, fitBottom, fitSide = 40, center, zoom = 14, chipsOff = false, fitTo = null, closer = 0, plain: plainProp, labelZoom = 0, fly = false, landUse = null, onLand }) {
+function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, focus = null, onSelect, fitBottom, fitSide = 40, center, zoom = 14, chipsOff = false, fitTo = null, closer = 0, plain: plainProp, labelZoom = 0, fly = false, landUse = null, onLand, onPoint, point = null }) {
   // 3 Dec: the style is one choice for the whole stage (MapStage, kept on the phone); a map may still set plain itself.
   const stageStyle = useContext(LabelsCtx).style;
   const plain = plainProp ?? stageStyle === 'terrain';
@@ -258,6 +258,7 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
   };
   const lastBox = useRef(null);
   const fitted = useRef(null);
+  const tapPoint = useRef(null);
   // labelZoom (3 Dec, the union maps): the name chips only from this zoom in; zoomed out they blur into one another.
   const chips = useRef([]);
   const chipZoom = useRef(labelZoom);
@@ -285,8 +286,16 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
       if (key && fitted.current !== key) { fitted.current = key; m.setCenter(center); m.setZoom(zoom); }
       return;
     }
+    // onPoint (22 Dec, Resources): a tap anywhere sets a point (the areas let the tap through); point: its marker.
+    if (tapPoint.current) tapPoint.current.remove();
+    tapPoint.current = onPoint ? m.addListener('click', (e) => e.latLng && onPoint({ lat: e.latLng.lat(), lng: e.latLng.lng() })) : null;
+    if (point && g.marker?.AdvancedMarkerElement) {
+      const dot = document.createElement('div');
+      dot.style.cssText = `width:18px;height:18px;border-radius:50%;background:${'#D4CF5A'};border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5);transform:translateY(50%)`;
+      drawn.current.push(new g.marker.AdvancedMarkerElement({ map: m, position: point, content: dot, zIndex: 9 }));
+    }
     const bounds = new g.LatLngBounds();
-    const pick = onSelect ? (z) => () => onSelect(selected === z ? null : z) : null;
+    const pick = onSelect && !onPoint ? (z) => () => onSelect(selected === z ? null : z) : null;
     const all = areasOf(record);
     const labOf = (z, i) => (labels[z.zone_id] && !labels[z.zone_id].join ? labels[z.zone_id] : { text: z.name || `Area ${i + 1}` });
     const rootOf = (z) => joinRoot(labels, z.zone_id);
@@ -418,7 +427,7 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
       }
     }
   };
-  useEffect(draw, [record, labels, selected, focus, onSelect, height, fitBottom, center, zoom, chipsOff, fitTo, closer, plain, labelZoom, landUse]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(draw, [record, labels, selected, focus, onSelect, height, fitBottom, center, zoom, chipsOff, fitTo, closer, plain, labelZoom, landUse, onPoint, point]); // eslint-disable-line react-hooks/exhaustive-deps
   // 3 Dec: a tap asking for labels while zoomed out past labelZoom zooms in to it, so the labels appear.
   const { shown } = useContext(LabelsCtx);
   useEffect(() => {
@@ -431,7 +440,7 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
       <SharedGoogleMap style={{ height: '100%', width: '100%' }} options={G_OPTIONS} listeners={{ zoom_changed: showChips }}
         onLoad={(m) => { map.current = m; m.setZoom(17); m.setCenter({ lat: 11.878671, lng: 78.964561 }); draw(); }}
         onResume={(m) => { map.current = m; draw(); }}
-        onPark={() => { drawn.current.forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; }); drawn.current = []; dropOverlay(); map.current = null; }} />
+        onPark={() => { drawn.current.forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; }); drawn.current = []; dropOverlay(); if (tapPoint.current) tapPoint.current.remove(); tapPoint.current = null; map.current = null; }} />
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { NoteBar } from '../loan/AssetParts';
 import { C, FONT, R } from '../shell/tokens';
 import { useAddGround, useGround } from '../plan/hooks';
 import { Card, Row } from '../shell/SettingsParts';
+import AreaMap from '../plan/AreaMap';
 
 export const SOIL_NAME = { 1: 'Red soil', 2: 'Black soil', 3: 'Sandy soil', 4: 'Clay / tank silt', 5: 'Gravelly soil' };
 const WATER_TYPES = ['Borewell', 'Open well', 'Tank', 'Canal', 'Rain only'];
@@ -50,15 +51,25 @@ function Num({ label, value, onChange, hint }) {
 }
 
 /** The add form for one kind; onSaved(text) after the node took it. */
-function AddForm({ kind, fields, onCancel, onSaved, onError, add }) {
+function AddForm({ kind, fields, onCancel, onSaved, onError, add, point, setPoint }) {
   const [e, setE] = useState(kind === 'soil' && fields.length === 1 ? { field: fields[0] } : {});
   const set = (k) => (v) => setE((x) => ({ ...x, [k]: v }));
   const ok = kind === 'water' ? !!e.type : kind === 'soil' ? !!e.field && (e.ec || e.ph || e.esp) : !!e.kind && Number(e.count) > 0 && !!e.field;
-  const save = () => add.mutate({ kind, entry: e }, {
+  const [locating, setLocating] = useState(false);
+  const here = () => {
+    if (!navigator.geolocation) { onError('This phone gives no location'); return; }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition((p) => { setLocating(false); setPoint({ lat: p.coords.latitude, lng: p.coords.longitude }); },
+      () => { setLocating(false); onError('Location not found: tap the map instead'); }, { enableHighAccuracy: true, timeout: 20000 });
+  };
+  const save = () => add.mutate({ kind, entry: point ? { ...e, lat: +point.lat.toFixed(6), lng: +point.lng.toFixed(6) } : e }, {
     onSuccess: () => onSaved(kind === 'water' ? 'Water source saved' : kind === 'soil' ? `Soil test saved for ${e.field}` : 'Trees saved'),
     onError: (x) => onError(x.message) });
   return (
     <Card title={kind === 'water' ? 'New water source' : kind === 'soil' ? 'New soil test' : 'New trees'}>
+      {/* 22 Dec: where it is: a tap on the map above, or the phone's location. */}
+      <span style={{ color: C.muted }}>{point ? `Point set · ${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}` : 'Tap the map where it is, or use your location.'}</span>
+      <button type="button" style={{ ...btn, opacity: locating ? 0.5 : 1 }} disabled={locating} onClick={here}>{locating ? 'Finding your location…' : 'Use my location'}</button>
       {kind === 'water' && (<>
         <span style={{ fontWeight: 700 }}>Type</span><Chips options={WATER_TYPES} value={e.type} onPick={set('type')} />
         {fields.length > 0 && (<><span style={{ fontWeight: 700 }}>Waters</span><Chips many options={fields} value={e.fields || []} onPick={set('fields')} /></>)}
@@ -93,12 +104,19 @@ const ADD = [['water', 'Water source'], ['soil', 'Soil test'], ['trees', 'Trees'
 
 /** The screen: landId (her title), fields (her field names), soils ({ field: 1–5 } from the title), the map.
  *  22 Dec (executive decision): an Add dropdown on top (Water source / Soil test / Trees); every entry its own card. */
-export default function LandFacts({ landId, fields = [], soils = {}, map, onBack }) {
+export default function LandFacts({ landId, fields = [], soils = {}, record, labels, onBack }) {
   const g = useGround(landId);
   const add = useAddGround(landId);
   const [form, setForm] = useState(null);
+  const [point, setPoint] = useState(null);
   const [note, setNote] = useState(null);
   const say = (text) => setNote({ text, n: Date.now() });
+  const open = (k) => { setPoint(null); setForm(k); };
+  const close = () => { setForm(null); setPoint(null); };
+  // While a card is being added the card leaves the top half to the map, which takes the tap for its point.
+  const half = Math.round(window.innerHeight * 0.5);
+  const map = <AreaMap record={record} labels={labels} onPoint={form ? setPoint : undefined} point={form ? point : null}
+    fitBottom={form ? window.innerHeight - half + 16 : undefined} />;
   const soilFields = Object.keys(soils).sort();
   const water = [...(g.data?.water || [])].reverse();
   const tests = [...(g.data?.soil || [])].reverse();
@@ -106,16 +124,16 @@ export default function LandFacts({ landId, fields = [], soils = {}, map, onBack
   const empty = !soilFields.length && !water.length && !tests.length && !trees.length;
   const v = (x, unit = '') => (x == null ? '—' : `${num(x)}${unit}`);
   return (
-    <MapCard full={false} map={map} header={{ title: 'Resources', onBack }} style={{ fontFamily: FONT, color: C.text, fontSize: 14, lineHeight: 1.5 }}>
+    <MapCard full={false} top={form ? half : undefined} map={map} header={{ title: 'Resources', onBack: form ? close : onBack }} style={{ fontFamily: FONT, color: C.text, fontSize: 14, lineHeight: 1.5 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: 24 }}>
         {!form && (
-          <select aria-label="Add" value="" onChange={(e) => e.target.value && setForm(e.target.value)}
+          <select aria-label="Add" value="" onChange={(e) => e.target.value && open(e.target.value)}
             style={{ height: 44, borderRadius: R.button, border: 0, backgroundColor: C.raised, color: C.text, fontFamily: FONT, fontSize: 14, fontWeight: 700, padding: '0 44px 0 12px', ...chevron }}>
             <option value="">Add</option>
             {ADD.map(([k, name]) => <option key={k} value={k} disabled={k !== 'water' && !fields.length}>{name}</option>)}
           </select>
         )}
-        {form && <AddForm kind={form} fields={fields} add={add} onCancel={() => setForm(null)} onError={say} onSaved={(t) => { setForm(null); say(t); }} />}
+        {form && <AddForm kind={form} fields={fields} add={add} point={point} setPoint={setPoint} onCancel={close} onError={say} onSaved={(t) => { close(); say(t); }} />}
         {water.map((w) => (
           <Card key={`w${w.id}`} title={w.type}>
             {w.fields?.length > 0 && <Row k="Waters" v={w.fields.join(', ')} />}

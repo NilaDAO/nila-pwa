@@ -394,7 +394,10 @@ export default function MemberStatus({ id, go }) {
   const soils = Object.fromEntries((m.record?.zones || []).filter((z) => z.field && z.soil).map((z) => [z.field, z.soil]));
   const landLines = groundLines(ground.data, soils);
   if (step === 'land' && groundLand != null) {
-    return <LandFacts landId={groundLand} fields={fieldNames} soils={soils} map={map} onBack={() => setStep()} />;
+    // Her fields on the map, where a tap (or her location) sets the point of a well, trees or a test.
+    const landRecord = titleFields.length ? { zones: titleFields.map((f, i) => ({ zone_id: f.id || `f${i}`, geometry: f.geometry })) } : m.record;
+    const landLabels = titleFields.length ? Object.fromEntries(titleFields.map((f, i) => [f.id || `f${i}`, { text: f.name || `Field ${i + 1}`, colour: '#ffffff', outline: true }])) : labels;
+    return <LandFacts landId={groundLand} fields={fieldNames} soils={soils} record={landRecord} labels={landLabels} onBack={() => setStep()} />;
   }
   return (
     <MapCard full={false} map={map} tools={onUnionMap ? <LegendChips legend={legend} onChange={setLegend} /> : undefined} toolsEnd={onUnionMap ? <StyleSwitch /> : undefined} header={{ title: (m.address && book.data?.names.get(m.address)?.name) || m.label, onBack: () => goBack('members'), onSettings: () => go('settings'), busy: refreshing,
