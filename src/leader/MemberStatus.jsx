@@ -505,8 +505,8 @@ export default function MemberStatus({ id, go }) {
         // 22 Dec: the summary; the screen (LandFacts) adds water sources, soil tests and trees.
         <Section title="Resources">
           {/* 22 Dec: Property (acres) and Fields moved here from the rows above; no Land row (her farm name is G2's title). */}
-          {/* One row: acres, fields and the soil types (each once). */}
-          {hasLand && <Row k="Property" v={[`${acres.toFixed(1)} acres`, fields.length ? `${fields.length} field${fields.length > 1 ? 's' : ''}` : null, ...soilTypes].filter(Boolean).join(' · ')} />}
+          {/* One row: "1.2 acres on 2 fields with sandy soil" (the soil types each once). */}
+          {hasLand && <Row k="Property" v={`${acres.toFixed(1)} acres${fields.length ? ` on ${fields.length} field${fields.length > 1 ? 's' : ''}` : ''}${soilTypes.length ? ` with ${soilTypes.map((t) => t.toLowerCase()).join(' and ')}` : ''}`} />}
           {/* 22 Dec: a row only for what was added; the soil as its types, each once (most lands have one). */}
           {landLines.water.length > 0 && <Row k="Water" v={`${landLines.water[0]}${landLines.water.length > 1 ? ` +${landLines.water.length - 1}` : ''}`} />}
           {landLines.trees && <Row k="Trees" v={landLines.trees} />}
