@@ -2,7 +2,7 @@
 // satellite basemap, each labelled ("Area n", or what grows there in the season shown). Leaflet and the
 // Esri World Imagery tiles, loaded at runtime as the app's record viewer already does (no new dependency).
 import { useContext, useEffect, useRef, useState } from 'react';
-import { C } from '../shell/tokens';
+import { C, FONT } from '../shell/tokens';
 import { LabelsCtx } from '../shell/stageCtx';
 import { areasOf, recordOutline } from './record';
 import SharedGoogleMap from '../shell/SharedGoogleMap';
@@ -70,6 +70,7 @@ export default function AreaMap(props) {
 }
 
 // Every map can be zoomed and panned with one finger or the wheel (22 Oct, G1); a tap on an area still picks it.
+const PIN_COLOUR = { water: '#4FA3E0', tree: '#7FB069', soil: '#C08A5B' };
 const PIN_ICON = {
   water: '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
   tree: '<path d="M8 19a4 4 0 0 1-2.24-7.32A3.5 3.5 0 0 1 9 6.03V6a3 3 0 1 1 6 0v.04a3.5 3.5 0 0 1 3.24 5.65A4 4 0 0 1 16 19Z"/><path d="M12 19v3"/>',
@@ -241,7 +242,7 @@ function flyTo(m, view) {
 /** center ({ lat, lng }): where the map looks when there is no record to draw (26 Oct: a leader's filter with nothing
  *  in it shows the union's land, never a black screen). */
 // focus (17 Nov): several areas shown at once (a tapped job tile's areas): they stand out, the others fade, the map fits them.
-function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, focus = null, onSelect, fitBottom, fitSide = 40, center, zoom = 14, chipsOff = false, fitTo = null, closer = 0, plain: plainProp, labelZoom = 0, fly = false, landUse = null, onLand, onPoint, point = null, pins = null, onPin }) {
+function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, focus = null, onSelect, fitBottom, fitSide = 40, center, zoom = 14, chipsOff = false, fitTo = null, closer = 0, plain: plainProp, labelZoom = 0, fly = false, landUse = null, onLand, onPoint, point = null, pins = null, onPin, onConfirm, pointIcon = null }) {
   // 3 Dec: the style is one choice for the whole stage (MapStage, kept on the phone); a map may still set plain itself.
   const stageStyle = useContext(LabelsCtx).style;
   const plain = plainProp ?? stageStyle === 'terrain';
@@ -294,11 +295,26 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
     // onPoint (22 Dec, Resources): a tap anywhere sets a point (the areas let the tap through); point: its marker.
     if (tapPoint.current) tapPoint.current.remove();
     tapPoint.current = onPoint ? m.addListener('click', (e) => e.latLng && onPoint({ lat: e.latLng.lat(), lng: e.latLng.lng() })) : null;
-    if (point && g.marker?.AdvancedMarkerElement) {
+    // onConfirm (22 Dec): a Confirm button on the map above the tapped point; a tap on it confirms the point.
+    const pointMarker = () => {
+      if (!point || !g.marker?.AdvancedMarkerElement) return;
+      const box = document.createElement('div');
+      box.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:6px;transform:translateY(9px)';
+      if (onConfirm) {
+        const b = document.createElement('div');
+        b.textContent = 'Confirm';
+        b.style.cssText = `padding:8px 16px;border-radius:12px;background:${C.text};color:${C.ink};font:700 14px ${FONT};box-shadow:0 1px 6px rgba(0,0,0,.5);cursor:pointer`;
+        box.appendChild(b);
+      }
+      // pointIcon: the kind's icon (a drop, a tree, a flask) in the badge, else a plain dot.
       const dot = document.createElement('div');
-      dot.style.cssText = `width:18px;height:18px;border-radius:50%;background:${'#D4CF5A'};border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5);transform:translateY(50%)`;
-      drawn.current.push(new g.marker.AdvancedMarkerElement({ map: m, position: point, content: dot, zIndex: 9 }));
-    }
+      dot.style.cssText = `width:${pointIcon ? 30 : 18}px;height:${pointIcon ? 30 : 18}px;border-radius:50%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;background:${PIN_COLOUR[pointIcon] || '#D4CF5A'};border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5)`;
+      if (pointIcon) dot.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${PIN_ICON[pointIcon]}</svg>`;
+      box.appendChild(dot);
+      const mk = new g.marker.AdvancedMarkerElement({ map: m, position: point, content: box, zIndex: 20, gmpClickable: !!onConfirm });
+      if (onConfirm) mk.addListener('click', () => onConfirm());
+      drawn.current.push(mk);
+    };
     // pins (22 Dec, Resources): saved water sources, trees and tests as dots; a tap calls onPin(key).
     (pins || []).forEach((p) => {
       if (!g.marker?.AdvancedMarkerElement) return;
@@ -310,6 +326,7 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
       if (onPin) mk.addListener('click', () => onPin(p.key));
       drawn.current.push(mk);
     });
+    pointMarker();
     const bounds = new g.LatLngBounds();
     const pick = onSelect && !onPoint ? (z) => () => onSelect(selected === z ? null : z) : null;
     const all = areasOf(record);
@@ -443,7 +460,7 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
       }
     }
   };
-  useEffect(draw, [record, labels, selected, focus, onSelect, height, fitBottom, center, zoom, chipsOff, fitTo, closer, plain, labelZoom, landUse, onPoint, point, pins, onPin]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(draw, [record, labels, selected, focus, onSelect, height, fitBottom, center, zoom, chipsOff, fitTo, closer, plain, labelZoom, landUse, onPoint, point, pins, onPin, onConfirm, pointIcon]); // eslint-disable-line react-hooks/exhaustive-deps
   // 3 Dec: a tap asking for labels while zoomed out past labelZoom zooms in to it, so the labels appear.
   const { shown } = useContext(LabelsCtx);
   useEffect(() => {
