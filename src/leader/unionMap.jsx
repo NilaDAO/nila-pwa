@@ -151,21 +151,25 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
       // fill, no border; her name on it. Our salt flags (Land condition) on top.
       const own0 = focus && m.key === focus && (m.fields || []).some((f) => f.geometry);
       if (landUse) (own0 ? m.fields.filter((f) => f.geometry).map((f) => f.geometry) : m.places.length ? m.places.map((p) => p.geometry) : areas.map((z) => z.geometry))
-        .forEach((g, i) => under.push([`lu${i}`, g, LAND_GREY, i ? undefined : m.label]));
+        .forEach((g, i) => under.push([`lu${i}`, g, LAND_GREY, i || soilView === 'problem' ? undefined : m.label]));   // Land condition: labels only on warnings
       if (fill === 'soil' && !landUse) {
         // Her fields in their soil's colour (as on the border screens); no soil set, no fill.
         (m.fields || []).filter((f) => f.geometry && SOIL_COLOUR[f.soil]).forEach((f, i) => under.push([`s${i}`, f.geometry, SOIL_COLOUR[f.soil]]));
       } else if (salt) {
         // Salty: NRSC's saline pink, filled. Turning salty: a pink dashed outline, no fill. Both a warning on the name.
         const fieldsOf = (set) => [...new Set(areas.map((z) => z.field).filter((f) => f && set.has(`${m.key}|${f}`)))];
+        // 22 Dec: the warning's label is her farm (or contact book) name, once per member, not the field's name.
+        let labelled = false;
         [['salt', salt.salty], ['turn', salt.turning]].forEach(([tag, set]) => fieldsOf(set).forEach((f) => {
+          const text = labelled ? undefined : m.label;
+          labelled = true;
           const zs = areas.filter((z) => z.field === f);
           const why = tag === 'salt' ? `${f}: our radar reads salt here, as on NRSC's saline land. A soil test is needed.`
             : `${f}: our readings show this field turning salty since 2019. A check-up is needed: test the well water and the soil.`;
           zs.forEach((z, i) => { whyOf[`${m.key}#${tag}${f}${i}`] = why; });
           const look = tag === 'salt' ? {} : { outline: true, dashed: true, borderless: false, edge: SALT_PINK };
-          zs.forEach((z, i) => under.push([`${tag}${f}${i}`, z.geometry, SALT_PINK, i ? undefined : f, undefined,
-            i ? { ...look, join: `${m.key}#${tag}${f}0` } : { ...look, warn: [{ icon: 'health', colour: C.gold }] }]));
+          zs.forEach((z, i) => under.push([`${tag}${f}${i}`, z.geometry, SALT_PINK, i ? undefined : text, undefined,
+            i ? { ...look, join: `${m.key}#${tag}${f}0` } : { ...look, ...(text ? { warn: [{ icon: 'health', colour: C.gold }] } : {}) }]));
         }));
       } else if (fill === 'agreements') {
         // Her whole land in one shade (4 Dec, the heat map above): white (Ready and Taken up alike), any overdue coral.
