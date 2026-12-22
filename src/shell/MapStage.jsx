@@ -55,9 +55,13 @@ function LegendBox({ children, onClick }) {
       background: 'rgba(18,18,18,0.85)', color: '#F1F5F9', borderRadius: 10, padding: shut ? 4 : '6px 8px', fontFamily: 'Inter, system-ui, sans-serif',
       fontSize: 11, fontWeight: 700, display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-end' }}>
       <button type="button" aria-label={shut ? 'Show the legend' : 'Hide the legend'} onClick={flip}
-        style={{ width: 20, height: 16, border: 0, padding: 0, background: 'none', color: '#F1F5F9', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-          <path d={shut ? 'm6 9 6 6 6-6' : 'm18 15-6-6-6 6'} /></svg>
+        style={{ width: shut ? 28 : 20, height: shut ? 28 : 16, border: 0, padding: 0, background: 'none', color: '#F1F5F9', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        {/* Folded: the layers icon (it opens the legend); open: the arrow up folds it again. */}
+        {shut
+          ? <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z" />
+            <path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65" /><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65" /></svg>
+          : <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m18 15-6-6-6 6" /></svg>}
       </button>
       {!shut && children}
     </div>
