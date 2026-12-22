@@ -414,7 +414,7 @@ export default function MemberStatus({ id, go }) {
         {hasLand && <Row k="Property" v={`${acres.toFixed(1)} acres`} />}
         {/* Fields: the fields her title was minted with (L3/L4), from the title's record (meta.geometry.field_features);
             the record's areas are only for the crops on the map. "—" when the record lists none. */}
-        {hasLand && <Row k="Fields" v={fields.length || '—'} />}
+        {hasLand && groundLand == null && <Row k="Fields" v={fields.length || '—'} />}
         {routeFields.length > 0 && (
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, minHeight: ROW_H }}>
             <span style={{ color: C.muted }}>Route</span>
@@ -515,6 +515,7 @@ export default function MemberStatus({ id, go }) {
         <Section title="Resources">
           {/* 22 Dec: the Land row (rented or own) moved here from the rows above. */}
           {m.address && <TenureRow address={m.address} farm={m.label} />}
+          {hasLand && <Row k="Fields" v={fields.length || '—'} />}
           {/* 22 Dec: a row only for what was added; the soil as its types, each once (most lands have one). */}
           {landLines.water.length > 0 && <Row k="Water" v={`${landLines.water[0]}${landLines.water.length > 1 ? ` +${landLines.water.length - 1}` : ''}`} />}
           {soilTypes.length > 0 && <Row k="Soil" v={soilTypes.join(' · ')} />}
