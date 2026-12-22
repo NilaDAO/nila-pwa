@@ -108,7 +108,7 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
     if (!treeView) return null;
     const n = {};
     (trees.data || []).forEach((t) => { n[t.kind] = (n[t.kind] || 0) + (t.count || 0); });
-    return Object.entries(n).sort((a, b) => b[1] - a[1]).map(([k, c]) => `${k} ${c}`);
+    return Object.entries(n).sort((a, b) => b[1] - a[1]).map(([k]) => k);   // the kinds only, most trees first
   }, [treeView, trees.data]);
   // 18 Dec: a tap on an unverified agreement's area says what the satellite sees (the info bar), in place of opening her.
   const [note, setNote] = useState(null);
