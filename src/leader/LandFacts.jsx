@@ -259,12 +259,16 @@ export default function LandFacts({ landId, fields = [], record, labels, onBack 
   return (
     <MapCard full={false} top={form ? half : undefined} map={map} toolsEnd={<StyleSwitch />} header={{ title: form ? named || TITLE[form] : 'Resources', onBack: form ? close : onBack }} style={{ fontFamily: FONT, color: C.text, fontSize: 14, lineHeight: 1.5 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: 24 }}>
+        {/* 22 Dec: a + on the right (the phone's own pick list), not a full-width Add. */}
         {!form && (
-          <select aria-label="Add" value="" onChange={(e) => e.target.value && open(e.target.value)}
-            style={{ height: 44, borderRadius: R.button, border: 0, backgroundColor: C.raised, color: C.text, fontFamily: FONT, fontSize: 14, fontWeight: 700, padding: '0 44px 0 12px', ...chevron }}>
-            <option value="">Add</option>
-            {ADD.map(([k, name]) => <option key={k} value={k} disabled={k === 'water_test' ? !water.length && !used.length : k !== 'water' && !fields.length}>{name}</option>)}
-          </select>
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <select aria-label="Add" value="" onChange={(e) => e.target.value && open(e.target.value)}
+              style={{ width: 40, height: 40, borderRadius: R.round, border: 0, background: C.raised, color: C.text, fontFamily: FONT, fontSize: 22, fontWeight: 700,
+                textAlign: 'center', textAlignLast: 'center', padding: 0, appearance: 'none', WebkitAppearance: 'none', cursor: 'pointer' }}>
+              <option value="" disabled hidden>+</option>
+              {ADD.map(([k, name]) => <option key={k} value={k} disabled={k === 'water_test' ? !water.length && !used.length : k !== 'water' && !fields.length}>{name}</option>)}
+            </select>
+          </div>
         )}
         {form && <AddForm kind={form} landId={landId} fields={fields} add={add} point={point} i={step} setI={setStep} onTitle={setNamed} well={testOf}
           onError={say} onNote={say} onSaved={(t) => { close(); say(t); }} />}
