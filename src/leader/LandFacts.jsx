@@ -122,7 +122,9 @@ function AddForm({ kind, landId, fields, onSaved, onError, onNote, add, point, i
   const named = (kind === 'water_test' && well?.type) || e.type || e.kind || (kind === 'soil' && e.field ? `Field ${e.field}` : null);
   useEffect(() => { onTitle(named); }, [named]); // eslint-disable-line react-hooks/exhaustive-deps
   // Depth only for a well (22 Dec): 50 ft a step for a borewell, 5 ft for an open well.
-  const steps = STEPS[kind].filter(([w]) => w !== 'depth' || ['Borewell', 'Open well'].includes(e.type));
+  const WELLS = ['Borewell', 'Open well'];
+  const stepsFor = (type) => STEPS[kind].filter(([w]) => w !== 'depth' || !type || WELLS.includes(type));
+  const steps = stepsFor(e.type);
   const depthStep = e.type === 'Borewell' ? 50 : 5;
   const [what, hint] = steps[i];
   // A chip (type, kind, field) asks the same confirm popover; Confirm takes it and goes on (on the last step: saves).
@@ -147,7 +149,9 @@ function AddForm({ kind, landId, fields, onSaved, onError, onNote, add, point, i
         <ConfirmCard title={what === 'field' ? `Field ${pending}?` : `${pending}?`} ok={add.isPending ? 'Saving…' : 'Confirm'} okDisabled={add.isPending}
           onCancel={() => setPending(null)} onOk={() => {
             const v = pending; setPending(null);
-            if (last) save({ ...e, [CHIP_STEPS[what]]: v }); else { set(CHIP_STEPS[what])(v); setI(i + 1); }
+            // Last after this pick? A tank, canal or rain only has no depth step.
+            const isLast = what === 'type' ? i === stepsFor(v).length - 1 : last;
+            if (isLast) save({ ...e, [CHIP_STEPS[what]]: v }); else { set(CHIP_STEPS[what])(v); setI(i + 1); }
           }} />
       )}
       {what === 'count' && <Num label="Number" value={e.count} onChange={set('count')} />}
