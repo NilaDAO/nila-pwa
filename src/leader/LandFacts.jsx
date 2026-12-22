@@ -21,7 +21,8 @@ const num = (v) => (v == null ? null : +Number(v).toFixed(2));
 
 /** The summary lines (G2's section and this screen): water sources, soil per field, trees. */
 export function groundLines(g, soils = {}) {
-  const water = [...(g?.water || []).map((w) => [w.type, w.depth_ft ? `${w.depth_ft} ft` : null].filter(Boolean).join(' · ')),
+  // "15 ft open well" (22 Dec); a tank, canal or rain only by its name.
+  const water = [...(g?.water || []).map((w) => (w.depth_ft ? `${w.depth_ft} ft ${String(w.type).toLowerCase()}` : w.type)),
     ...(g?.uses || []).map((w) => `${w.type || 'Water source'} on land ${w.of_land}`)];
   const lastTest = {};
   (g?.soil || []).forEach((t) => { lastTest[t.field] = t; });
@@ -271,13 +272,11 @@ export default function LandFacts({ landId, fields = [], record, labels, onBack 
           <Card key={`w${w.id}`} title={w.type}>
             {w.depth_ft != null && <Row k="Depth" v={`${w.depth_ft} ft`} />}
             {testRows(lastTest[w.id] || (w.ec != null || w.ph != null ? w : null))}
-            <Row k="Added" v={day(w.at)} />
           </Card>
         ))}
         {used.map((w) => (
           <Card key={`u${w.id}`} title={`${w.type || 'Water source'} on land ${w.of_land}`}>
             {testRows(lastTest[w.well])}
-            <Row k="Confirmed" v={day(w.at)} />
           </Card>
         ))}
         {tests.map((t) => (
@@ -289,7 +288,6 @@ export default function LandFacts({ landId, fields = [], record, labels, onBack 
         {trees.map((t) => (
           <Card key={`t${t.id}`} title={`${t.kind} · ${t.count}`}>
             <Row k="Field" v={t.field || '—'} />
-            <Row k="Added" v={day(t.at)} />
           </Card>
         ))}
         {empty && !form && <Card><span style={{ color: C.muted }}>Nothing added yet.</span></Card>}
