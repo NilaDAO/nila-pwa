@@ -302,10 +302,10 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
     // pins (22 Dec, Resources): saved water sources, trees and tests as dots; a tap calls onPin(key).
     (pins || []).forEach((p) => {
       if (!g.marker?.AdvancedMarkerElement) return;
-      // 22 Dec: an icon in a round badge: water a drop, trees a tree, a soil test a flask; ring = another land's.
+      // 22 Dec: an icon in a round badge: water a drop, trees a tree, a soil test a flask.
       const dot = document.createElement('div');
-      dot.style.cssText = `width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-sizing:border-box;background:${p.ring ? 'rgba(17,17,17,.75)' : p.colour};border:2px solid ${p.ring ? p.colour : '#fff'};box-shadow:0 1px 4px rgba(0,0,0,.5);transform:translateY(50%);cursor:${onPin ? 'pointer' : 'default'}`;
-      dot.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${p.ring ? p.colour : '#fff'}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${PIN_ICON[p.icon] || ''}</svg>`;
+      dot.style.cssText = `width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-sizing:border-box;background:${p.colour};border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5);transform:translateY(50%);cursor:${onPin ? 'pointer' : 'default'}`;
+      dot.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${PIN_ICON[p.icon] || ''}</svg>`;
       const mk = new g.marker.AdvancedMarkerElement({ map: m, position: { lat: p.lat, lng: p.lng }, content: dot, zIndex: 8, title: p.title || '', gmpClickable: !!onPin });
       if (onPin) mk.addListener('click', () => onPin(p.key));
       drawn.current.push(mk);
