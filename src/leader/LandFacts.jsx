@@ -127,7 +127,7 @@ function AddForm({ kind, landId, fields, onSaved, onError, onNote, add, point, i
     onError: (x) => onError(x.message) });
   if (what === 'point') return null;   // the point is set and confirmed on the map
   return (
-    <Card>
+    <Card title={e.type || e.kind || (kind === 'soil' && e.field ? `Field ${e.field}` : undefined)}>
       {what === 'type' && <Chips options={WATER_TYPES} value={e.type} onPick={setPending} />}
       {what === 'depth' && <Num label="Depth (ft)" value={e.depth_ft} onChange={set('depth_ft')} />}
       {what === 'test' && <PhotoReads kind={kind} landId={landId} e={e} setE={setE} onError={onError} />}
