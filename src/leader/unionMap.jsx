@@ -21,6 +21,7 @@ import { LabelsCtx } from '../shell/stageCtx';
 import { useContactBook } from '../union/hooks';
 import { GROW_NAMES, GROW_NEXT, PRESETS, SOIL_NAMES, SOIL_NEXT } from './MapLegend';
 import { LAND_USE, LAND_USE_SOURCE } from '../plan/landUse';
+import { saltFlags } from '../plan/saltFlag';
 import { healthOf, sowOf } from './financed';
 import { NoteBar } from '../loan/AssetParts';
 
@@ -53,6 +54,8 @@ const EMPTY = '#6B7280';
 // others as on Members. A tap on her land goes back to the list, on another member's to theirs.
 // setLegend (4 Dec): the tab's legend setter; a tap on the Agreements chip switches Ready ⇄ Taken up.
 // only (17 Dec): the member keys to draw, one per line ('' = all): Members' search shows only its results on the map.
+const SALT_PINK = LAND_USE.problem.key[0][1];   // NRSC's Saline
+
 export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = true, focus = null, setLegend = null, only = '') {
   const fill = legend?.fill || 'none';
   // 21 Dec: Soil's switch; Crop seasons / Land condition / Water sources draw NRSC's land use, not her soil picks.
@@ -128,6 +131,8 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
     const grow = GROW_NAMES[legend?.grow] ? legend.grow : 'growing';
     const grown = { growing: 0, harvested: 0, issues: 0, unverified: 0 };
     const whyOf = {};
+    // 22 Dec: on Land condition, our own salt readings next to NRSC's: flagged fields in NRSC's saline pink, a warning.
+    const salt = fill === 'soil' && soilView === 'problem' ? saltFlags(all) : null;
     for (const m of all) {
       if (keep && !keep.has(m.key)) continue;
       const areas = areasOf(m.record).filter((z) => z.geometry);   // 14 Nov: scattered unknown pieces shared out (plan/scattered.js)
@@ -136,6 +141,14 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
       if (fill === 'soil' && !landUse) {
         // Her fields in their soil's colour (as on the border screens); no soil set, no fill.
         (m.fields || []).filter((f) => f.geometry && SOIL_COLOUR[f.soil]).forEach((f, i) => under.push([`s${i}`, f.geometry, SOIL_COLOUR[f.soil]]));
+      } else if (salt) {
+        const flagged = [...new Set(areas.map((z) => z.field).filter((f) => f && salt.has(`${m.key}|${f}`)))];
+        flagged.forEach((f) => {
+          const zs = areas.filter((z) => z.field === f);
+          zs.forEach((z, i) => { whyOf[`${m.key}#salt${f}${i}`] = `${f}: our radar reads salt here, as on NRSC's saline land. A soil test is needed.`; });
+          zs.forEach((z, i) => under.push([`salt${f}${i}`, z.geometry, SALT_PINK, i ? undefined : f, undefined,
+            i ? { join: `${m.key}#salt${f}0` } : { warn: [{ icon: 'health', colour: C.gold }] }]));
+        });
       } else if (fill === 'agreements') {
         // Her whole land in one shade (4 Dec, the heat map above): white (Ready and Taken up alike), any overdue coral.
         const t = totals.get(m.key);
