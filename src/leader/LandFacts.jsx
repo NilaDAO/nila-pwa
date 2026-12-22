@@ -72,14 +72,12 @@ const STEPS = {
   ],
   soil: [
     ['point', 'Tap the map where the sample was taken.'],
-    ['field', 'Pick the field of the sample.'],
     ['test', 'Take a photo of the pen\'s screen (soil mixed with 2 parts water, after 30 minutes), or of the lab\'s letter.'],
   ],
   trees: [
     ['point', 'Tap the map where the trees stand.'],
     ['kind', 'Pick the kind of tree.'],
     ['count', 'How many trees of this kind.'],
-    ['field', 'Pick the field they stand on.'],
   ],
 };
 const HERE = { water: 'Add the water source here?', soil: 'Add the soil test here?', trees: 'Add the trees here?' };
@@ -116,11 +114,11 @@ function PhotoReads({ kind, landId, e, setE, onError }) {
 
 /** The add form for one kind; onSaved(text) after the node took it; onNote(text) puts a step's hint in the info bar.
  *  uses: another land's water source tapped on the map, to confirm only. */
-function AddForm({ kind, landId, fields, onSaved, onError, onNote, add, point, i, setI, onTitle, well }) {
-  const [e, setE] = useState(fields.length === 1 && kind !== 'water' ? { field: fields[0] } : {});
+function AddForm({ kind, landId, fields, onSaved, onError, onNote, add, point, i, setI, onTitle, well, field }) {
+  const [e, setE] = useState({});
   const set = (k) => (v) => setE((x) => ({ ...x, [k]: v }));
   // The confirmed type (or kind, or the soil test's field) becomes the screen's title (22 Dec).
-  const named = (kind === 'water_test' && well?.type) || e.type || e.kind || (kind === 'soil' && e.field ? `Field ${e.field}` : null);
+  const named = (kind === 'water_test' && well?.type) || e.type || e.kind || (kind === 'soil' && field ? `Soil test ${field}` : null);
   useEffect(() => { onTitle(named); }, [named]); // eslint-disable-line react-hooks/exhaustive-deps
   // Depth only for a well (22 Dec): 50 ft a step for a borewell, 5 ft for an open well.
   const WELLS = ['Borewell', 'Open well'];
@@ -135,8 +133,9 @@ function AddForm({ kind, landId, fields, onSaved, onError, onNote, add, point, i
   const ready = { point: !!point, type: !!e.type, depth: Number(e.depth_ft) > 0, kind: !!e.kind, count: Number(e.count) > 0, field: !!e.field,
     test: !!(e.ec != null || e.ph != null || e.esp != null || e.rsc != null) }[what];
   const last = i === steps.length - 1;
-  const save = (e2) => add.mutate({ kind, entry: kind === 'water_test' ? { ...(e2 || e), well: well.id } : point ? { ...(e2 || e), lat: +point.lat.toFixed(6), lng: +point.lng.toFixed(6) } : (e2 || e) }, {
-    onSuccess: () => onSaved(kind === 'water_test' ? 'Water test saved' : kind === 'water' ? 'Water source saved' : kind === 'soil' ? `Soil test saved for ${(e2 || e).field}` : 'Trees saved'),
+  // The field (22 Dec): the one the tapped point lies in, for trees and a soil test.
+  const save = (e2) => add.mutate({ kind, entry: kind === 'water_test' ? { ...(e2 || e), well: well.id } : point ? { ...(e2 || e), ...(field && kind !== 'water' ? { field } : {}), lat: +point.lat.toFixed(6), lng: +point.lng.toFixed(6) } : (e2 || e) }, {
+    onSuccess: () => onSaved(kind === 'water_test' ? 'Water test saved' : kind === 'water' ? 'Water source saved' : kind === 'soil' ? (field ? `Soil test saved for ${field}` : 'Soil test saved') : 'Trees saved'),
     onError: (x) => onError(x.message) });
   if (what === 'point') return null;   // the point is set and confirmed on the map
   return (
@@ -179,6 +178,24 @@ export function groundPins(g) {
     ...(g?.trees || []).filter(at).map((t) => ({ key: `t${t.id}`, lat: t.lat, lng: t.lng, icon: 'tree', title: `${t.kind} ${t.count}` })),
     ...(g?.soil || []).filter(at).map((t) => ({ key: `s${t.id}`, lat: t.lat, lng: t.lng, icon: 'soil', title: `Soil test ${t.field}` })),
   ];
+}
+/** The name of her field the point lies in (labels give the names), or null. */
+function fieldAt(record, labels, p) {
+  if (!p) return null;
+  const inside = (ring) => {
+    let hit = false;
+    for (let a = 0, b = ring.length - 1; a < ring.length; b = a++) {
+      const [xa, ya] = ring[a]; const [xb, yb] = ring[b];
+      if ((ya > p.lat) !== (yb > p.lat) && p.lng < ((xb - xa) * (p.lat - ya)) / (yb - ya) + xa) hit = !hit;
+    }
+    return hit;
+  };
+  const z = (record?.zones || []).find((x) => {
+    const g = x.geometry;
+    const polys = g?.type === 'Polygon' ? [g.coordinates] : g?.type === 'MultiPolygon' ? g.coordinates : [];
+    return polys.some((rings) => rings.length && inside(rings[0]) && !rings.slice(1).some(inside));
+  });
+  return z ? labels?.[z.zone_id]?.text || null : null;
 }
 const BLUE = '#4FA3E0'; const GREEN = '#7FB069'; const BROWN = '#C08A5B';
 /** The middle of her first field ([lng, lat] rings), where the nearby water sources are looked up from. */
@@ -271,12 +288,12 @@ export default function LandFacts({ landId, fields = [], record, labels, onBack 
               <select aria-label="Add" value="" onChange={(e) => e.target.value && open(e.target.value)}
                 style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer', fontSize: 16 }}>
                 <option value="" disabled hidden>Add</option>
-                {ADD.map(([k, name]) => <option key={k} value={k} disabled={k === 'water_test' ? !water.length && !used.length : k !== 'water' && !fields.length}>{name}</option>)}
+                {ADD.map(([k, name]) => <option key={k} value={k} disabled={k === 'water_test' && !water.length && !used.length}>{name}</option>)}
               </select>
             </div>
           </div>
         )}
-        {form && <AddForm kind={form} landId={landId} fields={fields} add={add} point={point} i={step} setI={setStep} onTitle={setNamed} well={testOf}
+        {form && <AddForm kind={form} landId={landId} fields={fields} add={add} point={point} i={step} setI={setStep} onTitle={setNamed} well={testOf} field={fieldAt(record, labels, point)}
           onError={say} onNote={say} onSaved={(t) => { close(); say(t); }} />}
         {water.map((w) => (
           <Card key={`w${w.id}`} title={w.type}>
@@ -290,14 +307,14 @@ export default function LandFacts({ landId, fields = [], record, labels, onBack 
           </Card>
         ))}
         {tests.map((t) => (
-          <Card key={`s${t.id}`} title={`Soil test · ${t.field}`}>
+          <Card key={`s${t.id}`} title={t.field ? `Soil test ${t.field}` : 'Soil test'}>
             {Object.keys(READ_NAME).filter((k) => t[k] != null).map((k) => <Row key={k} k={READ_NAME[k][0]} v={v(t[k], READ_NAME[k][1])} />)}
             <Row k="Tested" v={day(t.at)} />
           </Card>
         ))}
         {trees.map((t) => (
           <Card key={`t${t.id}`} title={`${t.kind} · ${t.count}`}>
-            <Row k="Field" v={t.field || '—'} />
+            {t.field && <Row k="Field" v={t.field} />}
           </Card>
         ))}
       </div>
