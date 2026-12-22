@@ -14,7 +14,9 @@ export const LAND_USE = {
     key: [['One season', '#fcf676'], ['Two or more seasons', '#f3e095'], ['Fallow', '#bb997f']] },
   problem: { name: 'Land condition', cql: "LULC_1='WL'",
     key: [['Saline', '#e5aaf2'], ['Saline-sodic', '#ae80fb'], ['Sodic', '#daa1e4'], ['Barren rocky', '#fa98f5'], ['Stony waste', '#dd7eed'],
-      ['Dense scrub', '#f937fb'], ['Sparse scrub', '#a22a9d']] },
+      ['Dense scrub', '#f937fb'], ['Sparse scrub', '#a22a9d']],
+    // 22 Dec: our own readings on top (saltFlag.js), in the legend under NRSC's classes; never used to read a tile.
+    ours: [['Salty (our reading)', '#e5aaf2'], ['Turning salty', '#e5aaf2', 'dashed']] },
   // 21 Dec: ponds and tanks under ~2 ha left out (1.7e-6 square degrees here): the small ones on the map were all false.
   // Rivers, streams and canals are long and thin, so they stay whatever their area.
   water: { name: 'Water sources', cql: "LULC_1='WB' AND (LULC_2 NOT IN ('WBLP','WBRT') OR area(the_geom) > 0.0000017)",

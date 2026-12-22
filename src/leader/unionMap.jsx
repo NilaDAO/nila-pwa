@@ -156,13 +156,17 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
         // Her fields in their soil's colour (as on the border screens); no soil set, no fill.
         (m.fields || []).filter((f) => f.geometry && SOIL_COLOUR[f.soil]).forEach((f, i) => under.push([`s${i}`, f.geometry, SOIL_COLOUR[f.soil]]));
       } else if (salt) {
-        const flagged = [...new Set(areas.map((z) => z.field).filter((f) => f && salt.has(`${m.key}|${f}`)))];
-        flagged.forEach((f) => {
+        // Salty: NRSC's saline pink, filled. Turning salty: a pink dashed outline, no fill. Both a warning on the name.
+        const fieldsOf = (set) => [...new Set(areas.map((z) => z.field).filter((f) => f && set.has(`${m.key}|${f}`)))];
+        [['salt', salt.salty], ['turn', salt.turning]].forEach(([tag, set]) => fieldsOf(set).forEach((f) => {
           const zs = areas.filter((z) => z.field === f);
-          zs.forEach((z, i) => { whyOf[`${m.key}#salt${f}${i}`] = `${f}: our radar reads salt here, as on NRSC's saline land. A soil test is needed.`; });
-          zs.forEach((z, i) => under.push([`salt${f}${i}`, z.geometry, SALT_PINK, i ? undefined : f, undefined,
-            i ? { join: `${m.key}#salt${f}0` } : { warn: [{ icon: 'health', colour: C.gold }] }]));
-        });
+          const why = tag === 'salt' ? `${f}: our radar reads salt here, as on NRSC's saline land. A soil test is needed.`
+            : `${f}: our readings show this field turning salty since 2019. A check-up is needed: test the well water and the soil.`;
+          zs.forEach((z, i) => { whyOf[`${m.key}#${tag}${f}${i}`] = why; });
+          const look = tag === 'salt' ? {} : { outline: true, dashed: true, borderless: false, edge: SALT_PINK };
+          zs.forEach((z, i) => under.push([`${tag}${f}${i}`, z.geometry, SALT_PINK, i ? undefined : f, undefined,
+            i ? { ...look, join: `${m.key}#${tag}${f}0` } : { ...look, warn: [{ icon: 'health', colour: C.gold }] }]));
+        }));
       } else if (fill === 'agreements') {
         // Her whole land in one shade (4 Dec, the heat map above): white (Ready and Taken up alike), any overdue coral.
         const t = totals.get(m.key);

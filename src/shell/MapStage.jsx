@@ -101,6 +101,13 @@ const LandKey = ({ view, onClick }) => { const v = LAND_USE[view] || SOIL_TYPE; 
       </div>
     ))}
     {LAND_USE[view] && <div style={{ fontWeight: 400, opacity: 0.7, textAlign: 'right' }}>{LAND_USE_SOURCE}</div>}
+    {/* 22 Dec: our own readings below NRSC's (Land condition): a filled square, or a dashed one for Turning salty. */}
+    {(v.ours || []).map(([name, colour, dashed]) => (
+      <div key={name} style={{ display: 'flex', gap: 6, alignItems: 'center', justifyContent: 'flex-end' }}>
+        <span>{name}</span>
+        <div style={{ width: 8, height: 8, borderRadius: 2, boxSizing: 'border-box', ...(dashed ? { border: `1.5px dashed ${colour}` } : { background: colour }) }} />
+      </div>
+    ))}
   </LegendBox>
 ); };
 
