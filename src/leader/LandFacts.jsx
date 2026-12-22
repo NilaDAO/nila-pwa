@@ -59,24 +59,24 @@ function Num({ label, value, onChange, hint }) {
  *  the photo is kept there by its hash. Depth is typed. */
 const STEPS = {
   water: [
-    ['point', 'Tap the map where the water source is, or use your location. A blue ring is another land\'s water source: tap it if she uses that one.'],
+    ['point', 'Tap the map where the water source is. A blue ring is another land\'s water source: tap it if she uses that one.'],
     ['type', 'Pick the kind of water source.'],
     ['depth', 'The depth of the well in feet, if known.'],
     ['test', 'Take a photo of the pen\'s screen in the water, or of the lab\'s letter. Skip if not tested.'],
   ],
   soil: [
-    ['point', 'Tap the map where the sample was taken, or use your location.'],
+    ['point', 'Tap the map where the sample was taken.'],
     ['field', 'Pick the field of the sample.'],
     ['test', 'Take a photo of the pen\'s screen (soil mixed with 2 parts water, after 30 minutes), or of the lab\'s letter.'],
   ],
   trees: [
-    ['point', 'Tap the map where the trees stand, or use your location.'],
+    ['point', 'Tap the map where the trees stand.'],
     ['kind', 'Pick the kind of tree.'],
     ['count', 'How many trees of this kind.'],
     ['field', 'Pick the field they stand on.'],
   ],
 };
-const TITLE = { water: 'New water source', soil: 'New soil test', trees: 'New trees' };
+const TITLE = { water: 'Add water source', soil: 'Add soil test', trees: 'Add trees' };
 const READ_NAME = { ec: ['EC', ' dS/m'], ph: ['pH', ''], rsc: ['RSC', ''], esp: ['Sodium (ESP)', ' %'] };
 const b64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
 
@@ -109,40 +109,30 @@ function PhotoReads({ kind, landId, e, setE, onError }) {
 
 /** The add form for one kind; onSaved(text) after the node took it; onNote(text) puts a step's hint in the info bar.
  *  uses: another land's water source tapped on the map, to confirm only. */
-function AddForm({ kind, landId, fields, onCancel, onSaved, onError, onNote, add, point, setPoint, uses, setUses }) {
+function AddForm({ kind, landId, fields, onSaved, onError, onNote, add, point, uses }) {
   const [e, setE] = useState(fields.length === 1 && kind !== 'water' ? { field: fields[0] } : {});
   const set = (k) => (v) => setE((x) => ({ ...x, [k]: v }));
   const steps = STEPS[kind];
   const [i, setI] = useState(0);
   const [what, hint] = steps[i];
   useEffect(() => { onNote(uses ? 'This water source is on another land: confirm the member uses it.' : hint); }, [hint, uses]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [locating, setLocating] = useState(false);
-  const here = () => {
-    if (!navigator.geolocation) { onError('This phone gives no location'); return; }
-    setLocating(true);
-    navigator.geolocation.getCurrentPosition((p) => { setLocating(false); setUses(null); setPoint({ lat: p.coords.latitude, lng: p.coords.longitude }); },
-      () => { setLocating(false); onError('Location not found: tap the map instead'); }, { enableHighAccuracy: true, timeout: 20000 });
-  };
   const ready = { point: !!point, type: !!e.type, depth: true, kind: !!e.kind, count: Number(e.count) > 0, field: !!e.field,
     test: kind === 'soil' ? !!(e.ec != null || e.ph != null || e.esp != null) : true }[what];
   const last = i === steps.length - 1;
   const save = () => add.mutate({ kind, entry: point ? { ...e, lat: +point.lat.toFixed(6), lng: +point.lng.toFixed(6) } : e }, {
     onSuccess: () => onSaved(kind === 'water' ? 'Water source saved' : kind === 'soil' ? `Soil test saved for ${e.field}` : 'Trees saved'),
     onError: (x) => onError(x.message) });
-  if (uses) return (
-    <Card title={`${uses.type || 'Water source'} on land ${uses.land_id}`}>
-      <div style={{ display: 'flex', gap: 8 }}>
-        <button type="button" style={btn} onClick={() => setUses(null)}>Back</button>
+  return (
+    <Card title={TITLE[kind]}>
+      {/* The point (22 Dec): a tap on the map, or on another land's water source; Confirm goes on (or saves the use). */}
+      {what === 'point' && uses && (<>
+        <Row k="Uses" v={`${uses.type || 'Water source'} on land ${uses.land_id}`} />
         <button type="button" style={{ ...btn, opacity: add.isPending ? 0.5 : 1 }} disabled={add.isPending}
           onClick={() => add.mutate({ kind: 'uses', entry: { well: uses.id } }, { onSuccess: () => onSaved('Water source confirmed'), onError: (x) => onError(x.message) })}>Confirm</button>
-      </div>
-    </Card>
-  );
-  return (
-    <Card title={`${TITLE[kind]} · ${i + 1} of ${steps.length}`}>
-      {what === 'point' && (<>
-        {point && <Row k="Point" v={`${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`} />}
-        <button type="button" style={{ ...btn, opacity: locating ? 0.5 : 1 }} disabled={locating} onClick={here}>{locating ? 'Finding your location…' : 'Use my location'}</button>
+      </>)}
+      {what === 'point' && !uses && point && (<>
+        <Row k="Point" v={`${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`} />
+        <button type="button" style={btn} onClick={() => setI(1)}>Confirm</button>
       </>)}
       {what === 'type' && <Chips options={WATER_TYPES} value={e.type} onPick={set('type')} />}
       {what === 'depth' && <Num label="Depth (ft)" value={e.depth_ft} onChange={set('depth_ft')} />}
@@ -150,12 +140,12 @@ function AddForm({ kind, landId, fields, onCancel, onSaved, onError, onNote, add
       {what === 'field' && <Chips options={fields} value={e.field} onPick={set('field')} />}
       {what === 'kind' && <Chips options={TREE_KINDS} value={e.kind} onPick={set('kind')} />}
       {what === 'count' && <Num label="Number" value={e.count} onChange={set('count')} />}
-      <div style={{ display: 'flex', gap: 8 }}>
-        <button type="button" style={btn} onClick={() => (i ? setI(i - 1) : onCancel())}>{i ? 'Back' : 'Cancel'}</button>
+      {what !== 'point' && <div style={{ display: 'flex', gap: 8 }}>
+        <button type="button" style={btn} onClick={() => setI(i - 1)}>Back</button>
         {last
           ? <button type="button" style={{ ...btn, opacity: ready && !add.isPending ? 1 : 0.5 }} disabled={!ready || add.isPending} onClick={save}>Save</button>
           : <button type="button" style={{ ...btn, opacity: ready ? 1 : 0.5 }} disabled={!ready} onClick={() => setI(i + 1)}>Next</button>}
-      </div>
+      </div>}
     </Card>
   );
 }
@@ -226,8 +216,8 @@ export default function LandFacts({ landId, fields = [], record, labels, onBack 
             {ADD.map(([k, name]) => <option key={k} value={k} disabled={k !== 'water' && !fields.length}>{name}</option>)}
           </select>
         )}
-        {form && <AddForm kind={form} landId={landId} fields={fields} add={add} point={point} setPoint={setPoint} uses={uses} setUses={setUses}
-          onCancel={close} onError={say} onNote={say} onSaved={(t) => { close(); say(t); }} />}
+        {form && <AddForm kind={form} landId={landId} fields={fields} add={add} point={point} uses={uses}
+          onError={say} onNote={say} onSaved={(t) => { close(); say(t); }} />}
         {water.map((w) => (
           <Card key={`w${w.id}`} title={w.type}>
             {w.depth_ft != null && <Row k="Depth" v={`${w.depth_ft} ft`} />}
