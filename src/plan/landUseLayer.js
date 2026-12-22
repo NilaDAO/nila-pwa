@@ -2,12 +2,19 @@
 // strength. As a map type every tile carried the opacity itself, and on a zoom the old zoom's tiles stayed under the new
 // ones until they loaded: two or three 40 % layers looked solid. Here the sheet's opacity covers them all once, and the
 // old tiles go only when every new one has loaded (or failed).
-import { LAND_USE_MAX_ZOOM, LAND_USE_MIN_ZOOM, LAND_USE_OPACITY, LAND_USE_SOURCE, landUseAt, landUseTile } from './landUse';
+import { LAND_USE_MAX_ZOOM, LAND_USE_MIN_ZOOM, LAND_USE_OPACITY, LAND_USE_SOURCE, TILE_PX, landUseClassAt, landUseTile } from './landUse';
 
-/** 22 Dec: a tap on the map (not on a field) names the view's patch there, through onTap (the info bar's text). */
-export const landUseTap = (cql, lat, lng, onTap) => landUseAt(cql, lat, lng)
-  .then((name) => onTap(name ? `${name} · ${LAND_USE_SOURCE}` : 'Nothing of this view here'))
-  .catch(() => onTap("NRSC's map did not answer"));
+/** 22 Dec: the info bar's text for a tap at (lat, lng): the class under it, read from the tile already loaded (tileOf(z, x, y)
+ *  gives that tile's img), at the tile zoom z. */
+export function landUseTapText(cql, tileOf, z, lat, lng) {
+  const n = 2 ** z;
+  const fx = ((lng + 180) / 360) * n;
+  const s = Math.sin((lat * Math.PI) / 180);
+  const fy = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n;
+  const x = Math.floor(fx); const y = Math.floor(fy);
+  const name = landUseClassAt(cql, tileOf(z, x, y), Math.floor((fx - x) * TILE_PX), Math.floor((fy - y) * TILE_PX));
+  return name ? `${name} · ${LAND_USE_SOURCE}` : 'Nothing of this view here';
+}
 
 const lngOf = (x, n) => (x / n) * 360 - 180;
 const latOf = (y, n) => {
@@ -48,7 +55,12 @@ export function landUseLayer(g, m, cql, onTap) {
   ov.onAdd = () => {
     ov.getPanes().overlayLayer.appendChild(sheet);
     idle = g.event.addListener(m, 'idle', () => ov.draw());
-    if (onTap) tap = g.event.addListener(m, 'click', (e) => { if (e.latLng && m.getZoom() >= LAND_USE_MIN_ZOOM) landUseTap(cql, e.latLng.lat(), e.latLng.lng(), onTap); });
+    if (onTap) tap = g.event.addListener(m, 'click', (e) => {
+      if (!e.latLng || m.getZoom() < LAND_USE_MIN_ZOOM) return;
+      const z = Math.min(LAND_USE_MAX_ZOOM, Math.round(m.getZoom()));
+      const t = (tz, x, y) => { const img = tiles.get(`${tz}/${x}/${y}`); return img?.dataset.done ? img : null; };
+      onTap(landUseTapText(cql, t, z, e.latLng.lat(), e.latLng.lng()));
+    });
   };
   ov.onRemove = () => { sheet.remove(); tiles.clear(); want = new Set(); [idle, tap].forEach((l) => l && l.remove()); idle = null; tap = null; };
   ov.draw = () => {
@@ -71,6 +83,7 @@ export function landUseLayer(g, m, cql, onTap) {
       const [, x, y] = key.split('/').map(Number);
       const img = document.createElement('img');
       img.alt = '';
+      img.crossOrigin = 'anonymous';   // 22 Dec: its pixels readable for a tap (NRSC answers with CORS *)
       img.style.cssText = 'position:absolute;max-width:none;border:0';
       const done = () => { img.dataset.done = '1'; prune(); };
       img.onload = done; img.onerror = done;

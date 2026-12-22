@@ -20,23 +20,28 @@ export const LAND_USE = {
   water: { name: 'Water sources', cql: "LULC_1='WB' AND (LULC_2 NOT IN ('WBLP','WBRT') OR area(the_geom) > 0.0000017)",
     key: [['Reservoir / tank', '#56a4cc'], ['Lake / pond', '#6098f7'], ['River', '#0833c6'], ['Canal', '#3b44f3']] },
 };
-// A tapped patch's class by its code (REG_DESCRI), the legend's names; a code not here (not in the legend) says nothing.
-const CLASS = { ALCLCL01: 'One season', ALCLCL02: 'Two or more seasons', ALFLFL01: 'Fallow',
-  WLSASA01: 'Saline', WLSASA02: 'Saline-sodic', WLSASA03: 'Sodic', WLBLBR01: 'Barren rocky', WLBLSW01: 'Stony waste',
-  WLSLDS01: 'Dense scrub', WLSLSS01: 'Sparse scrub',
-  WBRTRT01: 'Reservoir / tank', WBLPLP01: 'Lake / pond', WBRSRI01: 'River', WBRSST01: 'Stream', WBCDCD01: 'Canal', WBCDCD02: 'Canal' };
-
-/** 22 Dec: the class of the view's patch at a tapped point, asked of NRSC's map service (WMS GetFeatureInfo, one call a
- *  tap, no node): its name, or null where the view has no patch. Throws when NRSC does not answer. */
-export async function landUseAt(cql, lat, lng) {
-  const d = 0.0005;   // ~50 m box around the point, the point in its middle pixel
-  const url = `${WMS}?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetFeatureInfo&LAYERS=${LAYER}&QUERY_LAYERS=${LAYER}&STYLES=&SRS=EPSG:4326`
-    + `&BBOX=${lng - d},${lat - d},${lng + d},${lat + d}&WIDTH=101&HEIGHT=101&X=50&Y=50&INFO_FORMAT=application/json&FEATURE_COUNT=1`
-    + `&PROPERTYNAME=REG_DESCRI&CQL_FILTER=${encodeURIComponent(cql)}`;
-  const r = await fetch(url, { credentials: 'omit' });
-  if (!r.ok) throw new Error(`NRSC ${r.status}`);
-  const code = (await r.json())?.features?.[0]?.properties?.REG_DESCRI;
-  return code ? CLASS[code] || null : null;
+/** 22 Dec: the class of the view's patch at pixel (px, py) of a loaded tile, from its colour: no call to NRSC. The tile's
+ *  pixels around the point (a 33 px square at 4×, about 8 on the screen) averaged, as the legend's colours were sampled,
+ *  and the nearest legend colour taken; null where the tile is empty there. The tile must be loaded with CORS. */
+const probe = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+export function landUseClassAt(cql, img, px, py) {
+  const view = Object.values(LAND_USE).find((v) => v.cql === cql);
+  if (!view || !probe || !img?.naturalWidth) return null;
+  const r = 16; const w = 2 * r + 1;
+  probe.width = w; probe.height = w;
+  const cx = probe.getContext('2d', { willReadFrequently: true });
+  cx.clearRect(0, 0, w, w);
+  cx.drawImage(img, px - r, py - r, w, w, 0, 0, w, w);
+  let d;
+  try { d = cx.getImageData(0, 0, w, w).data; } catch { return null; }
+  let n = 0; let R0 = 0; let G0 = 0; let B0 = 0;
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) { n += 1; R0 += d[i]; G0 += d[i + 1]; B0 += d[i + 2]; }
+  if (n < (w * w) / 4) return null;
+  const c = [R0 / n, G0 / n, B0 / n];
+  const rgb = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
+  let best = null; let bd = Infinity;
+  view.key.forEach(([name, hex]) => { const e = rgb(hex); const dd = (e[0] - c[0]) ** 2 + (e[1] - c[1]) ** 2 + (e[2] - c[2]) ** 2; if (dd < bd) { bd = dd; best = name; } });
+  return best;
 }
 
 export const LAND_USE_SOURCE = 'NRSC 2016–19';
@@ -50,7 +55,7 @@ export const LAND_USE_OPACITY = 0.4;
 const R = 20037508.342789244;
 // 21 Dec (executive decision): each 256 px tile fetched at 4×: NRSC draws its class names into the tiles (no option to
 // leave them out), and scaled down they shrink to a blur; the legend names the classes instead. ~16 KB a tile.
-const TILE_PX = 1024;
+export const TILE_PX = 1024;
 
 /** One 256 px web-mercator tile (x, y, z) of the classes in cql, as a WMS GetMap URL. */
 export function landUseTile(cql, x, y, z) {

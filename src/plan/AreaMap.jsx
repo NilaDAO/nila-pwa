@@ -8,7 +8,7 @@ import { areasOf, recordOutline } from './record';
 import SharedGoogleMap from '../shell/SharedGoogleMap';
 import { useFieldMapLoaded } from '../register/FieldMap';
 import { LAND_USE_MAX_ZOOM, LAND_USE_MIN_ZOOM, LAND_USE_OPACITY, landUseTile } from './landUse';
-import { landUseLayer, landUseTap } from './landUseLayer';
+import { landUseLayer, landUseTapText } from './landUseLayer';
 
 // Pinned 1.9.4 with Subresource Integrity (Leaflet's published hashes): unpkg cannot change the code.
 const CSS = { href: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', integrity: 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=' };
@@ -448,8 +448,9 @@ function LeafletAreaMap({ record, labels = {}, height = 220, selected = null, fo
     // landUse (21 Dec): NRSC's land-use tiles over the imagery, as on the Google map.
     if (landUse) {
       const Tiles = L.TileLayer.extend({ getTileUrl: (c) => landUseTile(landUse, c.x, c.y, c.z) });
-      new Tiles('', { minZoom: LAND_USE_MIN_ZOOM, maxZoom: 19, maxNativeZoom: LAND_USE_MAX_ZOOM, opacity: LAND_USE_OPACITY, attribution: 'NRSC/ISRO' }).addTo(map);
-      if (onLand) map.on('click', (e) => { if (map.getZoom() >= LAND_USE_MIN_ZOOM) landUseTap(landUse, e.latlng.lat, e.latlng.lng, onLand); });
+      const tl = new Tiles('', { minZoom: LAND_USE_MIN_ZOOM, maxZoom: 19, maxNativeZoom: LAND_USE_MAX_ZOOM, opacity: LAND_USE_OPACITY, attribution: 'NRSC/ISRO', crossOrigin: 'anonymous' }).addTo(map);
+      // 22 Dec: a tap names the class from the loaded tile's colour (Leaflet keeps its tiles by 'x:y:z').
+      if (onLand) map.on('click', (e) => { if (map.getZoom() >= LAND_USE_MIN_ZOOM) onLand(landUseTapText(landUse, (z, x, y) => tl._tiles?.[`${x}:${y}:${z}`]?.el, Math.min(LAND_USE_MAX_ZOOM, Math.round(map.getZoom())), e.latlng.lat, e.latlng.lng)); });
     }
     if (!record) { map.setView([center.lat, center.lng], zoom); return () => map.remove(); }
     const areas = areasOf(record);
