@@ -56,6 +56,7 @@ const EMPTY = '#6B7280';
 // setLegend (4 Dec): the tab's legend setter; a tap on the Agreements chip switches Ready ⇄ Taken up.
 // only (17 Dec): the member keys to draw, one per line ('' = all): Members' search shows only its results on the map.
 const SALT_PINK = LAND_USE.problem.key[0][1];   // NRSC's Saline
+const LAND_GREY = '#cbd5e1';                     // the properties on NRSC's views
 
 export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = true, focus = null, setLegend = null, only = '') {
   const fill = legend?.fill || 'none';
@@ -146,6 +147,11 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
       const areas = areasOf(m.record).filter((z) => z.geometry);   // 14 Nov: scattered unknown pieces shared out (plan/scattered.js)
       if (!areas.length && !m.places.length) continue;
       const under = [];   // this member's fill: [id, geometry, colour, text?]
+      // 22 Dec (executive decision): on NRSC's views (Crop seasons, Land condition, Water sources) each property a light grey
+      // fill, no border; her name on it. Our salt flags (Land condition) on top.
+      const own0 = focus && m.key === focus && (m.fields || []).some((f) => f.geometry);
+      if (landUse) (own0 ? m.fields.filter((f) => f.geometry).map((f) => f.geometry) : m.places.length ? m.places.map((p) => p.geometry) : areas.map((z) => z.geometry))
+        .forEach((g, i) => under.push([`lu${i}`, g, LAND_GREY, i ? undefined : m.label]));
       if (fill === 'soil' && !landUse) {
         // Her fields in their soil's colour (as on the border screens); no soil set, no fill.
         (m.fields || []).filter((f) => f.geometry && SOIL_COLOUR[f.soil]).forEach((f, i) => under.push([`s${i}`, f.geometry, SOIL_COLOUR[f.soil]]));
@@ -205,14 +211,14 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
       }
       const dim = focus && m.key !== focus ? { dim: true } : {};   // 3 Dec: in G2 the others fade behind her land
       under.forEach(([id, g, colour, text, heat, more]) => add(`${m.key}#${id}`, g, { ...(text ? { text } : { hide: true }), colour, borderless: true, ...(heat != null ? { heat } : {}), ...(more || {}), ...dim }));
+      if (landUse) { count += 1; continue; }   // no property outline on NRSC's views
       // The property outline, white, with her name (on the growing fill the crops carry the names). 3 Dec: with a fill
       // (soil, agreements, growing) and labels off, the outlines go too (MapStage), the fill alone.
       const named = fill !== 'growing';
       // 3 Dec: on the Property fill, rented land (the contact book's tenant tick) has a dashed outline, own land solid.
       const rented = fill === 'none' && !!(m.address && book.data?.state === 'ok' && book.data.names.get(m.address)?.tenant);
       const ten = rented ? { sub: 'Tenant' } : {};   // 3 Dec: a second line under the name on the Property fill
-      // 22 Dec: on Water sources the property outlines dark grey, under the blue water and the drops.
-      const line = { colour: soilView === 'water' && fill === 'soil' ? '#4a4a4a' : '#ffffff', outline: true, ...dim, ...(rented ? { dashed: true } : {}), ...(fill !== 'none' && under.length ? { withLabels: true } : {}) };
+      const line = { colour: '#ffffff', outline: true, ...dim, ...(rented ? { dashed: true } : {}), ...(fill !== 'none' && under.length ? { withLabels: true } : {}) };
       const own = focus && m.key === focus && (m.fields || []).some((f) => f.geometry);
       // 4 Dec: on Agreements only the properties with one in the switch keep their white outline (and her own in G2).
       if (fill === 'agreements' && !under.length && !(focus && m.key === focus)) continue;
