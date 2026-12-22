@@ -76,7 +76,7 @@ const STEPS = {
     ['field', 'Pick the field they stand on.'],
   ],
 };
-const TITLE = { water: 'Add water source', soil: 'Add soil test', trees: 'Add trees' };
+const TITLE = { water: 'Add a water source', soil: 'Add a soil test', trees: 'Add trees' };
 const READ_NAME = { ec: ['EC', ' dS/m'], ph: ['pH', ''], rsc: ['RSC', ''], esp: ['Sodium (ESP)', ' %'] };
 const b64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
 
@@ -123,7 +123,7 @@ function AddForm({ kind, landId, fields, onSaved, onError, onNote, add, point, u
     onSuccess: () => onSaved(kind === 'water' ? 'Water source saved' : kind === 'soil' ? `Soil test saved for ${e.field}` : 'Trees saved'),
     onError: (x) => onError(x.message) });
   return (
-    <Card title={TITLE[kind]}>
+    <Card>
       {/* The point (22 Dec): a tap on the map, or on another land's water source; Confirm goes on (or saves the use). */}
       {what === 'point' && uses && (<>
         <Row k="Uses" v={`${uses.type || 'Water source'} on land ${uses.land_id}`} />
@@ -207,7 +207,7 @@ export default function LandFacts({ landId, fields = [], record, labels, onBack 
   const map = <AreaMap record={record} labels={labels} landKey="soil" onPoint={form ? tapMap : undefined} point={form && !uses ? point : null}
     pins={pinData} onPin={onPin} fitBottom={form ? window.innerHeight - half + 16 : undefined} />;
   return (
-    <MapCard full={false} top={form ? half : undefined} map={map} toolsEnd={<StyleSwitch />} header={{ title: 'Resources', onBack: form ? close : onBack }} style={{ fontFamily: FONT, color: C.text, fontSize: 14, lineHeight: 1.5 }}>
+    <MapCard full={false} top={form ? half : undefined} map={map} toolsEnd={<StyleSwitch />} header={{ title: form ? TITLE[form] : 'Resources', onBack: form ? close : onBack }} style={{ fontFamily: FONT, color: C.text, fontSize: 14, lineHeight: 1.5 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: 24 }}>
         {!form && (
           <select aria-label="Add" value="" onChange={(e) => e.target.value && open(e.target.value)}
