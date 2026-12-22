@@ -507,10 +507,10 @@ export default function MemberStatus({ id, go }) {
         </Section>
       )}
       {groundLand != null && (
-        // 22 Dec: the summary; the whole section opens the screen (LandFacts): a chevron after the title, no Open button.
-        <div role="button" tabIndex={0} aria-label="Open resources" onClick={() => setStep('land')} onKeyDown={(e) => e.key === 'Enter' && setStep('land')} style={{ cursor: 'pointer' }}>
-          <Section title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>Resources
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={C.text} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6" /></svg></span>}>
+        // 22 Dec: the summary; Add (right of the title) opens the screen (LandFacts).
+        <div>
+          <Section title="Resources" right={<button type="button" onClick={() => setStep('land')}
+            style={{ height: 32, padding: '0 14px', borderRadius: 12, border: 0, background: C.raised, color: C.text, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>Add</button>}>
             {/* One row: "1.2 acres on 2 fields with sandy and gravelly soil" (the soil types each once, "soil" once). */}
             {hasLand && <Row k="Property" v={`${acres.toFixed(1)} acres${fields.length ? ` on ${fields.length} field${fields.length > 1 ? 's' : ''}` : ''}${soilTypes.length ? ` with ${soilTypes.map((t) => t.replace(/ soil$/, '').toLowerCase()).join(' and ')} soil` : ''}`} />}
             {/* A row only for what was added; when nothing was, one muted line says so. */}
