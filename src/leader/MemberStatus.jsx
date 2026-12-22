@@ -28,6 +28,8 @@ import { areasOf } from '../plan/record';
 import { rowsInSeason } from '../plan/PlanResult';
 import { SEASON, areaNames } from '../loan/MyShares';
 import { SkeletonRows } from '../shell/Skeleton';
+import LandFacts, { groundLines } from './LandFacts';
+import { useGround } from '../plan/hooks';
 import { inr } from '../plan/ui';
 import { joinedHere, markJoined, useLoanDues, useUnionMembers, useUnionShares } from './unionMembers';
 import { useNilaSigner } from '../wallet/signer';
@@ -201,6 +203,9 @@ export default function MemberStatus({ id, go }) {
   const [recoverScan, setRecoverScan] = useState();  // plan 054 §5: the member's keypad row, scanning the new phone
   const [helpError, setHelpError] = useState();
   const helpUntil = useSessionUntil(m?.address);
+  // 22 Dec: water, soil and trees recorded for her land (LandFacts), summed up in their section below.
+  const groundLand = found?.titleId ?? found?.lands?.[0] ?? null;
+  const ground = useGround(groundLand);
   // The header shows the full name from the leaders' contact book when this phone can read it (15 Nov).
   const book = useContactBook();
   const borderApi = useBorderClient();
@@ -384,6 +389,13 @@ export default function MemberStatus({ id, go }) {
   if (step === 'route' && routeFields.length) {
     return <RouteToField fields={routeFields} office={office} onBack={() => setStep()} />;
   }
+  // 22 Dec: her fields' names and the soil picked with each border (the record's areas carry it per field).
+  const fieldNames = [...new Set(routeFields.map((f) => f.name))];
+  const soils = Object.fromEntries((m.record?.zones || []).filter((z) => z.field && z.soil).map((z) => [z.field, z.soil]));
+  const landLines = groundLines(ground.data, soils);
+  if (step === 'land' && groundLand != null) {
+    return <LandFacts landId={groundLand} fields={fieldNames} soils={soils} map={map} onBack={() => setStep()} />;
+  }
   return (
     <MapCard full={false} map={map} tools={onUnionMap ? <LegendChips legend={legend} onChange={setLegend} /> : undefined} toolsEnd={onUnionMap ? <StyleSwitch /> : undefined} header={{ title: (m.address && book.data?.names.get(m.address)?.name) || m.label, onBack: () => goBack('members'), onSettings: () => go('settings'), busy: refreshing,
       onRefresh: refresh }}
@@ -488,6 +500,15 @@ export default function MemberStatus({ id, go }) {
         <Section title="Crop plan" right={helpUntil ? `QR scanned · until ${new Date(helpUntil * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : ''}>
           {planBtn}
           {helpError && <NoteBar>{helpError}</NoteBar>}
+        </Section>
+      )}
+      {groundLand != null && (
+        // 22 Dec: the summary; the screen (LandFacts) adds water sources, soil tests and trees.
+        <Section title="Water, soil and trees">
+          <Row k="Water" v={landLines.water[0] ? `${landLines.water[0]}${landLines.water.length > 1 ? ` +${landLines.water.length - 1}` : ''}` : '—'} />
+          <Row k="Soil" v={landLines.soil.length ? landLines.soil.map((l) => l.split(' · ').slice(0, 2).join(' ')).join(' · ') : '—'} />
+          <Row k="Trees" v={landLines.trees || '—'} />
+          <button type="button" style={{ ...btn(), flex: 'none', width: '100%' }} onClick={() => setStep('land')}>Open</button>
         </Section>
       )}
       {m.loans.length > 0 && (

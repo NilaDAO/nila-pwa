@@ -185,3 +185,16 @@ export function useDiscardPlan(landId) {
     onSuccess: () => qc.invalidateQueries({ queryKey: qkPlan.plan(landId) }),
   });
 }
+
+/** 22 Dec: a land's water sources, soil tests and trees ({ water, soil, trees }), and adding one. */
+export function useGround(landId) {
+  const api = usePlanClient();
+  return useQuery({ queryKey: ['plan', 'ground', String(landId)], enabled: !!api && landId != null, staleTime: 60_000,
+    queryFn: () => api.ground(landId) });
+}
+export function useAddGround(landId) {
+  const api = usePlanClient();
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: ({ kind, entry }) => api.addGround(landId, kind, entry),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['plan', 'ground', String(landId)] }) });
+}
