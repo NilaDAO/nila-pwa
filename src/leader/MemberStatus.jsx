@@ -504,7 +504,7 @@ export default function MemberStatus({ id, go }) {
       )}
       {groundLand != null && (
         // 22 Dec: the summary; the screen (LandFacts) adds water sources, soil tests and trees.
-        <Section title="Water, soil and trees">
+        <Section title="Resources">
           <Row k="Water" v={landLines.water[0] ? `${landLines.water[0]}${landLines.water.length > 1 ? ` +${landLines.water.length - 1}` : ''}` : '—'} />
           <Row k="Soil" v={landLines.soil.length ? landLines.soil.map((l) => l.split(' · ').slice(0, 2).join(' ')).join(' · ') : '—'} />
           <Row k="Trees" v={landLines.trees || '—'} />

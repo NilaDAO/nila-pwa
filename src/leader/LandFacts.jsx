@@ -1,4 +1,4 @@
-// Water, soil and trees (22 Dec, executive decision): what the leader records on the ground for a member's land, opened
+// Resources (22 Dec, executive decision: water, soil and trees): what the leader records on the ground for a member's land, opened
 // from its summary on G2. Water sources (with a water test), soil tests per field (the soil type is the one picked with
 // the field's border), trees. Kept by the node and written into her field record at its next save; entries are added,
 // never edited (a new test is a new entry). Messages in the info bar.
@@ -103,7 +103,7 @@ export default function LandFacts({ landId, fields = [], soils = {}, map, onBack
   const say = (text) => setNote({ text, n: Date.now() });
   const tests = (g.data?.water || []).filter((w) => w.ec != null || w.ph != null || w.rsc != null);
   return (
-    <MapCard full={false} map={map} header={{ title: 'Water, soil and trees', onBack }} style={{ fontFamily: FONT, color: C.text, fontSize: 14, lineHeight: 1.5 }}>
+    <MapCard full={false} map={map} header={{ title: 'Resources', onBack }} style={{ fontFamily: FONT, color: C.text, fontSize: 14, lineHeight: 1.5 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: '0 14px 24px' }}>
         {form ? <AddForm kind={form} fields={fields} add={add} onCancel={() => setForm(null)} onError={say} onSaved={(t) => { setForm(null); say(t); }} /> : (<>
           <Section>
