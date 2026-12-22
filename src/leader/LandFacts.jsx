@@ -29,7 +29,8 @@ export function groundLines(g, soils = {}) {
   const soil = Object.keys({ ...soils, ...lastTest }).sort().map((f) => [f, SOIL_NAME[soils[f]], lastTest[f] && test(lastTest[f])].filter(Boolean).join(' · '));
   const count = {};
   (g?.trees || []).forEach((t) => { count[t.kind] = (count[t.kind] || 0) + t.count; });
-  const trees = Object.entries(count).map(([k, n]) => `${k} ${n}`).join(' · ');
+  // G2 (22 Dec): the kinds only, each once: "Coconut, Neem".
+  const trees = Object.keys(count).join(', ');
   return { water, soil, trees };
 }
 const test = (t) => [`test ${day(t.at)}:`, t.ec != null && `EC ${num(t.ec)}`, t.ph != null && `pH ${num(t.ph)}`, t.esp != null && `ESP ${num(t.esp)}%`, t.rsc != null && `RSC ${num(t.rsc)}`].filter(Boolean).join(' ');
