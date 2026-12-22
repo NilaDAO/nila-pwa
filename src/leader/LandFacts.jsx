@@ -294,14 +294,13 @@ export default function LandFacts({ landId, fields = [], record, labels, onBack 
             <Row k="Field" v={t.field || '—'} />
           </Card>
         ))}
-        {empty && !form && <Card><span style={{ color: C.muted }}>Nothing added yet.</span></Card>}
       </div>
       {/* The tap's popover (22 Dec): Cancel to tap again, Confirm to go on (or to record the use). */}
       {form && asking && (point || testOf) && (
         <ConfirmCard title={testOf ? `Test this ${testOf.type.toLowerCase()}?` : uses ? `Does the member use this ${(uses.type || 'water source').toLowerCase()} on land ${uses.land_id}?` : HERE[form]}
           ok={add.isPending ? 'Saving…' : 'Confirm'} okDisabled={add.isPending} onCancel={cancelPoint} onOk={confirm} />
       )}
-      {note && <NoteBar key={note.n}>{note.text}</NoteBar>}
+      {note ? <NoteBar key={note.n}>{note.text}</NoteBar> : empty && !form && g.data && <NoteBar>Tap + to add a new resource.</NoteBar>}
       {g.isError && <NoteBar>{g.error?.message}</NoteBar>}
     </MapCard>
   );
