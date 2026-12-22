@@ -85,15 +85,7 @@ function stateOf(x, loans) {
   return { label: fromLabel(x.from), bg: C.ink, fg: C.muted };
 }
 
-/** Land (3 Dec; 11 Dec: the farm name first): "<farm> (owned)" or "(tenant)" from the contact book's tenant tick, once a
- *  leader saved her entry; the farm name alone before that. */
-function TenureRow({ address, farm }) {
-  const book = useContactBook();
-  const e = book.data?.state === 'ok' ? book.data.names.get(address) : null;
-  const tenure = e ? (e.tenant ? 'tenant' : 'owned') : null;
-  if (!farm && !tenure) return null;
-  return <Row k="Land" v={farm ? (tenure ? `${farm} (${tenure})` : farm) : tenure === 'tenant' ? 'Tenant' : 'Owned'} />;
-}
+// 22 Dec: the Land row (farm name, owned or tenant) removed: her farm name is G2's title.
 
 // 3 Dec: one height for every row (32, as the Route row's button), its text centred.
 const ROW_H = 32;
@@ -411,7 +403,7 @@ export default function MemberStatus({ id, go }) {
       {/* The card's 22 px side padding (MapCard takes the sheet's padding back for screens with cards of their own). */}
       <div style={{ padding: '0 14px', display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-        {hasLand && <Row k="Property" v={`${acres.toFixed(1)} acres`} />}
+        {hasLand && groundLand == null && <Row k="Property" v={`${acres.toFixed(1)} acres`} />}
         {/* Fields: the fields her title was minted with (L3/L4), from the title's record (meta.geometry.field_features);
             the record's areas are only for the crops on the map. "—" when the record lists none. */}
         {hasLand && groundLand == null && <Row k="Fields" v={fields.length || '—'} />}
@@ -425,7 +417,6 @@ export default function MemberStatus({ id, go }) {
         )}
         {m.address && <AccountKind address={m.address} />}
         {/* 3 Dec: rented or own land, from the contact book (leaders only); no entry for her yet, no row. */}
-        {m.address && groundLand == null && <TenureRow address={m.address} farm={m.label} />}
         {/* The leaders' contact book (1 Nov): the member's full name, beside the public farm name in the header. */}
         {m.address && <PersonalName address={m.address} phone={m.phone} />}
         {locked && <RecoveryWait at={lockedUntil} />}
@@ -513,8 +504,8 @@ export default function MemberStatus({ id, go }) {
       {groundLand != null && (
         // 22 Dec: the summary; the screen (LandFacts) adds water sources, soil tests and trees.
         <Section title="Resources">
-          {/* 22 Dec: the Land row (rented or own) moved here from the rows above. */}
-          {m.address && <TenureRow address={m.address} farm={m.label} />}
+          {/* 22 Dec: Property (acres) and Fields moved here from the rows above; no Land row (her farm name is G2's title). */}
+          {hasLand && <Row k="Property" v={`${acres.toFixed(1)} acres`} />}
           {hasLand && <Row k="Fields" v={fields.length || '—'} />}
           {/* 22 Dec: a row only for what was added; the soil as its types, each once (most lands have one). */}
           {landLines.water.length > 0 && <Row k="Water" v={`${landLines.water[0]}${landLines.water.length > 1 ? ` +${landLines.water.length - 1}` : ''}`} />}
