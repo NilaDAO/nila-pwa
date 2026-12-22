@@ -19,8 +19,8 @@ export const FILLS = [['none', 'Property'], ['soil', 'Soil'], ['agreements', 'Ag
 export const GROW_NAMES = { growing: 'Growing', harvested: 'Harvested', issues: 'Issues', unverified: 'Unverified' };
 export const GROW_NEXT = { growing: 'harvested', harvested: 'issues', issues: 'unverified', unverified: 'growing' };
 // 21 Dec (executive decision): Soil's switch in the same pill: the leader's soil picks, or NRSC's land use (plan/landUse.js).
-export const SOIL_NAMES = { soil: 'Soil type', crops: 'Crop seasons', problem: 'Land condition', water: 'Water sources' };
-export const SOIL_NEXT = { soil: 'crops', crops: 'problem', problem: 'water', water: 'soil' };
+export const SOIL_NAMES = { soil: 'Soil type', crops: 'Crop seasons', problem: 'Land condition', water: 'Water sources', trees: 'Trees' };
+export const SOIL_NEXT = { soil: 'crops', crops: 'problem', problem: 'water', water: 'trees', trees: 'soil' };
 
 // The legend per tab, shared by the tab and the screens opened from it (G2 from Members), until a tap on the tab bar
 // resets it (resetLegend, Shell). Kept in memory only.

@@ -17,7 +17,7 @@ import { currentSeason } from '../plan/ActivePlan';
 import { fmtKg, rowsInSeason, zonesOf } from '../plan/PlanResult';
 import { rowOf, useMyLand, useMyShares } from '../loan/MyShares';
 import { useUnionOffice } from '../union/office';
-import { LAND_USE, LAND_USE_SOURCE } from '../plan/landUse';
+import { OWN_VIEWS, LAND_USE, LAND_USE_SOURCE } from '../plan/landUse';
 import { SOIL_COLOUR } from '../border/BorderMap';
 
 // 22 Dec: the leader's soil picks (LeaderBorder's SOILS) in the same legend, no source line (her own picks).
@@ -28,7 +28,7 @@ export { useStage } from './stageCtx';
 const same = (a, b) => (a === b) || (!!a && !!b && a.record === b.record && a.selected === b.selected && a.onSelect === b.onSelect
   && a.fitBottom === b.fitBottom && a.chip === b.chip && !!a.onChip === !!b.onChip && !!a.names === !!b.names && !!a.plain === !!b.plain && JSON.stringify(a.fitTo || null) === JSON.stringify(b.fitTo || null)
   // 18 Nov: focus too; without it every highlight (a tapped tile or area, a crop agreement's areas) was dropped as the same map.
-  && a.landUse === b.landUse && a.landKey === b.landKey && a.onPoint === b.onPoint && a.onPin === b.onPin && a.pointIcon === b.pointIcon && JSON.stringify(a.pins || null) === JSON.stringify(b.pins || null) && JSON.stringify(a.point || null) === JSON.stringify(b.point || null) && JSON.stringify(a.focus || null) === JSON.stringify(b.focus || null) && JSON.stringify(a.scale || null) === JSON.stringify(b.scale || null) && JSON.stringify(a.center || null) === JSON.stringify(b.center || null) && JSON.stringify(a.labels || {}) === JSON.stringify(b.labels || {}));
+  && a.landUse === b.landUse && a.landKey === b.landKey && JSON.stringify(a.landRows || null) === JSON.stringify(b.landRows || null) && a.onPoint === b.onPoint && a.onPin === b.onPin && a.pointIcon === b.pointIcon && JSON.stringify(a.pins || null) === JSON.stringify(b.pins || null) && JSON.stringify(a.point || null) === JSON.stringify(b.point || null) && JSON.stringify(a.focus || null) === JSON.stringify(b.focus || null) && JSON.stringify(a.scale || null) === JSON.stringify(b.scale || null) && JSON.stringify(a.center || null) === JSON.stringify(b.center || null) && JSON.stringify(a.labels || {}) === JSON.stringify(b.labels || {}));
 
 const LOGO = `${process.env.PUBLIC_URL || ''}/images/reg-logo.png`;
 
@@ -92,7 +92,7 @@ const Scale = ({ lo, hi, overdue }) => (
 /** The land-use legend (21 Dec): top right, as the heat map's scale, NRSC's classes of the view shown (plan/landUse.js).
  *  It carries the map chip too (the source below; a tap switches the view as the chip did). 22 Dec: no name on top, the
  *  legend pill at the bottom names the view. */
-const LandKey = ({ view, onClick }) => { const v = LAND_USE[view] || SOIL_TYPE; return (
+const LandKey = ({ view, onClick, rows }) => { const v = LAND_USE[view] || OWN_VIEWS[view] || SOIL_TYPE; return (
   <LegendBox onClick={onClick}>
     {v.key.map(([name, colour]) => (
       <div key={name} style={{ display: 'flex', gap: 6, alignItems: 'center', justifyContent: 'flex-end' }}>
@@ -100,7 +100,9 @@ const LandKey = ({ view, onClick }) => { const v = LAND_USE[view] || SOIL_TYPE; 
         <div style={{ width: 8, height: 8, borderRadius: 2, background: colour }} />
       </div>
     ))}
-    {LAND_USE[view] && <div style={{ fontWeight: 400, opacity: 0.7, textAlign: 'right' }}>{LAND_USE_SOURCE}</div>}
+    {/* rows (22 Dec, Trees): the registered trees per kind, under the swatches. */}
+    {(rows || []).map((r) => <div key={r} style={{ textAlign: 'right' }}>{r}</div>)}
+    {(LAND_USE[view] || v.source) && <div style={{ fontWeight: 400, opacity: 0.7, textAlign: 'right' }}>{LAND_USE[view] ? LAND_USE_SOURCE : v.source}</div>}
     {/* 22 Dec: our own readings below NRSC's (Land condition): a filled square, or a dashed one for Turning salty. */}
     {(v.ours || []).map(([name, colour, dashed]) => (
       <div key={name} style={{ display: 'flex', gap: 6, alignItems: 'center', justifyContent: 'flex-end' }}>
@@ -146,7 +148,7 @@ export default function MapStage({ children }) {
           <AreaMap {...last.current} labels={props?.record || props?.center ? shownLabels : last.current.labels} chipsOff={off} height="100%" />
           {(props?.record || props?.center) && props.chip && !props.landKey && <Chip text={props.chip} onClick={props.onChip} />}
           {(props?.record || props?.center) && props.scale && <Scale {...props.scale} />}
-          {(props?.record || props?.center) && props.landKey && <LandKey view={props.landKey} onClick={props.onChip} />}
+          {(props?.record || props?.center) && props.landKey && <LandKey view={props.landKey} onClick={props.onChip} rows={props.landRows} />}
         </div>
       )}
       {props?.record || props?.center ? null : (

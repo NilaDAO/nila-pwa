@@ -22,6 +22,12 @@ export const LAND_USE = {
   water: { name: 'Water sources', cql: "LULC_1='WB' AND (LULC_2 NOT IN ('WBLP','WBRT') OR area(the_geom) > 0.0000017)",
     key: [['Reservoir / tank', '#56a4cc'], ['Lake / pond', '#6098f7'], ['River', '#0833c6'], ['Canal', '#3b44f3']] },
 };
+// 22 Dec (executive decision): our own views beside NRSC's, in the same legend: Trees = the canopy Dynamic World sees
+// (the node, plan/canopy.py) and the trees the leaders registered (Resources).
+export const CANOPY_GREEN = '#4caf50';
+export const OWN_VIEWS = {
+  trees: { name: 'Trees', key: [['Tree canopy (satellite)', CANOPY_GREEN]], source: 'Dynamic World' },
+};
 /** 22 Dec: the class of the view's patch at pixel (px, py) of a loaded tile, from its colour: no call to NRSC. The tile's
  *  pixels around the point (a 33 px square at 4×, about 8 on the screen) averaged, as the legend's colours were sampled,
  *  and the nearest legend colour taken; null where the tile is empty there. The tile must be loaded with CORS. */

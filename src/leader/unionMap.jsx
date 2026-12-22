@@ -21,7 +21,7 @@ import { SOIL_COLOUR } from '../border/BorderMap';
 import { LabelsCtx } from '../shell/stageCtx';
 import { useContactBook } from '../union/hooks';
 import { GROW_NAMES, GROW_NEXT, PRESETS, SOIL_NAMES, SOIL_NEXT } from './MapLegend';
-import { LAND_USE, LAND_USE_SOURCE } from '../plan/landUse';
+import { CANOPY_GREEN, LAND_USE, LAND_USE_SOURCE } from '../plan/landUse';
 import { saltFlags } from '../plan/saltFlag';
 import { healthOf, sowOf } from './financed';
 import { NoteBar } from '../loan/AssetParts';
@@ -86,6 +86,25 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
     queryFn: () => { const c = unionCentre(members.data); return api.groundNear(anyLand, c.lat, c.lng, 15, true); } });
   const wellPins = useMemo(() => (waterView ? (wells.data || []).map((w) => ({ key: `w${w.id}`, lat: w.lat, lng: w.lng, icon: 'water', size: 16, title: w.type })) : null),
     [waterView, wells.data]);
+  // 22 Dec (executive decision): the Trees view: the canopy Dynamic World sees (the node, once a month) in green, and the
+  // trees the leaders registered as tree icons (a little larger for more trees), their kinds counted in the legend.
+  const treeView = fill === 'soil' && soilView === 'trees';
+  const centre = useMemo(() => unionCentre(members.data), [members.data]);
+  const canopy = useQuery({ queryKey: ['plan', 'canopy', String(anyLand), centre.lat.toFixed(3), centre.lng.toFixed(3)], enabled: !!api && treeView && anyLand != null,
+    staleTime: 24 * 3600_000, retry: false, queryFn: () => api.canopy(anyLand, centre.lat, centre.lng, 3) });
+  const trees = useQuery({ queryKey: ['plan', 'trees-union', String(anyLand)], enabled: !!api && treeView && anyLand != null, staleTime: 60_000,
+    queryFn: () => api.groundNear(anyLand, centre.lat, centre.lng, 15, true, 'trees') });
+  const treePins = useMemo(() => (treeView ? (trees.data || []).map((t) => ({ key: `t${t.id}`, lat: t.lat, lng: t.lng, icon: 'tree',
+    size: 14 + Math.round(Math.min(t.count || 1, 40) / 4), title: `${t.kind} · ${t.count}${t.field ? ` · ${t.field}` : ''}` })) : null), [treeView, trees.data]);
+  // A tap on a drop or a tree says what was registered (the info bar).
+  const pinTap = useCallback((key) => { const p = [...(wellPins || []), ...(treePins || [])].find((x) => x.key === key); if (p) setNote({ text: p.title, n: Date.now() }); },
+    [wellPins, treePins]); // eslint-disable-line react-hooks/exhaustive-deps
+  const treeRows = useMemo(() => {
+    if (!treeView) return null;
+    const n = {};
+    (trees.data || []).forEach((t) => { n[t.kind] = (n[t.kind] || 0) + (t.count || 0); });
+    return Object.entries(n).sort((a, b) => b[1] - a[1]).map(([k, c]) => `${k} ${c}`);
+  }, [treeView, trees.data]);
   // 18 Dec: a tap on an unverified agreement's area says what the satellite sees (the info bar), in place of opening her.
   const [note, setNote] = useState(null);
   // 22 Dec: a tap on a land-use patch names its class in the info bar.
@@ -150,7 +169,7 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
       // 22 Dec (executive decision): on NRSC's views (Crop seasons, Land condition, Water sources) each property a light grey
       // fill, no border; her name on it. Our salt flags (Land condition) on top.
       const own0 = focus && m.key === focus && (m.fields || []).some((f) => f.geometry);
-      if (landUse) (own0 ? m.fields.filter((f) => f.geometry).map((f) => f.geometry) : m.places.length ? m.places.map((p) => p.geometry) : areas.map((z) => z.geometry))
+      if (landUse || treeView) (own0 ? m.fields.filter((f) => f.geometry).map((f) => f.geometry) : m.places.length ? m.places.map((p) => p.geometry) : areas.map((z) => z.geometry))
         .forEach((g, i) => under.push([`lu${i}`, g, LAND_GREY, i || soilView === 'problem' ? undefined : m.label]));   // Land condition: labels only on warnings
       if (fill === 'soil' && !landUse) {
         // Her fields in their soil's colour (as on the border screens); no soil set, no fill.
@@ -219,7 +238,7 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
       }
       const dim = focus && m.key !== focus ? { dim: true } : {};   // 3 Dec: in G2 the others fade behind her land
       under.forEach(([id, g, colour, text, heat, more]) => add(`${m.key}#${id}`, g, { ...(text ? { text } : { hide: true }), colour, borderless: true, ...(heat != null ? { heat } : {}), ...(more || {}), ...dim }));
-      if (landUse) { count += 1; continue; }   // no property outline on NRSC's views
+      if (landUse || treeView) { count += 1; continue; }   // no property outline on NRSC's views and Trees
       // The property outline, white, with her name (on the growing fill the crops carry the names). 3 Dec: with a fill
       // (soil, agreements, growing) and labels off, the outlines go too (MapStage), the fill alone.
       const named = fill !== 'growing';
@@ -244,6 +263,13 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
       }
       count += fill === 'none' ? 1 : under.some((u) => u[2] !== EMPTY) ? 1 : 0;
     }
+    // The canopy on top of the grey properties, no border; a tap says what it is.
+    if (treeView) (canopy.data?.features || []).forEach((f, i) => {
+      const id = `canopy#c${i}`;
+      zones.push({ zone_id: id, geometry: f.geometry });
+      label[id] = { hide: true, colour: CANOPY_GREEN, borderless: true, regular: true };
+      whyOf[id] = 'Trees seen by the satellite (Dynamic World). Register them under Resources.';
+    });
     const chip = landUse ? `${landUse.name} · ${LAND_USE_SOURCE}` : fill === 'growing' ? `${GROW_NAMES[grow]} · ${grown[grow]}`
       : `${fill === 'agreements' ? (legend?.agree === 'ready' ? 'Ready' : 'Taken up') : FILTER_NAMES[fill] || fill} · ${count}`;
     // No property to show (26 Oct): the satellite map centred on the union's land, the chip saying 0.
@@ -253,8 +279,8 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
       fitSide={16} fitBottom={fitBottom} fitTo={box} closer={fm ? 0 : 0.3} chip={fm ? undefined : chip}
       onChip={!fm && setLegend ? (fill === 'agreements' ? () => setLegend((v) => ({ ...v, agree: v.agree === 'ready' ? 'taken' : 'ready' }))
         : fill === 'growing' ? () => setLegend((v) => ({ ...v, grow: GROW_NEXT[GROW_NAMES[v.grow] ? v.grow : 'growing'] }))
-        : fill === 'soil' ? () => setLegend((v) => ({ ...v, soil: SOIL_NEXT[SOIL_NAMES[v.soil] ? v.soil : 'soil'] })) : undefined) : undefined} labelZoom={15} names={fill !== 'growing'} scale={scale} fly landUse={landUse?.cql || null} landKey={fill === 'soil' ? soilView : undefined} onLand={onLand} pins={wellPins} />;
+        : fill === 'soil' ? () => setLegend((v) => ({ ...v, soil: SOIL_NEXT[SOIL_NAMES[v.soil] ? v.soil : 'soil'] })) : undefined) : undefined} labelZoom={15} names={fill !== 'growing'} scale={scale} fly landUse={landUse?.cql || null} landKey={fill === 'soil' ? soilView : undefined} onLand={onLand} pins={wellPins || treePins} onPin={pinTap} landRows={treeRows} />;
     // The note goes beside the map card, not into the map element (the stage reads the element's props).
     return { map, note: note ? <NoteBar key={note.n}>{note.text}</NoteBar> : null, count, loading: !members.data };
-  }, [all, fill, landUse, soilView, legend?.agree, legend?.grow, note, focus, names, book.data, shares.data, catalogue.data, pick, onLand, fitBottom, members.data, only, wellPins]);
+  }, [all, fill, landUse, soilView, legend?.agree, legend?.grow, note, focus, names, book.data, shares.data, catalogue.data, pick, onLand, fitBottom, members.data, only, wellPins, treePins, treeRows, treeView, canopy.data, pinTap]);
 }
