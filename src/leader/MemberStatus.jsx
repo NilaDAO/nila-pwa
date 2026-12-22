@@ -425,7 +425,7 @@ export default function MemberStatus({ id, go }) {
         )}
         {m.address && <AccountKind address={m.address} />}
         {/* 3 Dec: rented or own land, from the contact book (leaders only); no entry for her yet, no row. */}
-        {m.address && <TenureRow address={m.address} farm={m.label} />}
+        {m.address && groundLand == null && <TenureRow address={m.address} farm={m.label} />}
         {/* The leaders' contact book (1 Nov): the member's full name, beside the public farm name in the header. */}
         {m.address && <PersonalName address={m.address} phone={m.phone} />}
         {locked && <RecoveryWait at={lockedUntil} />}
@@ -513,6 +513,8 @@ export default function MemberStatus({ id, go }) {
       {groundLand != null && (
         // 22 Dec: the summary; the screen (LandFacts) adds water sources, soil tests and trees.
         <Section title="Resources">
+          {/* 22 Dec: the Land row (rented or own) moved here from the rows above. */}
+          {m.address && <TenureRow address={m.address} farm={m.label} />}
           {/* 22 Dec: a row only for what was added; the soil as its types, each once (most lands have one). */}
           {landLines.water.length > 0 && <Row k="Water" v={`${landLines.water[0]}${landLines.water.length > 1 ? ` +${landLines.water.length - 1}` : ''}`} />}
           {soilTypes.length > 0 && <Row k="Soil" v={soilTypes.join(' · ')} />}
