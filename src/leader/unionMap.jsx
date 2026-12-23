@@ -96,7 +96,8 @@ export function useLeaderMap(legend = PRESETS.members, fitBottom = 170, on = tru
   const outlines = useMemo(() => (members.data || []).flatMap((m) => (m.places?.length ? m.places : areasOf(m.record)).map((p) => p.geometry).filter(Boolean)).slice(0, 400),
     [members.data]);
   const canopy = useQuery({ queryKey: ['plan', 'canopy', String(anyLand), outlines.length], enabled: !!api && treeView && anyLand != null && outlines.length > 0,
-    staleTime: 24 * 3600_000, retry: false, queryFn: () => api.canopy(anyLand, outlines) });
+    staleTime: 24 * 3600_000, retry: false, queryFn: () => api.canopy(anyLand, outlines),
+    refetchInterval: (q) => (q.state.data?.pending ? 60_000 : false) });   // the node makes the first map in the background
   const trees = useQuery({ queryKey: ['plan', 'trees-union', String(anyLand)], enabled: !!api && treeView && anyLand != null, staleTime: 60_000,
     queryFn: () => api.groundNear(anyLand, centre.lat, centre.lng, 15, true, 'trees') });
   const treePins = useMemo(() => (treeView ? (trees.data || []).map((t) => ({ key: `t${t.id}`, lat: t.lat, lng: t.lng, icon: 'tree',
