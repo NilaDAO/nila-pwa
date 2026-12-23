@@ -26,7 +26,7 @@ export const LAND_USE = {
 // (the node, plan/canopy.py) and the trees the leaders registered (Resources).
 export const CANOPY_GREEN = '#4caf50';
 export const OWN_VIEWS = {
-  trees: { name: 'Trees', key: [['Tree canopy (satellite)', CANOPY_GREEN]], source: 'Meta canopy height, 2010' },
+  trees: { name: 'Trees', key: [['Tree canopy', CANOPY_GREEN]], source: 'Meta canopy height, 2010' },
 };
 /** 22 Dec: the class of the view's patch at pixel (px, py) of a loaded tile, from its colour: no call to NRSC. The tile's
  *  pixels around the point (a 33 px square at 4×, about 8 on the screen) averaged, as the legend's colours were sampled,
