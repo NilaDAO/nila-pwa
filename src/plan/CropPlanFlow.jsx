@@ -40,7 +40,9 @@ import { seasonsCounted, seasonsOff, yearSeasons } from './seasonChips';
 import { assisted, useMyShares } from '../loan/MyShares';
 import RoundButton from '../shell/RoundButton';
 import ReadAloud from './ReadAloud';
-import { RefreshIcon, ScanIcon } from '../shell/icons';
+import { MembersIcon as SearchIcon, RefreshIcon, ScanIcon } from '../shell/icons';
+import ClearButton from '../shell/ClearButton';
+import { localNames } from './cropNames';
 import { useUnionInfo } from '../shell/SettingsParts';
 import HelpQr from '../loan/HelpQr';
 import { titlePending, useMyBorderJob } from '../border/hooks';
@@ -515,6 +517,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
   const [rowKeys, setRowKeys] = useState([]);
   const [peg, setPeg] = useState(null);
   const [nowTab, setNowTab] = useState(null);   // 6 Dec: the tab of the 'on your land now' row; null = by what is set
+  const [rowFind, setRowFind] = useState(null);   // 28 Dec: the crop search (null: the tabs; text: the whole list, narrowed)
   const [rowTab, setRowTab] = useState('crops');   // 20 Nov: the year row's chips: crops or manures; 5 Dec: plus vegetables, greens, flowers   // 19 Nov: a manure chip tapped, waiting for the crop on the row it goes before
   const [rowNote, setRowNote] = useState();
   // 9 Dec (intercrop): the Intercrops tab, after Manures: a crop's tile, then the crop on the row it grows with.
@@ -1218,7 +1221,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
         }
         setRowKeys(rowKeys.filter((_, k) => k !== i)); setRowNote(undefined);
       };
-      const stop = () => { setEditSel([]); setRowKeys([]); setRowNote(undefined); setPeg(null); setInterPeg(null); };
+      const stop = () => { setEditSel([]); setRowKeys([]); setRowNote(undefined); setPeg(null); setInterPeg(null); setRowFind(null); };
       const update = async () => {
         setError(undefined);
         // 19 Nov: a bio manure goes before a crop; without one after it there is nothing to send it with.
@@ -1237,8 +1240,13 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
       // 5 Dec (plan 055): a tab per crop group next to Manures; grains, millets, pulses, oilseeds, long crops and cattle feed
       // stay on Crops.
       // 9 Dec: the Intercrops tab lists only the crops that can grow with a crop on the row.
-      const list = rowTab === 'manures' ? [GREEN_MANURE, ...BIO_MANURES] : growWith ? cropsList.filter((c) => !interReason(c.key))
-        : cropsList.filter((c) => tabOf(c) === rowTab);
+      // 28 Dec: the search shows the whole list (every tab), narrowed by the first or the second language's name.
+      const q = (rowFind || '').trim().toLowerCase();
+      const found = (c) => !q || [c.name, ...localNames(c.key)].some((n) => String(n || '').toLowerCase().includes(q));
+      const list = (rowFind !== null ? (growWith ? cropsList.filter((c) => !interReason(c.key)) : [...cropsList, GREEN_MANURE, ...BIO_MANURES])
+        : rowTab === 'manures' ? [GREEN_MANURE, ...BIO_MANURES] : growWith ? cropsList.filter((c) => !interReason(c.key))
+          : cropsList.filter((c) => tabOf(c) === rowTab)).filter(found);
+      const noMatch = rowFind !== null && !!q && !list.length;
       // Advice by code (17 Nov): tags, faded and advised crops, one sentence; every crop can still be tapped.
       const advice = rowAdvice(list, rowKeys, { seasons: ss, cat: names, free0, ...before0, wells: plan.plan.inputs?.wells, hardMonths: plan.plan.intake?.hard_months || [] });
       const shownList = ordered(list, advice);
@@ -1279,7 +1287,25 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
                 <div style={{ display: 'flex', marginTop: 4 }}>{axis.map((m, i) => <span key={i} style={{ flex: 1, textAlign: 'center', fontSize: 11, color: C.muted }}>{m}</span>)}</div>
               </div>
               {advice.sentence && <p role="note" style={{ margin: 0, textAlign: 'center', fontSize: 14 }}>{advice.sentence}</p>}
-              <Segmented label="Crop groups" width="scroll" value={rowTab} onChange={(v) => { setRowTab(v); setPeg(null); setInterPeg(null); }} options={ROW_TABS} />
+              {/* 28 Dec: a search icon at the tab row's end turns the row into a search field; the × brings the tabs back. */}
+              {rowFind === null ? (
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <Segmented label="Crop groups" width="scroll" value={rowTab} onChange={(v) => { setRowTab(v); setPeg(null); setInterPeg(null); }} options={ROW_TABS} />
+                  </div>
+                  <button type="button" aria-label="Search crops" onClick={() => setRowFind('')} style={{ width: 44, height: 44, flexShrink: 0, borderRadius: 12,
+                    border: 0, background: C.raised, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+                    <SearchIcon color={C.text} />
+                  </button>
+                </div>
+              ) : (
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input type="search" autoFocus value={rowFind} onChange={(e) => setRowFind(e.target.value)} placeholder="Search crops" aria-label="Search crops"
+                    style={{ height: 44, flexGrow: 1, minWidth: 0, borderRadius: 12, border: 0, background: C.raised, color: C.text, fontFamily: FONT, fontSize: 16,
+                      padding: '0 14px', outline: 'none', boxSizing: 'border-box' }} />
+                  <ClearButton label="Close the search" onClick={() => setRowFind(null)} />
+                </div>
+              )}
               <p style={{ ...muted, margin: 0, textAlign: 'center', color: peg || interPeg ? C.accent : undefined }}>{peg ? 'Tap the crop on the row the manure goes before.'
                 : interPeg ? 'Tap the crop on the row it grows with.'
                 : rowTab === 'manures' ? 'Tap a manure, then the crop on the row it goes before.'
@@ -1306,7 +1332,8 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
                 })}
               </div>
               {/* 18 Nov: the warning in the info panel on top of the bottom bar, not in the card. */}
-              {rowNote && <InfoFooter tone="warn" text={rowNote} onClose={() => setRowNote(undefined)} />}
+              {rowNote ? <InfoFooter tone="warn" text={rowNote} onClose={() => setRowNote(undefined)} />
+                : noMatch && <InfoFooter tone="warn" text="No crop found" onClose={() => setRowFind('')} />}
               {error && <p style={{ color: C.coral, margin: 0 }}>{error}</p>}
               {/* 17 Nov: Cancel | Update side by side. */}
               <div style={{ display: 'flex', gap: 8 }}>
