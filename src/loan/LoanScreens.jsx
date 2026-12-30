@@ -92,7 +92,7 @@ export function LeaderLoan({ initial }) {
   const { data: cfg } = useStellarConfig();
   // The plan by its id (25 Oct): the approved-plans list holds the newest 200 only, so a union of 1,000 members
   // would show "not approved" for most of them.
-  const planId = initPlan || undefined;
+  const planId = initPlan && initPlan !== 'undefined' ? initPlan : undefined;   // 30 Dec: 'undefined' came in the link
   const plans = useQuery({ queryKey: ['plan', 'byId', planId], enabled: !!api && !!planId, queryFn: () => api.plan(planId) });
   const plan = plans.data?.approval?.decision === 'approve' ? plans.data : undefined;
   const holder = unionList.data?.find((m) => m.lands.includes(Number(plan?.land_id)));
@@ -198,7 +198,8 @@ export function LeaderLoan({ initial }) {
     return (
       <MapCard map={<span />} header={{ title: 'Crop agreement request', onBack: () => window.history.back() }} style={{ padding: '0 8px', fontFamily: FONT, color: C.text, display: 'flex', flexDirection: 'column', gap: 24 }}>
         <Card label="Crop agreement request">
-          {plans.isLoading || !plans.data ? <SkeletonRows rows={6} /> : <span style={muted}>This crop plan is not approved. Find the member in Members.</span>}
+          {/* 30 Dec: no plan id (an agreement the node does not link to a plan): the note, not a skeleton for ever. */}
+          {planId && !plans.isError && !plans.data ? <SkeletonRows rows={6} /> : <span style={muted}>This crop plan is not approved. Find the member in Members.</span>}
         </Card>
       </MapCard>
     );
