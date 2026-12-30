@@ -80,6 +80,7 @@ export function landMiddle(m) {
 
 /** The neighbour search (leaders only: the members list is on the leader's phone): her contact name or a land name. */
 function NeighbourSearch({ onPick, onHits }) {
+  const [focused, setFocused] = useState(false);
   const api = usePlanClient();
   const members = useUnionMembers(api);
   const [q, setQ] = useState('');
@@ -91,19 +92,21 @@ function NeighbourSearch({ onPick, onHits }) {
     return at ? { key: m.key, label: [m.name || m.label, ...lands.filter((l) => l !== m.name)].slice(0, 2).join(' · '), at } : null;
   }).filter(Boolean).slice(0, 6) : [];
   // 30 Dec: the card (lowered while the pin is the Save) rises by the matches' height to show them.
-  useEffect(() => { onHits?.(found.length); }, [found.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A tap in the field already lifts it (the matches' row keeps its room while the field is in use).
+  useEffect(() => { onHits?.(`${focused}:${found.length}`); }, [focused, found.length]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!members.data?.length) return null;
   return (
     <>
       <div style={{ display: 'flex', gap: 8 }}>
         <input type="search" aria-label="Next to a neighbour" placeholder="Next to: neighbour's name or land" value={q}
-          onChange={(e) => setQ(e.target.value)} style={{ ...fieldInput, flex: 1 }} />
-        {q && <ClearButton label="Clear the search" onClick={() => setQ('')} />}
+          onChange={(e) => setQ(e.target.value)} onFocus={() => setFocused(true)} onBlur={() => { if (!q.trim()) setFocused(false); }}
+          style={{ ...fieldInput, flex: 1 }} />
+        {q && <ClearButton label="Clear the search" onClick={() => { setQ(''); setFocused(false); }} />}
       </div>
-      {found.length > 0 && (
-        <div role="list" aria-label="Neighbours" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+      {(focused || found.length > 0) && (
+        <div role="list" aria-label="Neighbours" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, minHeight: 32 }}>
           {found.map((f) => (
-            <button key={f.key} type="button" role="listitem" onClick={() => { onPick({ ...f.at, at: Date.now() }); setQ(''); }}
+            <button key={f.key} type="button" role="listitem" onClick={() => { onPick({ ...f.at, at: Date.now() }); setQ(''); setFocused(false); }}
               style={{ height: 32, padding: '0 10px', borderRadius: 9999, border: 0, background: '#1F2733', color: '#F1F5F9',
                 fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>{f.label}</button>
           ))}
@@ -142,7 +145,8 @@ export function PointsStep({ evm, onDone, forName, onBack, startAt = null, shape
   const planApi = usePlanClient();
   const members = useUnionMembers(forName ? planApi : null);
   const lands = useMemo(() => (members.data || []).flatMap((m) => {
-    const geos = [...(m.fields || []).map((f) => f.geometry), ...(m.outlines || []), ...(m.places || []).map((p) => p.geometry)].filter(Boolean);
+    // Only the property outlines (30 Dec: no fields); a title without a record yet: its place.
+    const geos = (m.outlines?.length ? m.outlines : (m.places || []).map((p) => p.geometry)).filter(Boolean);
     const at = geos.length ? landMiddle(m) : null;
     return geos.map((geometry, i) => ({ geometry, label: i === 0 ? m.label : null, at }));
   }), [members.data]);
