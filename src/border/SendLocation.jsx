@@ -89,8 +89,8 @@ function NeighbourSearch({ onPick, onHits }) {
     const lands = [...new Set((m.fields || []).map((f) => f.land).filter(Boolean))];
     const hit = [m.name, m.label, ...lands].some((x) => x && String(x).toLowerCase().includes(t));
     const at = hit ? landMiddle(m) : null;
-    const first = m.name || m.label;   // 30 Dec: a member without a name is her land's name: not twice
-    return at ? { key: m.key, label: [first, ...lands.filter((l) => l !== first)].slice(0, 2).join(' · '), at } : null;
+    // 30 Dec: one name per chip: the contact name, else the farm name.
+    return at ? { key: m.key, label: m.name || lands[0] || m.label, at } : null;
   }).filter(Boolean).slice(0, 6) : [];
   // 30 Dec: the card (lowered while the pin is the Save) rises by the matches' height to show them.
   // A tap in the field already lifts it (the matches' row keeps its room while the field is in use).
