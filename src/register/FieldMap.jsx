@@ -125,6 +125,7 @@ export default function FieldMap({ points = [], me = null, pan = false, onCenter
     if (!map.current || !goTo) return;
     placed.current = true;
     map.current.setCenter({ lat: goTo.lat, lng: goTo.lng });
+    map.current.setZoom(17);   // 30 Dec: zoomed out, so the neighbour's land and the land around it show
     if (pan && pinY != null) map.current.panBy(0, Math.round(map.current.getDiv().clientHeight / 2 - pinY));
     report();
   }, [goTo?.lat, goTo?.lng, goTo?.at]); // eslint-disable-line react-hooks/exhaustive-deps
