@@ -946,7 +946,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
       const r = rootOf(z);
       const next = picked.includes(r) ? picked.filter((x) => x !== r) : [...picked, r];
       setPicked(next);
-      setNowTab(null);
+      setNowTab(null); setNowFind(null);
       setEmptyAsk(null);
       setCardLow([next.length === 0 && toSet.length > 0, Date.now()]);
     };
