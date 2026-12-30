@@ -22,7 +22,9 @@ const tx = (mode, fn) => open().then((db) => new Promise((resolve, reject) => {
   t.onerror = () => reject(t.error);
 }));
 
-const SKIP_ROOTS = new Set(['ipfs', 'local', 'phonekey', 'wallet']);
+// 30 Dec: 'roles' too: a kept 'not a leader' showed a new leader the member's app for up to 7 days (the leader check
+// keeps its own copy for when the chain does not answer, shell/leader.js).
+const SKIP_ROOTS = new Set(['ipfs', 'local', 'phonekey', 'wallet', 'roles']);
 const SKIP_WORDS = /key|secret|session|otp|privy|signer|sign/i;
 export function keepQuery(query) {
   if (query.state.status !== 'success') return false;
