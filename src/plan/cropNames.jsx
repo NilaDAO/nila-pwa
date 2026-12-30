@@ -50,3 +50,6 @@ export function LocalName({ k, style }) {
   const t = LOCAL[lang]?.[k];
   return t ? <span style={{ fontStyle: 'italic', fontWeight: 400, ...style }}>{t}</span> : null;
 }
+
+/** 28 Dec (crop search): a crop's names in every second language, for a search on the first and second language. */
+export const localNames = (k) => Object.values(LOCAL).map((l) => l[k]).filter(Boolean);
