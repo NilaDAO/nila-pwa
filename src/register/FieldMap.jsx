@@ -92,7 +92,7 @@ function placeAt(m, y) {
   return proj.fromPointToLatLng(new g.Point(p.x, p.y + (y - m.getDiv().clientHeight / 2) / 2 ** m.getZoom()));
 }
 
-export default function FieldMap({ points = [], me = null, pan = false, onCenter, start = null, selected = null, onSelect, pinY = null, shapes = null }) {
+export default function FieldMap({ points = [], me = null, pan = false, onCenter, start = null, selected = null, onSelect, pinY = null, shapes = null, goTo = null }) {
   const map = useRef(null);
   const marks = useRef([]);
   const line = useRef(null);
@@ -111,6 +111,14 @@ export default function FieldMap({ points = [], me = null, pan = false, onCenter
   }, [pan, here, points.length, center, pinY]); // eslint-disable-line react-hooks/exhaustive-deps
   const report = () => { const c = placeAt(map.current, pinY); if (pan && c && onCenter) onCenter({ lat: c.lat(), lng: c.lng() }); };
   useEffect(() => { if (map.current) report(); }, [pinY]); // eslint-disable-line react-hooks/exhaustive-deps
+  // goTo (30 Dec): the leader picked a neighbour in the search: the map moves there (under the pin) and reports it.
+  useEffect(() => {
+    if (!map.current || !goTo) return;
+    placed.current = true;
+    map.current.setCenter({ lat: goTo.lat, lng: goTo.lng });
+    if (pan && pinY != null) map.current.panBy(0, Math.round(map.current.getDiv().clientHeight / 2 - pinY));
+    report();
+  }, [goTo?.lat, goTo?.lng, goTo?.at]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const draw = useCallback(() => {
     const m = map.current;

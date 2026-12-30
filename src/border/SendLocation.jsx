@@ -11,6 +11,9 @@ import { useShellLook } from '../shell/stageCtx';
 import { useFieldMapLoaded } from '../register/FieldMap';
 import RegFrame, { Bouncing, MapFrame, btnDisabled, btnPrimary, btnSecondary, cardTitle, fieldInput, sheetText } from '../register/RegFrame';
 import ClearButton from '../shell/ClearButton';
+import { usePlanClient } from '../plan/hooks';
+import { useUnionMembers } from '../leader/unionMembers';
+import { InfoFooter } from '../plan/ActivePlan';
 
 const EMPTY = { points: [], farm: '', finish: false };
 // Per account: on a shared phone (assisted mode) one member's points never go out under the next member's login.
@@ -64,6 +67,51 @@ const WifiOff = () => (
   </svg>
 );
 
+// 30 Dec (leaders' feedback): "Next to: neighbour" on Choose on the map. The middle of a member's land on this phone's
+// members list (fields, outlines, places): the middle of all its corners' bounds.
+const coordsOf = (g) => (!g ? [] : g.type === 'Point' ? [g.coordinates] : (g.coordinates || []).flat(g.type === 'MultiPolygon' ? 2 : 1));
+export function landMiddle(m) {
+  const pts = [...(m.fields || []).map((f) => f.geometry), ...(m.outlines || []), ...(m.places || []).map((p) => p.geometry)]
+    .flatMap(coordsOf).filter((c) => Array.isArray(c) && Number.isFinite(c[0]) && Number.isFinite(c[1]));
+  if (!pts.length) return null;
+  const lng = pts.map((c) => c[0]); const lat = pts.map((c) => c[1]);
+  return { lat: (Math.min(...lat) + Math.max(...lat)) / 2, lng: (Math.min(...lng) + Math.max(...lng)) / 2 };
+}
+
+/** The neighbour search (leaders only: the members list is on the leader's phone): her contact name or a land name. */
+function NeighbourSearch({ onPick }) {
+  const api = usePlanClient();
+  const members = useUnionMembers(api);
+  const [q, setQ] = useState('');
+  const t = q.trim().toLowerCase();
+  const found = t ? (members.data || []).map((m) => {
+    const lands = [...new Set((m.fields || []).map((f) => f.land).filter(Boolean))];
+    const hit = [m.name, m.label, ...lands].some((x) => x && String(x).toLowerCase().includes(t));
+    const at = hit ? landMiddle(m) : null;
+    return at ? { key: m.key, label: [m.name || m.label, ...lands.filter((l) => l !== m.name)].slice(0, 2).join(' · '), at } : null;
+  }).filter(Boolean).slice(0, 6) : [];
+  if (!members.data?.length) return null;
+  return (
+    <>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <input type="search" aria-label="Next to a neighbour" placeholder="Next to: neighbour's name or land" value={q}
+          onChange={(e) => setQ(e.target.value)} style={{ ...fieldInput, flex: 1 }} />
+        {q && <ClearButton label="Clear the search" onClick={() => setQ('')} />}
+      </div>
+      {found.length > 0 && (
+        <div role="list" aria-label="Neighbours" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          {found.map((f) => (
+            <button key={f.key} type="button" role="listitem" onClick={() => { onPick({ ...f.at, at: Date.now() }); setQ(''); }}
+              style={{ height: 32, padding: '0 10px', borderRadius: 9999, border: 0, background: '#1F2733', color: '#F1F5F9',
+                fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>{f.label}</button>
+          ))}
+        </div>
+      )}
+      {t && !found.length && <InfoFooter tone="warn" text="No neighbour found" onClose={() => setQ('')} />}
+    </>
+  );
+}
+
 /** R5 / R6 / R7 (boards SendLocation-v3np, SendLocation-af51-95is, SendLocationOffline; executive decisions 20 Oct).
  *  Before the first point: "Share my location" asks the phone; "Choose on the map" lets her move the map instead
  *  (today's off-site mode, the pin is her point). Then for every field: "Save this location" puts the point on the
@@ -86,6 +134,7 @@ export function PointsStep({ evm, onDone, forName, onBack, startAt = null, shape
   const [me, setMe] = useState(null);
   const [centre, setCentre] = useState(null);
   const [selected, setSelected] = useState(null);
+  const [goTo, setGoTo] = useState(null);         // 30 Dec: the neighbour picked in the search
   const save = (v) => { setQ(v); write(evm, v); };
   const pan = !!q.pan;
   const n = q.points.length;
@@ -193,7 +242,7 @@ export function PointsStep({ evm, onDone, forName, onBack, startAt = null, shape
   const ownTitle = `${pan ? 'Move' : 'Walk'} to your ${n === 0 ? 'first' : 'next'} field`;
   return (
     <MapFrame header={forName ? `Fields of ${forName}` : ownTitle /* own points: the step in the header row (14 Nov) */} onBack={onBack} map={q.points} me={pan || (unnamed && !second) ? null : me /* R7 (26 Oct): while the field is named, only the saved point; 2 Dec: her dot while she walks to the opposite edge */} start={me} shapes={shapes} pan={pinning /* no pin while the field is named, only for its opposite point */} onCenter={setCentre} info={info}
-      selected={selected} onSelect={setSelected} pinLabel={pinLabel} onPin={second ? secondPoint : saveHere} low={pinning}>
+      selected={selected} onSelect={setSelected} pinLabel={pinLabel} onPin={second ? secondPoint : saveHere} low={pinning} goTo={goTo}>
       {forName
         ? <div style={cardTitle}>{n === 0 ? 'Walk with the member to their first field' : 'Walk to the center of the next field'}</div>
         : <div style={{ ...sheetText, textAlign: 'center' }}>Try to stand in the middle of your field.</div>}
@@ -241,6 +290,8 @@ export function PointsStep({ evm, onDone, forName, onBack, startAt = null, shape
           ) : null))}
         </div>
       )}
+      {/* 30 Dec: Choose on the map, the leader's phone: move the map next to a neighbour's land. */}
+      {forName && pan && !unnamed && !second && <NeighbourSearch onPick={setGoTo} />}
       {error && <div role="alert" style={{ ...sheetText, color: C.coral, textAlign: 'center' }}>{error}</div>}
       {second && (
         <div role="status" style={{ ...sheetText, color: '#F1F5F9', textAlign: 'center' }}>{pan

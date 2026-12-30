@@ -112,12 +112,12 @@ export const fieldInput = { display: 'block', width: '100%', height: 44, borderR
   fontSize: 16, color: '#F1F5F9', border: 0, boxSizing: 'border-box', fontFamily: 'inherit', outline: 'none', flexShrink: 0 };
 
 /** R5–R7: the satellite map (FieldMap) once Google Maps is loaded; until then, offline or without a key, the scene. */
-function MapOrScene({ map, points, me, pan, onCenter, start, selected, onSelect, shapes, pinLabel, onPin }) {
+function MapOrScene({ map, points, me, pan, onCenter, start, selected, onSelect, shapes, pinLabel, onPin, goTo = null }) {
   const { ok } = useFieldMapLoaded();
   const pinY = usePinY(ok && pan);
   // No map (offline, or a key the site is not allowed to use, 28 Oct): "Choose on the map" takes the start spot as the
   // point, so the fields can still be sent (else Save this location waits for a centre that never comes).
-  const here = start || me;
+  const here = goTo || start || me;   // goTo (30 Dec): the neighbour picked in the search
   useEffect(() => {
     if (ok || !pan || !here || !onCenter) return undefined;
     // A tick later: the step's own handler (MapFrame) is connected after this effect runs.
@@ -127,7 +127,7 @@ function MapOrScene({ map, points, me, pan, onCenter, start, selected, onSelect,
   if (!ok) return <FieldGround points={points} />;
   return (
     <>
-      <FieldMap points={map} me={me} pan={pan} onCenter={onCenter} start={start} selected={selected} onSelect={onSelect} pinY={pinY} shapes={shapes} />
+      <FieldMap points={map} me={me} pan={pan} onCenter={onCenter} start={start} selected={selected} onSelect={onSelect} pinY={pinY} shapes={shapes} goTo={goTo} />
       {pan && <PanPin y={pinY} label={pinLabel} onTap={onPin} />}
     </>
   );
@@ -198,7 +198,7 @@ export function MapStage({ header = 'Mint your land title', children }) {
         fontFamily: FONT, color: C.text, position: 'relative', overflow: 'hidden' }}>
         <style>{MOTION_CSS}</style>
         <MapOrScene map={view.map} points={view.map.length} me={view.me} start={view.start} shapes={view.shapes} pan={view.pan} onCenter={onCenter}
-          selected={view.selected} onSelect={onSelect} pinLabel={view.pinLabel} onPin={onPin} />
+          selected={view.selected} onSelect={onSelect} pinLabel={view.pinLabel} onPin={onPin} goTo={view.goTo} />
         <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 160, pointerEvents: 'none',
           background: 'linear-gradient(180deg, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0) 100%)' }} />
         <div style={{ height: 92 }} />
@@ -224,11 +224,11 @@ export function MapStage({ header = 'Mint your land title', children }) {
 /** A step on the map screen: tells the stage what to show and renders its card (and an optional overlay). Outside a
  *  MapStage it brings its own stage. */
 export function MapFrame({ header, onBack, map = [], me = null, start = null, shapes = null, info = INFO_R5, overlay, pan = false, onCenter, selected = null, onSelect,
-  pinLabel = null, onPin, low, children }) {
+  pinLabel = null, onPin, low, goTo = null, children }) {
   // pinLabel / onPin (14 Nov): a Save button on the pan pin; low: the step moves the card down (true) or up (false).
   const ctx = useContext(MapCtx);
-  const key = JSON.stringify([header, map, me, start, shapes, info, pan, selected, pinLabel]);
-  useEffect(() => { if (ctx) ctx.setView({ header, map, me, start, shapes, info, pan, selected, pinLabel }); }, [ctx, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const key = JSON.stringify([header, map, me, start, shapes, info, pan, selected, pinLabel, goTo]);
+  useEffect(() => { if (ctx) ctx.setView({ header, map, me, start, shapes, info, pan, selected, pinLabel, goTo }); }, [ctx, key]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (ctx) { ctx.centre.current = onCenter; ctx.select.current = onSelect; ctx.pin.current = onPin; } }, [ctx, onCenter, onSelect, onPin]);
   const card = (
     <>
@@ -238,7 +238,7 @@ export function MapFrame({ header, onBack, map = [], me = null, start = null, sh
     </>
   );
   if (ctx) return card;
-  return <MapStage header={header}><StandaloneView view={{ header, map, me, start, shapes, info, pan, selected, pinLabel }} onCenter={onCenter} onSelect={onSelect} onPin={onPin}>{card}</StandaloneView></MapStage>;
+  return <MapStage header={header}><StandaloneView view={{ header, map, me, start, shapes, info, pan, selected, pinLabel, goTo }} onCenter={onCenter} onSelect={onSelect} onPin={onPin}>{card}</StandaloneView></MapStage>;
 }
 
 /** The map card with the standard drag line (map cards): drag down lowers the card — never off the screen, the top

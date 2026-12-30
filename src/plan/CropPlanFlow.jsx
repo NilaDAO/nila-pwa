@@ -460,9 +460,9 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
     setSaveJob(undefined);
   }, [saveQ.data, saveJob]); // eslint-disable-line react-hooks/exhaustive-deps
   const discard = useDiscardPlan(landId);
-  const renew = async () => {
+  const renew = async (next = null) => {
     setError();
-    try { await discard.mutateAsync(current.data.id); setCrops(new Set()); setRole(); setCows(); setMonths([]); setFarmCash(''); setJobId(); setStep(null); } catch (e) { setError(e.message); }
+    try { await discard.mutateAsync(current.data.id); setCrops(new Set()); setRole(); setCows(); setMonths([]); setFarmCash(''); setJobId(); setStep(next); } catch (e) { setError(e.message); }
   };
   // An approved plan whose crop agreements are already on her wallet opens on "made", not on "Make".
   const approvedId = current.data?.approval?.decision === 'approve' ? current.data.id : undefined;
@@ -492,6 +492,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
   const [months, setMonths] = useState([]);
   const [farmCash, setFarmCash] = useState('');
   const [basisOpen, setBasisOpen] = useState(false);
+  const [askNew, setAskNew] = useState(false);   // 30 Dec: Back on Why this plan asks before the draft goes
   const [lang, setLang] = useState('ta');   // CP9's language (4 Nov): Tamil when the plan has it
   const [removing, setRemoving] = useState(null);
   const [leftOut, setLeftOut] = useState(() => new Set());   // areas left out before the plan is made (5 Nov)
@@ -1098,8 +1099,20 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
     // Tamil (Anand, 4 Nov): the LLM's Tamil version, shown first when there is one; English one tap away.
     const ta = fresh ? plan?.plan?.explain?.ta?.text : null;
     const text = ta && lang === 'ta' ? ta : fresh ? plan?.plan?.explain?.text || plan?.plan?.proposal_why : null;
+    // 30 Dec (leaders' feedback): Back on a draft's Why this plan asks first; Start new removes the draft and opens the
+    // first question, Keep this plan stays.
+    if (askNew) {
+      return (
+        <Sheet map={map} landName={name} onBack={() => setAskNew(false)}>
+          <h1 style={{ fontSize: 16, fontWeight: 700, textAlign: 'center' }}>Start a new plan?</h1>
+          <p style={{ lineHeight: 1.5 }}>The plan just made will be removed.</p>
+          <Primary disabled={discard.isPending} onClick={async () => { await renew('intro'); setAskNew(false); }}>{discard.isPending ? 'Removing…' : 'Start new'}</Primary>
+          <button type="button" onClick={() => setAskNew(false)} style={{ ...secondaryBtn, width: '100%', flex: 'none' }}>Keep this plan</button>
+        </Sheet>
+      );
+    }
     return (
-      <Sheet map={map} landName={name}>
+      <Sheet map={map} landName={name} onBack={plan?.status === 'draft' ? () => setAskNew(true) : undefined}>
         {/* The info button opens "What this plan is based on" (21 Oct): the node's plan.basis, by code. */}
         <h1 style={{ fontSize: 16, fontWeight: 700, textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
           Why this plan{fresh && plan && <InfoButton label="What this plan is based on" onClick={() => setBasisOpen(true)} />}
@@ -1116,7 +1129,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
         <Primary disabled={!fresh} onClick={() => setStep('plan')}>See my plan</Primary>
         {/* Renew plan (moved from CP10, executive decision 21 Oct): her draft is removed and she starts again on CP1. */}
         {plan?.status === 'draft' && (
-          <button type="button" onClick={renew} disabled={discard.isPending} style={{ ...secondaryBtn, width: '100%', marginTop: 8, opacity: discard.isPending ? 0.5 : 1 }}>
+          <button type="button" onClick={() => renew()} disabled={discard.isPending} style={{ ...secondaryBtn, width: '100%', marginTop: 8, opacity: discard.isPending ? 0.5 : 1 }}>
             {discard.isPending ? 'Removing…' : 'Renew plan'}
           </button>
         )}
