@@ -89,7 +89,8 @@ function NeighbourSearch({ onPick, onHits }) {
     const lands = [...new Set((m.fields || []).map((f) => f.land).filter(Boolean))];
     const hit = [m.name, m.label, ...lands].some((x) => x && String(x).toLowerCase().includes(t));
     const at = hit ? landMiddle(m) : null;
-    return at ? { key: m.key, label: [m.name || m.label, ...lands.filter((l) => l !== m.name)].slice(0, 2).join(' · '), at } : null;
+    const first = m.name || m.label;   // 30 Dec: a member without a name is her land's name: not twice
+    return at ? { key: m.key, label: [first, ...lands.filter((l) => l !== first)].slice(0, 2).join(' · '), at } : null;
   }).filter(Boolean).slice(0, 6) : [];
   // 30 Dec: the card (lowered while the pin is the Save) rises by the matches' height to show them.
   // A tap in the field already lifts it (the matches' row keeps its room while the field is in use).
@@ -105,7 +106,7 @@ function NeighbourSearch({ onPick, onHits }) {
       </div>
       {/* 30 Dec: the matches' row keeps its room from the start (the room under the field showed only once tapped). */}
       {(
-        <div role="list" aria-label="Neighbours" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, minHeight: 32 }}>
+        <div role="list" aria-label="Neighbours" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, minHeight: 32, paddingBottom: found.length ? 12 : 0 /* 30 Dec: room under the chips */ }}>
           {found.map((f) => (
             <button key={f.key} type="button" role="listitem" onClick={() => { onPick({ ...f.at, at: Date.now() }); setQ(''); setFocused(false); }}
               style={{ height: 32, padding: '0 10px', borderRadius: 9999, border: 0, background: '#1F2733', color: '#F1F5F9',
