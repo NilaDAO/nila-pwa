@@ -243,7 +243,7 @@ export function ContactBookCard({ onShow, onScan }) {
       </div>
       <Err e={useKey.error} />
       {/* 30 Dec: the book's own error in the info bar (it showed '…' and hid why, on the leaders' phones). */}
-      {book.isError && !book.data && <InfoFooter tone="warn" text={`Contact book did not load: ${book.error?.message || 'no answer'}. Tap ↻ or open Settings again.`} onClose={() => book.refetch()} />}
+      {book.isError && !book.data && <InfoFooter tone="warn" text={`Contact book did not load: ${book.error?.message || 'no answer'}.`} onClose={() => book.refetch()} />}
       {ask && (
         <ConfirmCard title="Show the union key" ok="Show" onCancel={() => setAsk(false)} onOk={() => { setAsk(false); onShow(); }}
           warn="Anyone who scans this key can read every name in the contact book. Show it only to another leader of your union, face to face." />
