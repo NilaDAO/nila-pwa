@@ -79,7 +79,7 @@ export function landMiddle(m) {
 }
 
 /** The neighbour search (leaders only: the members list is on the leader's phone): her contact name or a land name. */
-function NeighbourSearch({ onPick }) {
+function NeighbourSearch({ onPick, onHits }) {
   const api = usePlanClient();
   const members = useUnionMembers(api);
   const [q, setQ] = useState('');
@@ -90,6 +90,8 @@ function NeighbourSearch({ onPick }) {
     const at = hit ? landMiddle(m) : null;
     return at ? { key: m.key, label: [m.name || m.label, ...lands.filter((l) => l !== m.name)].slice(0, 2).join(' · '), at } : null;
   }).filter(Boolean).slice(0, 6) : [];
+  // 30 Dec: the card (lowered while the pin is the Save) rises by the matches' height to show them.
+  useEffect(() => { onHits?.(found.length); }, [found.length]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!members.data?.length) return null;
   return (
     <>
@@ -135,6 +137,7 @@ export function PointsStep({ evm, onDone, forName, onBack, startAt = null, shape
   const [centre, setCentre] = useState(null);
   const [selected, setSelected] = useState(null);
   const [goTo, setGoTo] = useState(null);         // 30 Dec: the neighbour picked in the search
+  const [hits, setHits] = useState(0);
   const save = (v) => { setQ(v); write(evm, v); };
   const pan = !!q.pan;
   const n = q.points.length;
@@ -219,11 +222,6 @@ export function PointsStep({ evm, onDone, forName, onBack, startAt = null, shape
     save({ ...q, points: pts, finish: true }); setName(''); onDone();
   };
 
-  // 30 Dec: a neighbour picked before Choose on the map switches to it, starting at that land.
-  const nextTo = (at) => {
-    if (!pan) { save({ ...q, pan: true }); setMe({ lat: at.lat, lng: at.lng, acc: 0 }); }
-    setGoTo(at);
-  };
   const ready = pan ? !!centre : loc === 'on';           // she can save a point now
   // The info note explains the second point while a field waits for its name (executive decision 21 Oct; the text
   // is not on a board yet). Otherwise the R5 board's line.
@@ -247,7 +245,8 @@ export function PointsStep({ evm, onDone, forName, onBack, startAt = null, shape
   const ownTitle = `${pan ? 'Move' : 'Walk'} to your ${n === 0 ? 'first' : 'next'} field`;
   return (
     <MapFrame header={forName ? `Fields of ${forName}` : ownTitle /* own points: the step in the header row (14 Nov) */} onBack={onBack} map={q.points} me={pan || (unnamed && !second) ? null : me /* R7 (26 Oct): while the field is named, only the saved point; 2 Dec: her dot while she walks to the opposite edge */} start={me} shapes={shapes} pan={pinning /* no pin while the field is named, only for its opposite point */} onCenter={setCentre} info={info}
-      selected={selected} onSelect={setSelected} pinLabel={pinLabel} onPin={second ? secondPoint : saveHere} low={pinning} goTo={goTo} noBar={onMap && pinning}>
+      selected={selected} onSelect={setSelected} pinLabel={pinLabel} onPin={second ? secondPoint : saveHere} low={pinning} goTo={goTo} noBar={onMap && pinning}
+      headTop={forName && pan && !unnamed && !second ? <NeighbourSearch onPick={setGoTo} onHits={setHits} /> : null} lowKey={hits /* 30 Dec: Choose on the map only, in the strip the lowered card keeps */}>
       {forName
         ? <div style={cardTitle}>{n === 0 ? 'Walk with the member to their first field' : 'Walk to the center of the next field'}</div>
         : <div style={{ ...sheetText, textAlign: 'center' }}>Try to stand in the middle of your field.</div>}
@@ -296,7 +295,6 @@ export function PointsStep({ evm, onDone, forName, onBack, startAt = null, shape
         </div>
       )}
       {/* 30 Dec: Choose on the map, the leader's phone: move the map next to a neighbour's land. */}
-      {forName && !unnamed && !second && <NeighbourSearch onPick={nextTo} />}
       {error && <div role="alert" style={{ ...sheetText, color: C.coral, textAlign: 'center' }}>{error}</div>}
       {second && (
         <div role="status" style={{ ...sheetText, color: '#F1F5F9', textAlign: 'center' }}>{pan

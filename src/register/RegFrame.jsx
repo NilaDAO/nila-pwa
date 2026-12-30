@@ -226,7 +226,7 @@ export function MapStage({ header = 'Mint your land title', children }) {
 /** A step on the map screen: tells the stage what to show and renders its card (and an optional overlay). Outside a
  *  MapStage it brings its own stage. */
 export function MapFrame({ header, onBack, map = [], me = null, start = null, shapes = null, info = INFO_R5, overlay, pan = false, onCenter, selected = null, onSelect,
-  pinLabel = null, onPin, low, goTo = null, noBar = false, children }) {
+  pinLabel = null, onPin, low, goTo = null, noBar = false, headTop = null, lowKey, children }) {
   // pinLabel / onPin (14 Nov): a Save button on the pan pin; low: the step moves the card down (true) or up (false).
   const ctx = useContext(MapCtx);
   const key = JSON.stringify([header, map, me, start, shapes, info, pan, selected, pinLabel, goTo, noBar]);
@@ -235,7 +235,7 @@ export function MapFrame({ header, onBack, map = [], me = null, start = null, sh
   const card = (
     <>
       {/* header null: no title in the row, only Back (the leader's own points, 13 Nov) */}
-      <DragCard title={header === null ? null : (header || ctx?.header || 'Mint your land title')} onBack={onBack} low={low}>{children}</DragCard>
+      <DragCard title={header === null ? null : (header || ctx?.header || 'Mint your land title')} onBack={onBack} low={low} lowKey={lowKey} top={headTop}>{children}</DragCard>
       {overlay}
     </>
   );
@@ -246,25 +246,29 @@ export function MapFrame({ header, onBack, map = [], me = null, start = null, sh
 /** The map card with the standard drag line (map cards): drag down lowers the card — never off the screen, the top
  *  strip stays — and the info footer slides out (the reverse of its slide in); drag up or a tap on the line brings
  *  both back. Releasing snaps to the nearer end. */
-function DragCard({ title, onBack, low, children }) {
+function DragCard({ title, onBack, low, lowKey, top, children }) {
   // The stage is read here, inside its provider: a standalone MapFrame (in the shell) builds the card before its own
   // MapStage exists, so the info footer never heard the card go down (13 Nov).
   const ctx = useContext(MapCtx);
-  const { ref, style, handle } = useSheetDrag((v) => ctx?.setLowered(v), undefined, false, low);
+  const { ref, style, handle } = useSheetDrag((v) => ctx?.setLowered(v), undefined, false, low, lowKey);
   // The header is a row inside the card, as on every map card (28 Oct): Back, the title.
+  const row = (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+    {onBack ? <button type="button" aria-label="Back" onClick={onBack} style={{ width: 40, height: 40, borderRadius: 9999, background: '#1F2733', border: 0,
+      color: '#F1F5F9', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}><BackIcon color="#F1F5F9" /></button> : <span style={{ width: 40 }} />}
+    {title ? <h1 style={{ flexGrow: 1, margin: 0, textAlign: 'center', fontSize: 16, fontWeight: 700, lineHeight: 1.3 }}>{title}</h1>
+      : <span style={{ flexGrow: 1 }} />}
+    <span style={{ width: 40 }} />
+    </div>
+  );
   return (
     <div ref={ref} data-reg-card="" style={{ position: 'relative', zIndex: 4, ...style }}>
     <div className="nila-motion" style={{ animation: anim.drop, position: 'relative', margin: '0 8px', background: '#121212', borderRadius: 24,
       boxShadow: 'rgba(0,0,0,0.15) 0 12px 10px 0, rgba(0,0,0,0.06) 0 5px 12px 2px', padding: '10px 22px 18px',
       display: 'flex', flexDirection: 'column', gap: 14 }}>
       {handle}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        {onBack ? <button type="button" aria-label="Back" onClick={onBack} style={{ width: 40, height: 40, borderRadius: 9999, background: '#1F2733', border: 0,
-          color: '#F1F5F9', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}><BackIcon color="#F1F5F9" /></button> : <span style={{ width: 40 }} />}
-        {title ? <h1 style={{ flexGrow: 1, margin: 0, textAlign: 'center', fontSize: 16, fontWeight: 700, lineHeight: 1.3 }}>{title}</h1>
-          : <span style={{ flexGrow: 1 }} />}
-        <span style={{ width: 40 }} />
-      </div>
+      {/* top (30 Dec): under the header, in the strip a lowered card keeps on screen ([data-sheet-head]). */}
+      {top ? <div data-sheet-head="" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>{row}{top}</div> : row}
       {children}
     </div>
     </div>
