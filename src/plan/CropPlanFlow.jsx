@@ -16,6 +16,7 @@ import { useLandAgreements, planOnChain } from './chainAgreements';
 import { COWS, LAND_ROLE, mergedPlan, qkPlan, useAcceptPlan, useApprovePlan, useCropCatalogue, useCropChain, useCropPlan, useDiscardPlan, useExtendPlan, useLandTitles, usePlanClient, usePlanJob, useRevisePlan, useSubmitIntake } from './hooks';
 import { CheckRow, Choice, Notice, Primary, Section, Sheet, Steps, inr, muted } from './ui';
 import { Sheet as BaseSheet } from './ui';
+import { StyleSwitch } from '../leader/MapLegend';
 import { BasisDrawer, BasisList, Drawer, InfoButton } from './Drawer';
 import { useChangeUntil, useMintCropShares } from './mint';
 import { NoticeScreen, TxScreens } from '../stellar/TxStatus';
@@ -376,8 +377,10 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
   // The leader's own land opened from the member list (onExit) gets the same Back.
   const exit = forLand?.onClose || onExit;
   const book = useContactBook({ enabled: !!forLand?.account });   // the leader's book, only for a member's plan
-  const Sheet = useMemo(() => (forLand ? function MemberSheet(p) { return <BaseSheet {...p} onBack={p.onBack || exit} noSettings />; }
-    : exit ? function OwnSheet(p) { return <BaseSheet {...p} onBack={p.onBack || exit} />; } : BaseSheet), [!!forLand, !!exit]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 30 Dec: every crop plan map screen has the map style chip (Sat / Terrain) at the right end of its chip row.
+  const Sheet = useMemo(() => (forLand ? function MemberSheet(p) { return <BaseSheet toolsEnd={p.map ? <StyleSwitch /> : undefined} {...p} onBack={p.onBack || exit} noSettings />; }
+    : exit ? function OwnSheet(p) { return <BaseSheet toolsEnd={p.map ? <StyleSwitch /> : undefined} {...p} onBack={p.onBack || exit} />; }
+      : function PlanSheet(p) { return <BaseSheet toolsEnd={p.map ? <StyleSwitch /> : undefined} {...p} />; }), [!!forLand, !!exit]); // eslint-disable-line react-hooks/exhaustive-deps
   const s = useNilaSigner();
   const qc = useQueryClient();
   const unionInfo = useUnionInfo();
