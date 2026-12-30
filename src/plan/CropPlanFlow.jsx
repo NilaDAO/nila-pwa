@@ -521,6 +521,7 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
   const [rowKeys, setRowKeys] = useState([]);
   const [peg, setPeg] = useState(null);
   const [nowTab, setNowTab] = useState(null);   // 6 Dec: the tab of the 'on your land now' row; null = by what is set
+  const [nowFind, setNowFind] = useState(null);   // 30 Dec: the same search on the 'on your land now' row
   const [rowFind, setRowFind] = useState(null);   // 28 Dec: the crop search (null: the tabs; text: the whole list, narrowed)
   const [rowTab, setRowTab] = useState('crops');   // 20 Nov: the year row's chips: crops or manures; 5 Dec: plus vegetables, greens, flowers   // 19 Nov: a manure chip tapped, waiting for the crop on the row it goes before
   const [rowNote, setRowNote] = useState();
@@ -1019,7 +1020,12 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
     const same = picked.length > 0 && picked.every((r) => growing[r] === growing[picked[0]]) ? growing[picked[0]] : undefined;
     // 6 Dec: one tab at a time; it opens on the tab of what is set (a land cover, or the crop's group), else Crops.
     const tab = nowTab || (covered ? 'covers' : tabOf(cropList.find((c) => c.key === same)));
-    const row = tab === 'covers' ? COVERS : [...mine, ...rest].filter((c) => tabOf(c) === tab);
+    // 30 Dec: the search (as the year row's, 28 Dec): the whole list with the land covers, by either language's name.
+    const nq = (nowFind || '').trim().toLowerCase();
+    const row = nowFind !== null
+      ? [...mine, ...rest, ...COVERS].filter((c) => !nq || [c.name, ...localNames(c.key)].some((x) => String(x || '').toLowerCase().includes(nq)))
+      : tab === 'covers' ? COVERS : [...mine, ...rest].filter((c) => tabOf(c) === tab);
+    const nowNoMatch = nowFind !== null && !!nq && !row.length;
     const joined = picked.length === 1 && groupOf(picked[0]).length > 1;
     const title = picked.length === 1 ? areaName(picked[0]) : `${picked.length} areas selected`;
     return (
@@ -1056,7 +1062,25 @@ export default function CropPlanFlow({ forLand, self = false, onExit } = {}) {
         ) : picked.length ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <h1 style={{ fontSize: 16, fontWeight: 700, textAlign: 'center', margin: 0 }}>{title}</h1>
-            <Segmented label="Crop groups" width="scroll" value={tab} onChange={setNowTab} options={NOW_TABS} />
+            {nowFind === null ? (
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <Segmented label="Crop groups" width="scroll" value={tab} onChange={setNowTab} options={NOW_TABS} />
+                </div>
+                <button type="button" aria-label="Search crops" onClick={() => setNowFind('')} style={{ width: 44, height: 44, flexShrink: 0, borderRadius: 12,
+                  border: 0, background: C.raised, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+                  <SearchIcon color={C.text} />
+                </button>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', gap: 8 }}>
+                <input type="search" autoFocus value={nowFind} onChange={(e) => setNowFind(e.target.value)} placeholder="Search crops" aria-label="Search crops"
+                  style={{ height: 44, flexGrow: 1, minWidth: 0, borderRadius: 12, border: 0, background: C.raised, color: C.text, fontFamily: FONT, fontSize: 16,
+                    padding: '0 14px', outline: 'none', boxSizing: 'border-box' }} />
+                <ClearButton label="Close the search" onClick={() => setNowFind(null)} />
+              </div>
+            )}
+            {nowNoMatch && <InfoFooter tone="warn" text="No crop found" onClose={() => setNowFind('')} />}
             {/* One row of cards, as the border shapes (17 Nov): a tap sets it for every area selected. */}
             <div role="group" aria-label="What is here now" style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4 }}>
               {row.map((c) => (
