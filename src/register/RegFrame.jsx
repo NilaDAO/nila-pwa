@@ -251,7 +251,15 @@ function DragCard({ title, onBack, low, lowKey, top, children }) {
   // The stage is read here, inside its provider: a standalone MapFrame (in the shell) builds the card before its own
   // MapStage exists, so the info footer never heard the card go down (13 Nov).
   const ctx = useContext(MapCtx);
-  const { ref, style, handle } = useSheetDrag((v) => ctx?.setLowered(v), undefined, false, low, lowKey);
+  // 30 Dec: a lowered card measures its rest again a moment later: the step hides the tab bar in the same turn
+  // (noBar), and the first measure still stopped above the bar, leaving the card's next button half on screen.
+  const [again, setAgain] = useState(0);
+  useEffect(() => {
+    if (!low) return undefined;
+    const t = setTimeout(() => setAgain((x) => x + 1), 80);
+    return () => clearTimeout(t);
+  }, [low, lowKey]);
+  const { ref, style, handle } = useSheetDrag((v) => ctx?.setLowered(v), undefined, false, low, `${lowKey}:${again}`);
   // The header is a row inside the card, as on every map card (28 Oct): Back, the title.
   const row = (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
