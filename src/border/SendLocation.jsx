@@ -3,7 +3,7 @@
 // R5–R7 → R8 → R9 → R13 → R10 → R14). Points wait on the phone (R7, per account) until registration ends; then they
 // are sent with her union (R9) and the node draws the shapes for a leader to check (L2a–L4). R14 waits for the mint.
 // The boards ask a field name per point (R6, R7), no farm name: the title's name is given by the leader at L4.
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { C, FONT, R } from '../shell/tokens';
 import { UNION_START } from '../shell/MapStage';
 import { useUnionOffice } from '../union/office';
@@ -138,6 +138,14 @@ export function PointsStep({ evm, onDone, forName, onBack, startAt = null, shape
   const [selected, setSelected] = useState(null);
   const [goTo, setGoTo] = useState(null);         // 30 Dec: the neighbour picked in the search
   const [hits, setHits] = useState(0);
+  // 30 Dec: the leader's phone shows the union's properties with their names on this map (the members list it keeps).
+  const planApi = usePlanClient();
+  const members = useUnionMembers(forName ? planApi : null);
+  const lands = useMemo(() => (members.data || []).flatMap((m) => {
+    const geos = [...(m.fields || []).map((f) => f.geometry), ...(m.outlines || []), ...(m.places || []).map((p) => p.geometry)].filter(Boolean);
+    const at = geos.length ? landMiddle(m) : null;
+    return geos.map((geometry, i) => ({ geometry, label: i === 0 ? m.label : null, at }));
+  }), [members.data]);
   const save = (v) => { setQ(v); write(evm, v); };
   const pan = !!q.pan;
   const n = q.points.length;
@@ -246,6 +254,7 @@ export function PointsStep({ evm, onDone, forName, onBack, startAt = null, shape
   return (
     <MapFrame header={forName ? `Fields of ${forName}` : ownTitle /* own points: the step in the header row (14 Nov) */} onBack={onBack} map={q.points} me={pan || (unnamed && !second) ? null : me /* R7 (26 Oct): while the field is named, only the saved point; 2 Dec: her dot while she walks to the opposite edge */} start={me} shapes={shapes} pan={pinning /* no pin while the field is named, only for its opposite point */} onCenter={setCentre} info={info}
       selected={selected} onSelect={setSelected} pinLabel={pinLabel} onPin={second ? secondPoint : saveHere} low={pinning} goTo={goTo} noBar={onMap && pinning}
+      lands={forName ? lands : null}
       headTop={forName && pan && !unnamed && !second ? <NeighbourSearch onPick={setGoTo} onHits={setHits} /> : null} lowKey={hits /* 30 Dec: Choose on the map only, in the strip the lowered card keeps */}>
       {forName
         ? <div style={cardTitle}>{n === 0 ? 'Walk with the member to their first field' : 'Walk to the center of the next field'}</div>
