@@ -192,6 +192,8 @@ export function MapStage({ header = 'Mint your land title', children }) {
   // Inside the app's shell (a leader's own points, + Add a point): the card clears the tab bar itself.
   const inShell = !!useStage();
   useShellLook({ flush: true }, inShell);
+  // 30 Dec: the step hid the tab bar (noBar: the pin is the Save): no room kept for it under the info footer.
+  const bar = inShell && !view.noBar;
   return (
     <MapCtx.Provider value={ctx}>
       <div style={{ minHeight: '100dvh', boxSizing: 'border-box', background: '#4a6632', display: 'flex', flexDirection: 'column',
@@ -206,8 +208,8 @@ export function MapStage({ header = 'Mint your land title', children }) {
         {children}
         <div style={{ height: 28 }} />
         {view.info && (
-          <div style={{ transform: lowered ? `translateY(calc(110% + ${inShell ? TAB_BAR_HEIGHT : 0}px))` : 'translateY(0)', /* in the shell: also past the tab bar (13 Nov) */
-            transition: `transform 450ms ${EASE}`, marginBottom: inShell ? -32 : 0 /* 11 Dec: reaches under the tab bar's rounded top */ }}>
+          <div style={{ transform: lowered ? `translateY(calc(110% + ${bar ? TAB_BAR_HEIGHT : 0}px))` : 'translateY(0)', /* in the shell: also past the tab bar (13 Nov) */
+            transition: `transform 450ms ${EASE}`, marginBottom: bar ? -32 : 0 /* 11 Dec: reaches under the tab bar's rounded top */ }}>
           <div className="nila-motion" style={{ animation: anim.swap, position: 'relative', margin: '16px 8px 0 8px', background: '#121212',
             padding: '14px 16px 30px', display: 'flex', gap: 12, alignItems: 'flex-start', borderTopLeftRadius: 24, borderTopRightRadius: 24 }}>
             <div style={{ width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><InfoIcon /></div>
@@ -215,7 +217,7 @@ export function MapStage({ header = 'Mint your land title', children }) {
           </div>
           </div>
         )}
-        {inShell && <div style={{ height: TAB_BAR_HEIGHT }} />}
+        {bar && <div style={{ height: TAB_BAR_HEIGHT }} />}
       </div>
     </MapCtx.Provider>
   );
@@ -224,11 +226,11 @@ export function MapStage({ header = 'Mint your land title', children }) {
 /** A step on the map screen: tells the stage what to show and renders its card (and an optional overlay). Outside a
  *  MapStage it brings its own stage. */
 export function MapFrame({ header, onBack, map = [], me = null, start = null, shapes = null, info = INFO_R5, overlay, pan = false, onCenter, selected = null, onSelect,
-  pinLabel = null, onPin, low, goTo = null, children }) {
+  pinLabel = null, onPin, low, goTo = null, noBar = false, children }) {
   // pinLabel / onPin (14 Nov): a Save button on the pan pin; low: the step moves the card down (true) or up (false).
   const ctx = useContext(MapCtx);
-  const key = JSON.stringify([header, map, me, start, shapes, info, pan, selected, pinLabel, goTo]);
-  useEffect(() => { if (ctx) ctx.setView({ header, map, me, start, shapes, info, pan, selected, pinLabel, goTo }); }, [ctx, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const key = JSON.stringify([header, map, me, start, shapes, info, pan, selected, pinLabel, goTo, noBar]);
+  useEffect(() => { if (ctx) ctx.setView({ header, map, me, start, shapes, info, pan, selected, pinLabel, goTo, noBar }); }, [ctx, key]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (ctx) { ctx.centre.current = onCenter; ctx.select.current = onSelect; ctx.pin.current = onPin; } }, [ctx, onCenter, onSelect, onPin]);
   const card = (
     <>
@@ -238,7 +240,7 @@ export function MapFrame({ header, onBack, map = [], me = null, start = null, sh
     </>
   );
   if (ctx) return card;
-  return <MapStage header={header}><StandaloneView view={{ header, map, me, start, shapes, info, pan, selected, pinLabel, goTo }} onCenter={onCenter} onSelect={onSelect} onPin={onPin}>{card}</StandaloneView></MapStage>;
+  return <MapStage header={header}><StandaloneView view={{ header, map, me, start, shapes, info, pan, selected, pinLabel, goTo, noBar }} onCenter={onCenter} onSelect={onSelect} onPin={onPin}>{card}</StandaloneView></MapStage>;
 }
 
 /** The map card with the standard drag line (map cards): drag down lowers the card — never off the screen, the top

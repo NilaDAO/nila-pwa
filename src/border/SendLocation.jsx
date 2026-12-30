@@ -219,6 +219,11 @@ export function PointsStep({ evm, onDone, forName, onBack, startAt = null, shape
     save({ ...q, points: pts, finish: true }); setName(''); onDone();
   };
 
+  // 30 Dec: a neighbour picked before Choose on the map switches to it, starting at that land.
+  const nextTo = (at) => {
+    if (!pan) { save({ ...q, pan: true }); setMe({ lat: at.lat, lng: at.lng, acc: 0 }); }
+    setGoTo(at);
+  };
   const ready = pan ? !!centre : loc === 'on';           // she can save a point now
   // The info note explains the second point while a field waits for its name (executive decision 21 Oct; the text
   // is not on a board yet). Otherwise the R5 board's line.
@@ -242,7 +247,7 @@ export function PointsStep({ evm, onDone, forName, onBack, startAt = null, shape
   const ownTitle = `${pan ? 'Move' : 'Walk'} to your ${n === 0 ? 'first' : 'next'} field`;
   return (
     <MapFrame header={forName ? `Fields of ${forName}` : ownTitle /* own points: the step in the header row (14 Nov) */} onBack={onBack} map={q.points} me={pan || (unnamed && !second) ? null : me /* R7 (26 Oct): while the field is named, only the saved point; 2 Dec: her dot while she walks to the opposite edge */} start={me} shapes={shapes} pan={pinning /* no pin while the field is named, only for its opposite point */} onCenter={setCentre} info={info}
-      selected={selected} onSelect={setSelected} pinLabel={pinLabel} onPin={second ? secondPoint : saveHere} low={pinning} goTo={goTo}>
+      selected={selected} onSelect={setSelected} pinLabel={pinLabel} onPin={second ? secondPoint : saveHere} low={pinning} goTo={goTo} noBar={onMap && pinning}>
       {forName
         ? <div style={cardTitle}>{n === 0 ? 'Walk with the member to their first field' : 'Walk to the center of the next field'}</div>
         : <div style={{ ...sheetText, textAlign: 'center' }}>Try to stand in the middle of your field.</div>}
@@ -291,7 +296,7 @@ export function PointsStep({ evm, onDone, forName, onBack, startAt = null, shape
         </div>
       )}
       {/* 30 Dec: Choose on the map, the leader's phone: move the map next to a neighbour's land. */}
-      {forName && pan && !unnamed && !second && <NeighbourSearch onPick={setGoTo} />}
+      {forName && !unnamed && !second && <NeighbourSearch onPick={nextTo} />}
       {error && <div role="alert" style={{ ...sheetText, color: C.coral, textAlign: 'center' }}>{error}</div>}
       {second && (
         <div role="status" style={{ ...sheetText, color: '#F1F5F9', textAlign: 'center' }}>{pan
