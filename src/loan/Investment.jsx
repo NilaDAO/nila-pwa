@@ -14,6 +14,8 @@ import { useQuery } from '@tanstack/react-query';
 import QRCode from 'qrcode';
 import { useNilaSigner } from '../wallet/signer';
 import { useInvestment, useStellarConfig } from '../stellar/hooks';
+import { usePlanClient } from '../plan/hooks';
+import { useUnionBook } from '../leader/hooks';
 import { readContract, sv } from '../stellar/soroban';
 import { TxScreens, useSorobanTx } from '../stellar/TxStatus';
 import { Primary, inr } from '../plan/ui';
@@ -67,6 +69,11 @@ export default function Investment({ onBack, leader, onPhotoCount }) {
   const inv = useInvestment(s?.stellarAddress);
   const market = useQuery({ queryKey: ['stellar', 'fund', cfg?.union], enabled: !!cfg,
     queryFn: () => readContract(cfg, 'fund_core', 'get_junior_market', [sv.address(cfg.union)]) });
+  // 30 Dec: earnings pending, live as on the cash board: the open loans' interest so far less the union's fees, her
+  // part of the junior pool by shares. The loan list is the node's leaders-only list, so a member without the leader
+  // role sees no line (her Earned moves at each repayment).
+  const planApi = usePlanClient();
+  const book = useUnionBook(leader ? planApi : null);
   const tx = useSorobanTx();
   const [bring, setBring] = useState(1000);
   const [out, setOut] = useState(100);
@@ -106,6 +113,10 @@ export default function Investment({ onBack, leader, onPhotoCount }) {
   const canClaim = BigInt(p?.claimable_shares ?? 0) > 0n || (pending && claimAt <= now);
   const helped = assisted() && !leader;
   const index = BigInt(market.data?.index ?? 0);
+  const totalShares = BigInt(market.data?.total_shares ?? 0);
+  const myShares = index > 0n ? (BigInt(p.invested) * RAY) / index + BigInt(p.pending_shares ?? 0) + BigInt(p.claimable_shares ?? 0) : 0n;
+  const earning = book.data && totalShares > 0n
+    ? Math.max(0, book.data.interestPending - book.data.earningsPending) * (Number((myShares * 1_000_000n) / totalShares) / 1e6) : null;
   const toCollect = n(((BigInt(p?.claimable_shares ?? 0) + (claimAt && claimAt <= now ? BigInt(p?.pending_shares ?? 0) : 0n)) * index) / RAY);
   // A withdrawal on its way or ready opens on Withdraw; otherwise Invest.
   const mode = pick ?? (pending || canClaim ? 'withdraw' : 'invest');
@@ -138,6 +149,7 @@ export default function Investment({ onBack, leader, onPhotoCount }) {
           </span>
         </div>
         <KV k="Earned" v={`${n(p.earned) < 10 ? n(p.earned).toFixed(2) : fmt(n(p.earned))} nIN`} color={C.accent} />
+        {earning !== null && <KV k="Earnings pending" v={`+ ${earning < 10 ? earning.toFixed(2) : fmt(earning)} nIN`} color={C.accent} />}
         <KV k="Locked · what you owe" v={`${fmt(n(p.locked))} nIN`} />
       </Card>
 
