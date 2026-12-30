@@ -234,6 +234,9 @@ export function PointsStep({ evm, onDone, forName, onBack, startAt = null, shape
     save({ ...q, points: pts, finish: true }); setName(''); onDone();
   };
 
+  // 30 Dec: on Choose on the map the step's line and the neighbour search sit in the strip a lowered card keeps.
+  const searching = !!forName && pan && !unnamed && !second;
+  const stepLine = n === 0 ? 'Walk with the member to their first field' : 'Walk to the center of the next field';
   const ready = pan ? !!centre : loc === 'on';           // she can save a point now
   // The info note explains the second point while a field waits for its name (executive decision 21 Oct; the text
   // is not on a board yet). Otherwise the R5 board's line.
@@ -259,9 +262,9 @@ export function PointsStep({ evm, onDone, forName, onBack, startAt = null, shape
     <MapFrame header={forName ? `Fields of ${forName}` : ownTitle /* own points: the step in the header row (14 Nov) */} onBack={onBack} map={q.points} me={pan || (unnamed && !second) ? null : me /* R7 (26 Oct): while the field is named, only the saved point; 2 Dec: her dot while she walks to the opposite edge */} start={me} shapes={shapes} pan={pinning /* no pin while the field is named, only for its opposite point */} onCenter={setCentre} info={info}
       selected={selected} onSelect={setSelected} pinLabel={pinLabel} onPin={second ? secondPoint : saveHere} low={pinning} goTo={goTo} noBar={onMap && pinning}
       lands={forName ? lands : null}
-      headTop={forName && pan && !unnamed && !second ? <NeighbourSearch onPick={setGoTo} onHits={setHits} /> : null} lowKey={hits /* 30 Dec: Choose on the map only, in the strip the lowered card keeps */}>
+      headTop={searching ? <><div style={cardTitle}>{stepLine}</div><NeighbourSearch onPick={setGoTo} onHits={setHits} /></> : null} lowKey={hits /* 30 Dec: Choose on the map only, in the strip the lowered card keeps */}>
       {forName
-        ? <div style={cardTitle}>{n === 0 ? 'Walk with the member to their first field' : 'Walk to the center of the next field'}</div>
+        ? (!searching && <div style={cardTitle}>{stepLine}</div>)
         : <div style={{ ...sheetText, textAlign: 'center' }}>Try to stand in the middle of your field.</div>}
       {!online && (
         <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', ...sheetText }}>
