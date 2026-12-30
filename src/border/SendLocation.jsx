@@ -103,7 +103,8 @@ function NeighbourSearch({ onPick, onHits }) {
           style={{ ...fieldInput, flex: 1 }} />
         {q && <ClearButton label="Clear the search" onClick={() => { setQ(''); setFocused(false); }} />}
       </div>
-      {(focused || found.length > 0) && (
+      {/* 30 Dec: the matches' row keeps its room from the start (the room under the field showed only once tapped). */}
+      {(
         <div role="list" aria-label="Neighbours" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, minHeight: 32 }}>
           {found.map((f) => (
             <button key={f.key} type="button" role="listitem" onClick={() => { onPick({ ...f.at, at: Date.now() }); setQ(''); setFocused(false); }}
