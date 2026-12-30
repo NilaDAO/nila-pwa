@@ -5,6 +5,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 const EASE = 'cubic-bezier(0.2,0.8,0.2,1)';
 const KEEP = 72;   // px of the card that stay on screen when lowered
+// 30 Dec: the card's offset as drawn now (mid-slide it is not yet the target offset), so a measure taken during the
+// slide still finds the card's resting top.
+const drawnOff = (el) => { try { return new DOMMatrixReadOnly(getComputedStyle(el).transform).m42 || 0; } catch { return 0; } };
 
 // The bottom bar is the map's navigation while the card is down (24 Oct): a tab tapped with the card lowered opens
 // the next screen lowered too, so only the map's filter and focus change.
@@ -29,7 +32,7 @@ export default function useSheetDrag(onLowered, resetKey, startLow, want, wantKe
   const maxOff = () => {
     const el = ref.current;
     if (!el) return 0;
-    const top = el.getBoundingClientRect().top - offRef.current;      // the card's top when not lowered
+    const top = el.getBoundingClientRect().top - drawnOff(el);      // the card's top when not lowered
     // With a bottom tab bar (the app's map screens) the card stops above it; without one (R5–R8), above the screen's
     // bottom edge (executive decision 21 Oct).
     const nav = document.querySelector('nav[aria-label="Main"]');
@@ -48,7 +51,7 @@ export default function useSheetDrag(onLowered, resetKey, startLow, want, wantKe
   const midOff = () => {
     const el = ref.current;
     if (!el) return null;
-    const top = el.getBoundingClientRect().top - offRef.current;
+    const top = el.getBoundingClientRect().top - drawnOff(el);
     const m = Math.round(window.innerHeight * 0.5 - top);
     return m > 60 && m < maxOff() - 60 ? m : null;
   };
