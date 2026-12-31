@@ -6,7 +6,7 @@ import { deployerOf, signerVal, unionEntry, upgradeEntry } from './account';
 import { ethers } from 'ethers';
 import { buildAccount, buildNinTrustline, getAccount, getStellarConfig, keptStellarConfig, linkMessage, submitAccount, submitNinTrustline } from './api';
 import { qk } from './keys';
-import { invokeContract, isDeployed, readContract, sv } from './soroban';
+import { invokeContract, isDeployed, readContract, readTitles, sv } from './soroban';
 import { isDue, parseMove, waitsFor } from './move';
 
 export function useStellarConfig() {
@@ -307,7 +307,7 @@ export function useStellarTitles(signer) {
       return loadTitles({
         account: signer.stellarAddress,
         indexer: cfg ? indexerUrl(cfg) : '',
-        readTitle: (id) => readContract(cfg, 'land_title', 'title', [sv.u64(id)]),
+        readTitles: (ids) => readTitles(cfg, ids),
         fromNode: async () => (await signedCall(signer)('GET', '/stellar/titles'))?.titles || [],
       });
     },

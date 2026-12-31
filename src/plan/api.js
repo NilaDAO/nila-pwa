@@ -88,6 +88,12 @@ export function planClient(signer) {
     latest: (landId) => call('GET', `/plan/land/${landId}`),
     // Extend, not update (25 Oct): the land's approved plans in order, a waiting extension, the cycles to add.
     chain: (landId) => call('GET', `/plan/land/${landId}/chain`),
+    // 22 Dec: water sources, soil tests and trees the leader records for a land (into its field record at the next save).
+    ground: (landId) => call('GET', `/plan/land/${landId}/ground`),
+    addGround: (landId, kind, entry) => call('POST', `/plan/land/${landId}/ground`, { kind, entry }),
+    groundPhoto: (landId, kind, image, contentType = 'image/jpeg') => call('POST', `/plan/land/${landId}/ground/photo`, { kind, image, content_type: contentType }),
+    groundNear: (landId, lat, lng, km, everyone, kind) => call('GET', `/plan/land/${landId}/ground/near?lat=${lat.toFixed(5)}&lng=${lng.toFixed(5)}${km ? `&km=${km}` : ''}${everyone ? '&everyone=true' : ''}${kind ? `&kind=${kind}` : ''}`),
+    canopy: (landId, outlines) => call('POST', `/plan/land/${landId}/canopy`, { outlines }),
     extend: (planId) => call('POST', `/plan/${planId}/extend`, {}),
     plan: (planId) => call('GET', `/plan/${planId}`),
     // conditions (16 Nov): the ids of an edited plan's conditions the user ticked; the node refuses the accept without all.
@@ -124,14 +130,24 @@ export function planClient(signer) {
 }
 
 /** H1 (25 Oct): each crop's Polygon family and the union's standing batch for it (public, kept an hour on the node). */
+// 18 Dec: both are public reference data; a copy ships with the app (written by the release script) and is used when
+// the node does not answer.
+async function nodeOrShipped(path, file) {
+  try {
+    const r = await fetch(`${API}${path}`);
+    if (r.ok) return r.json();
+    throw new Error(`${path} ${r.status}`);
+  } catch (e) {
+    const s = await fetch(`${process.env.PUBLIC_URL || ''}/${file}`, { cache: 'no-cache' }).catch(() => null);
+    if (s?.ok && /json/.test(s.headers.get('content-type') || '')) return s.json();
+    throw e;
+  }
+}
+
 export async function getCropBatches() {
-  const r = await fetch(`${API}/plan/batches`);
-  if (!r.ok) throw new Error(`batches ${r.status}`);
-  return r.json();
+  return nodeOrShipped('/plan/batches', 'plan-batches.json');
 }
 
 export async function getCatalogue() {
-  const r = await fetch(`${API}/plan/catalogue`);
-  if (!r.ok) throw new Error(`catalogue ${r.status}`);
-  return withEnglish(await r.json());   // 6 Dec: standard English names (cropNames.jsx)
+  return withEnglish(await nodeOrShipped('/plan/catalogue', 'plan-catalogue.json'));   // 6 Dec: standard English names (cropNames.jsx)
 }

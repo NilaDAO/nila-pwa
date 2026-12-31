@@ -2,11 +2,13 @@
 // satellite basemap, each labelled ("Area n", or what grows there in the season shown). Leaflet and the
 // Esri World Imagery tiles, loaded at runtime as the app's record viewer already does (no new dependency).
 import { useContext, useEffect, useRef, useState } from 'react';
-import { C } from '../shell/tokens';
+import { C, FONT } from '../shell/tokens';
 import { LabelsCtx } from '../shell/stageCtx';
 import { areasOf, recordOutline } from './record';
 import SharedGoogleMap from '../shell/SharedGoogleMap';
 import { useFieldMapLoaded } from '../register/FieldMap';
+import { LAND_USE_MAX_ZOOM, LAND_USE_MIN_ZOOM, LAND_USE_OPACITY, landUseTile } from './landUse';
+import { landUseLayer, landUseTapText } from './landUseLayer';
 
 // Pinned 1.9.4 with Subresource Integrity (Leaflet's published hashes): unpkg cannot change the code.
 const CSS = { href: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', integrity: 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=' };
@@ -68,6 +70,11 @@ export default function AreaMap(props) {
 }
 
 // Every map can be zoomed and panned with one finger or the wheel (22 Oct, G1); a tap on an area still picks it.
+const PIN_ICON = {   // 22 Dec: filled white glyphs
+  water: '<path fill="#fff" d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
+  tree: '<path fill="#fff" d="M8 19a4 4 0 0 1-2.24-7.32A3.5 3.5 0 0 1 9 6.03V6a3 3 0 1 1 6 0v.04a3.5 3.5 0 0 1 3.24 5.65A4 4 0 0 1 16 19Z"/><path d="M12 19v3"/>',
+  soil: '<path fill="#fff" d="M10 2v7.5a2 2 0 0 1-.2.9L4.7 20.5a1 1 0 0 0 .9 1.5h12.8a1 1 0 0 0 .9-1.5l-5.1-10.1a2 2 0 0 1-.2-.9V2"/><path d="M8.5 2h7"/>',
+};
 const G_OPTIONS = { mapTypeId: 'satellite', disableDefaultUI: true, gestureHandling: 'greedy', keyboardShortcuts: false, clickableIcons: false,
   maxZoom: 20, tilt: 0, mapId: '81119d6581b9e7e7a739d081', isFractionalZoomEnabled: true };   // 3 Dec: the map ID with the plain style (Terrain)
 
@@ -234,14 +241,29 @@ function flyTo(m, view) {
 /** center ({ lat, lng }): where the map looks when there is no record to draw (26 Oct: a leader's filter with nothing
  *  in it shows the union's land, never a black screen). */
 // focus (17 Nov): several areas shown at once (a tapped job tile's areas): they stand out, the others fade, the map fits them.
-function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, focus = null, onSelect, fitBottom, fitSide = 40, center, zoom = 14, chipsOff = false, fitTo = null, closer = 0, plain: plainProp, labelZoom = 0, fly = false }) {
+function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, focus = null, onSelect, fitBottom, fitSide = 40, center, zoom = 14, chipsOff = false, fitTo = null, closer = 0, plain: plainProp, labelZoom = 0, fly = false, landUse = null, onLand, onPoint, point = null, pins = null, onPin, pointIcon = null }) {
   // 3 Dec: the style is one choice for the whole stage (MapStage, kept on the phone); a map may still set plain itself.
   const stageStyle = useContext(LabelsCtx).style;
   const plain = plainProp ?? stageStyle === 'terrain';
   const map = useRef(null);
   const drawn = useRef([]);
+  // landUse (21 Dec): NRSC's land-use tiles of these classes (a CQL filter, landUse.js) over the base map.
+  const overlay = useRef(null);
+  const dropOverlay = () => {
+    const o = overlay.current; overlay.current = null;
+    if (o) o.layer.setMap(null);
+  };
+  // 21 Dec: one sheet at the opacity holding the tiles (landUseLayer.js): as a map type, a zoom stacked the old zoom's
+  // tiles under the new ones and the 40 % layers added up to nearly solid.
+  const putOverlay = (m, g) => {
+    if (overlay.current?.map === m && overlay.current.cql === landUse) return;
+    dropOverlay();
+    if (!landUse) return;
+    overlay.current = { map: m, layer: landUseLayer(g, m, landUse, onLand), cql: landUse };
+  };
   const lastBox = useRef(null);
   const fitted = useRef(null);
+  const tapPoint = useRef(null);
   // labelZoom (3 Dec, the union maps): the name chips only from this zoom in; zoomed out they blur into one another.
   const chips = useRef([]);
   const chipZoom = useRef(labelZoom);
@@ -261,6 +283,7 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
     // 4 Dec: the plain road map (the map ID's style drawn flat); the terrain type added Google's hill shading.
     const type = plain ? 'roadmap' : 'satellite';
     if (m.getMapTypeId() !== type) m.setMapTypeId(type);
+    putOverlay(m, g);
     drawn.current.forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; });
     drawn.current = [];
     if (!record) {
@@ -268,8 +291,32 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
       if (key && fitted.current !== key) { fitted.current = key; m.setCenter(center); m.setZoom(zoom); }
       return;
     }
+    // onPoint (22 Dec, Resources): a tap anywhere sets a point (the areas let the tap through); point: its marker.
+    if (tapPoint.current) tapPoint.current.remove();
+    tapPoint.current = onPoint ? m.addListener('click', (e) => e.latLng && onPoint({ lat: e.latLng.lat(), lng: e.latLng.lng() })) : null;
+    // point (22 Dec): the tapped point; pointIcon its kind's icon (a drop, a tree, a flask), one colour, no badge.
+    const glyph = (icon, size) => {
+      const el = document.createElement('div');
+      el.style.cssText = `width:${size}px;height:${size}px;transform:translateY(50%);filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))`;
+      el.innerHTML = `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${PIN_ICON[icon] || '<circle cx="12" cy="12" r="5" fill="#fff"/>'}</svg>`;
+      return el;
+    };
+    const pointMarker = () => {
+      if (!point || !g.marker?.AdvancedMarkerElement) return;
+      drawn.current.push(new g.marker.AdvancedMarkerElement({ map: m, position: point, content: glyph(pointIcon, 30), zIndex: 20 }));
+    };
+    // pins (22 Dec, Resources): saved water sources, trees and tests as dots; a tap calls onPin(key).
+    (pins || []).forEach((p) => {
+      if (!g.marker?.AdvancedMarkerElement) return;
+      const dot = glyph(p.icon, p.size || 24);
+      dot.style.cursor = onPin ? 'pointer' : 'default';
+      const mk = new g.marker.AdvancedMarkerElement({ map: m, position: { lat: p.lat, lng: p.lng }, content: dot, zIndex: 8, title: p.title || '', gmpClickable: !!onPin });
+      if (onPin) mk.addListener('click', () => onPin(p.key));
+      drawn.current.push(mk);
+    });
+    pointMarker();
     const bounds = new g.LatLngBounds();
-    const pick = onSelect ? (z) => () => onSelect(selected === z ? null : z) : null;
+    const pick = onSelect && !onPoint ? (z) => () => onSelect(selected === z ? null : z) : null;
     const all = areasOf(record);
     const labOf = (z, i) => (labels[z.zone_id] && !labels[z.zone_id].join ? labels[z.zone_id] : { text: z.name || `Area ${i + 1}` });
     const rootOf = (z) => joinRoot(labels, z.zone_id);
@@ -401,25 +448,25 @@ function GoogleAreaMap({ record, labels = {}, height = 220, selected = null, foc
       }
     }
   };
-  useEffect(draw, [record, labels, selected, focus, onSelect, height, fitBottom, center, zoom, chipsOff, fitTo, closer, plain, labelZoom]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(draw, [record, labels, selected, focus, onSelect, height, fitBottom, center, zoom, chipsOff, fitTo, closer, plain, labelZoom, landUse, onPoint, point, pins, onPin, pointIcon]); // eslint-disable-line react-hooks/exhaustive-deps
   // 3 Dec: a tap asking for labels while zoomed out past labelZoom zooms in to it, so the labels appear.
   const { shown } = useContext(LabelsCtx);
   useEffect(() => {
     const m = map.current;
     if (shown && labelZoom && m && m.getZoom() < labelZoom) m.setZoom(labelZoom);
   }, [shown]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => { drawn.current.forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; }); }, []);
+  useEffect(() => () => { drawn.current.forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; }); dropOverlay(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div style={{ height, width: '100%', background: '#25361f' }} aria-label="Map of your areas">
       <SharedGoogleMap style={{ height: '100%', width: '100%' }} options={G_OPTIONS} listeners={{ zoom_changed: showChips }}
         onLoad={(m) => { map.current = m; m.setZoom(17); m.setCenter({ lat: 11.878671, lng: 78.964561 }); draw(); }}
         onResume={(m) => { map.current = m; draw(); }}
-        onPark={() => { drawn.current.forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; }); drawn.current = []; map.current = null; }} />
+        onPark={() => { drawn.current.forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; }); drawn.current = []; dropOverlay(); if (tapPoint.current) tapPoint.current.remove(); tapPoint.current = null; map.current = null; }} />
     </div>
   );
 }
 
-function LeafletAreaMap({ record, labels = {}, height = 220, selected = null, focus = null, onSelect, fitBottom, center, zoom = 14, chipsOff = false }) {
+function LeafletAreaMap({ record, labels = {}, height = 220, selected = null, focus = null, onSelect, fitBottom, center, zoom = 14, chipsOff = false, landUse = null, onLand }) {
   const box = useRef();
   const ready = useLeaflet();
   useEffect(() => {
@@ -428,6 +475,13 @@ function LeafletAreaMap({ record, labels = {}, height = 220, selected = null, fo
     const map = L.map(box.current, { zoomControl: false });
     map.attributionControl.setPrefix(false);
     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Esri World Imagery' }).addTo(map);
+    // landUse (21 Dec): NRSC's land-use tiles over the imagery, as on the Google map.
+    if (landUse) {
+      const Tiles = L.TileLayer.extend({ getTileUrl: (c) => landUseTile(landUse, c.x, c.y, c.z) });
+      const tl = new Tiles('', { minZoom: LAND_USE_MIN_ZOOM, maxZoom: 19, maxNativeZoom: LAND_USE_MAX_ZOOM, opacity: LAND_USE_OPACITY, attribution: 'NRSC/ISRO', crossOrigin: 'anonymous' }).addTo(map);
+      // 22 Dec: a tap names the class from the loaded tile's colour (Leaflet keeps its tiles by 'x:y:z').
+      if (onLand) map.on('click', (e) => { if (map.getZoom() >= LAND_USE_MIN_ZOOM) onLand(landUseTapText(landUse, (z, x, y) => tl._tiles?.[`${x}:${y}:${z}`]?.el, Math.min(LAND_USE_MAX_ZOOM, Math.round(map.getZoom())), e.latlng.lat, e.latlng.lng)); });
+    }
     if (!record) { map.setView([center.lat, center.lng], zoom); return () => map.remove(); }
     const areas = areasOf(record);
     const group = L.featureGroup().addTo(map);
@@ -494,7 +548,7 @@ function LeafletAreaMap({ record, labels = {}, height = 220, selected = null, fo
     if (focused.length) map.fitBounds(L.featureGroup(focused).getBounds(), { paddingTopLeft: [24, 80], paddingBottomRight: [24, fitBottom ?? Math.round(window.innerHeight * 0.55)] });
     else if (group.getLayers().length) map.fitBounds(group.getBounds(), { padding: [16, 16] });
     return () => map.remove();
-  }, [ready, record, labels, selected, focus, onSelect, fitBottom, center, zoom, chipsOff]);
+  }, [ready, record, labels, selected, focus, onSelect, fitBottom, center, zoom, chipsOff, landUse, onLand]);
   return (
     <>
       <style>{`.nila-area-label{background:${C.ink};color:${C.text};border:0;border-radius:9999px;padding:2px 8px;font:700 11px Inter,system-ui,sans-serif;box-shadow:none;text-align:center}.nila-area-label:before{display:none}`}</style>

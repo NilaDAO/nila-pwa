@@ -33,7 +33,9 @@ const day = (t) => new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeri
 /** H2's map (25 Oct): only this group's crop agreements, each by the areas it grows on (from the member's field record),
  *  the member's name on the first; a member without a record shows the property. An AreaMap element itself, not a
  *  component around it: the map stage draws the element's own props (record, labels, chip). */
-function groupMap(group, members) {
+// 18 Dec (executive decision): each area filled in its crop's
+// colour as the Growing map; a late harvest's line coral, a harvested one's the accent.
+function groupMap(group, members, cropColour) {
   const byAddr = Object.fromEntries((members || []).map((m) => [m.address, m]));
   const zones = []; const labels = {};
   for (const s of group?.shares || []) {
@@ -44,8 +46,9 @@ function groupMap(group, members) {
     shapes.forEach((geometry, i) => {
       const id = `${s.token}#${i}`;
       zones.push({ zone_id: id, geometry });
-      labels[id] = i ? { hide: true, colour: s.late ? C.coral : s.harvested ? C.accent : '#ffffff' }
-        : { text: s.who, sub: s.harvested ? 'Harvested' : s.late ? 'Late' : undefined, colour: s.late ? C.coral : s.harvested ? C.accent : '#ffffff' };
+      const look = { colour: s.colour || cropColour || C.accent, edge: s.late ? C.coral : s.harvested ? C.accent : undefined };
+      labels[id] = i ? { hide: true, ...look }
+        : { text: s.who, sub: s.harvested ? 'Harvested' : s.late ? 'Late' : undefined, ...look };
     });
   }
   const chip = `${group?.shares?.length || 0} crop agreement${group?.shares?.length === 1 ? '' : 's'}`;
@@ -62,7 +65,7 @@ function acresOfShare(s, byAddr) {
 }
 const acresText = (a) => `${a.toFixed(2)} acres`;
 
-function useHarvests() {
+export function useHarvests() {
   const api = usePlanClient();
   const members = useUnionMembers(api);
   const shares = useUnionShares(api);
@@ -286,7 +289,7 @@ export function HarvestGroup({ id, go }) {
   const c = whole || groups.find((x) => x.groups.some((g) => g.key === id));
   const g = whole ? { key: id, label: 'All harvests', shares: whole.groups.flatMap((x) => x.shares) } : c?.groups.find((x) => x.key === id);
   const back = () => go('harvests');
-  const map = groupMap(g, members);
+  const map = groupMap(g, members, c?.colour);
   if (loading || !g) {
     return (
       <MapCard map={map} full={false} top={Math.round(window.innerHeight * 0.5)} header={{ title: 'Harvest', onBack: back }} style={{ padding: '0 8px', fontFamily: FONT, color: C.text }}>
@@ -315,7 +318,7 @@ export function HarvestGroup({ id, go }) {
     </div>
   );
   return (
-    <MapCard map={map} full={false} top={Math.round(window.innerHeight * 0.5)} header={{ title: c.name, onBack: back, onSettings: () => go('settings') }} style={{ padding: '0 8px', fontFamily: FONT, color: C.text }}>
+    <MapCard map={map} full={false} top={Math.round(window.innerHeight * 0.5)} toolsEnd={<StyleSwitch />} header={{ title: c.name, onBack: back, onSettings: () => go('settings') }} style={{ padding: '0 8px', fontFamily: FONT, color: C.text }}>
       <section style={card} aria-label={`${c.name} harvest`}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'baseline' }}>
           <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>{c.name}</h2>
