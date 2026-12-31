@@ -64,6 +64,10 @@ else curl -sf -m 20 "$API/stellar/config" -o "$CFG" || die "the node ($API) did 
 fi
 node -e 'const c=require(process.argv[1]); if(c.network!=="mainnet"||!c.contracts||!c.contracts.account_deployer) process.exit(1)' "$CFG" \
   || die "stellar-config.json is not the mainnet config"
+# The crop catalogue and batches (public reference data) ship too; without the node the release goes on without them.
+for f in catalogue batches; do
+  curl -sf -m 30 "$API/plan/$f" -o "$BUILD/plan-$f.json" && say "plan-$f.json shipped" || { rm -f "$BUILD/plan-$f.json"; say "plan-$f.json not shipped (node did not answer)"; }
+done
 say "stellar-config.json: $(node -e 'const c=require(process.argv[1]); console.log(c.network, Object.keys(c.contracts).length+" contracts")' "$CFG")"
 
 # ── upload to Amplify (manual deployment) ───────────────────────────────────

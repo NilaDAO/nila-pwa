@@ -407,7 +407,7 @@ function CashPlan({ cash, members, bring }) {
           const amt = Math.min(Math.floor(x.remaining), outMax);
           const time = (
             <button type="button" disabled={!warn} onClick={() => setNote(warn)}
-              style={{ width: USE_W, flexShrink: 0, textAlign: 'right', border: 0, background: 'none', padding: 0, fontFamily: FONT, fontSize: 14,
+              style={{ minWidth: USE_W, flexShrink: 0, whiteSpace: 'nowrap', textAlign: 'right', border: 0, background: 'none', padding: 0, fontFamily: FONT, fontSize: 14,
                 color: warn || x.expires - now < 86400 ? C.coral : C.text, cursor: warn ? 'pointer' : 'default' }}>
               {x.expires > now ? within(x.expires, now) : 'Treasury covers it'}</button>
           );

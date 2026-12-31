@@ -13,6 +13,8 @@ import { useNilaSigner } from '../wallet/signer';
 import foodTokenAbi from '../components/ABI/FoodTokenP1.json';
 import { usePlanClient } from './hooks';
 import { useStellarConfig } from '../stellar/hooks';
+import { indexerUrl } from '../wallet/phoneKey';
+import { indexerLogs } from '../utils/indexerLogs';
 import { readContract, sv, tokenHex } from '../stellar/soroban';
 
 const FOODTOKEN = process.env.REACT_APP_FOODTOKEN_ADDRESS;
@@ -173,20 +175,28 @@ export function useMintCropShares() {
 }
 
 /** 8 Dec: until when an approved plan may be changed: 14 days from its crop agreements' making, read on chain. The node
- *  names each agreement's mint block; this checks on Polygon that the token's TokenMinted is in that block and takes
+ *  names each agreement's mint block; this checks (on the indexer, 18 Dec) that the token's TokenMinted is in that block and takes
  *  the block's time (a block the chain does not confirm counts for nothing). Nothing minted yet: open (null `until`,
  *  `open` true). One read when the plan opens, no polling. */
 export function useChangeUntil(planId, enabled) {
   const api = usePlanClient();
   const provider = useProvider();
+  const { data: cfg } = useStellarConfig();
+  const indexer = indexerUrl(cfg);
   return useQuery({
     queryKey: ['plan-window', planId],
-    enabled: !!(enabled && planId && provider),
+    enabled: !!(enabled && planId && (indexer || provider)),
     staleTime: 10 * 60 * 1000,
     queryFn: async () => {
       const { agreements = [] } = await api.window(planId);
       const ft = new ethers.Contract(FOODTOKEN, foodTokenAbi, provider);
       const times = await Promise.all(agreements.filter((a) => a.block).map(async (a) => {
+        // 18 Dec: from the indexer (its log carries the block's time); the demo's fork asks the RPC.
+        if (indexer) {
+          const hit = (await indexerLogs(indexer, 'food_token', 'TokenMinted', { arg: BigInt(a.token_id).toString(), fromBlock: a.block, toBlock: a.block }))
+            .find((l) => BigInt(l.topics[1]) === BigInt(a.token_id));
+          return hit?.ts || null;
+        }
         const logs = await ft.queryFilter(ft.filters.TokenMinted(BigInt(a.token_id)), a.block, a.block);
         if (!logs.length) return null;
         return (await provider.getBlock(a.block))?.timestamp ?? null;

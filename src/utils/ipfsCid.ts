@@ -56,24 +56,44 @@ function bytesToHex(bytes: Uint8Array): string {
 }
 
 /**
- * Fetch the record from an IPFS gateway by on-chain hash, verify
- * sha256(bytes) == hash, and return the parsed JSON. Throws on integrity
- * failure — no silent fallback to the self-report check.
+ * Plan 062 (18 Dec): Nila's own IPFS server first (REACT_APP_IPFS_GATEWAY, e.g. ipfs.nila.land; a full URL such as
+ * http://localhost:5088 works too), Pinata's gateway as the other copy while it works (REACT_APP_PINATA_GATEWAY).
  */
-export async function fetchRecordFromIPFS(
+const host = (g: string) => (/^https?:\/\//.test(g) ? g.replace(/\/$/, "") : `https://${g}`);
+export const ownGateway = (): string => process.env.REACT_APP_IPFS_GATEWAY || "";
+export const otherGateways = (): string[] =>
+  [process.env.REACT_APP_PINATA_GATEWAY || "gateway.pinata.cloud"].filter((g) => g && g !== ownGateway());
+
+/**
+ * Fetch the record by on-chain hash from the given gateways in turn (8 s each), verify sha256(bytes) == hash, and
+ * return the parsed JSON. Throws on integrity failure — no silent fallback to the self-report check.
+ */
+export async function fetchRecordFromIPFS(recordHash: string, gateways: string[] = [ownGateway(), ...otherGateways()]): Promise<any> {
+  let last: any = new Error("no IPFS gateway set");
+  for (const g of gateways.filter(Boolean)) {
+    try { return await fetchRecordFrom(recordHash, g); } catch (e) { last = e; }
+  }
+  throw last;
+}
+
+async function fetchRecordFrom(
   recordHash: string,
-  gateway: string = process.env.REACT_APP_PINATA_GATEWAY || "gateway.pinata.cloud",
+  gateway: string,
 ): Promise<any> {
   const cid = deriveCIDv1RawSha256(recordHash);
-  const url = `https://${gateway}/ipfs/${cid}`;
+  const url = `${host(gateway)}/ipfs/${cid}`;
   console.log("[ipfsCid] fetch start", { recordHash, cid, url });
 
   let res: Response;
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 8000);
   try {
-    res = await fetch(url);
+    res = await fetch(url, { signal: ctl.signal });
   } catch (err: any) {
     console.error("[ipfsCid] fetch threw (network/CORS?)", { url, err: err?.message ?? err });
     throw err;
+  } finally {
+    clearTimeout(t);
   }
   console.log("[ipfsCid] fetch response", { status: res.status, ok: res.ok, type: res.headers.get("content-type") });
   if (!res.ok) {

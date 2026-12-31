@@ -8,9 +8,10 @@
 // border job (a small square each, as no shape is accepted yet).
 // DESIGN GAPs: no contact book (names from the title's farm or the border job, else "Land <id>" or a short address);
 // no "Sold" (no sales yet); crop health (useCropHealth) not shown.
-import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useStellarConfig } from '../stellar/hooks';
-import { readContract, readFoodTokens, sv } from '../stellar/soroban';
+import { readContract, readFoodTokens, readTitles, sv } from '../stellar/soroban';
 import { borderClient } from '../border/api';
 import { keypadClient } from '../keypad/api';
 import { fromNodeCached, readRecordHashes, recordOutline } from '../plan/record';
@@ -193,7 +194,12 @@ export function useUnionMembers(api) {
       };
       const border = borderClient(s);
       const [titles, keypad, jobs, loanList] = await Promise.all([
-        api.unionTitles().then((r) => r.titles || []).catch(() => []),
+        // 18 Dec: from the indexer and the chain first (stellar/titles.js); the node adds name and shape.
+        import('../stellar/titles').then(({ loadUnionTitles }) => import('../wallet/phoneKey').then(({ indexerUrl }) => loadUnionTitles({
+          union: cfg.union, indexer: indexerUrl(cfg),
+          readTitles: (ids) => readTitles(cfg, ids),
+          fromNode: async () => (await api.unionTitles()).titles || [],
+        }))).catch(() => []),
         // Not a smartphone member's row (4 Nov recovery rows; 15 Nov the app-link row of Add a member): she is already a row
         // under her account or her border job.
         keypadClient(s).list().then((r) => (r.members || []).filter((k) => k.phone_type !== 'smartphone')).catch(() => []),
@@ -261,8 +267,15 @@ export function useUnionShares(api, { fresh } = {}) {
   const { provider } = useProvider();
   const members = useUnionMembers(api);
   const nodeList = members.data;
+  const q = useQueryClient();
+  const at = members.dataUpdatedAt;
+  useEffect(() => {
+    if (at) q.invalidateQueries({ queryKey: ['stellar', 'unionShares', cfg?.union, fresh || ''], exact: true });
+  }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
   return useQuery({
-    queryKey: ['stellar', 'unionShares', cfg?.union, members.dataUpdatedAt, fresh || ''],
+    // 18 Dec: a key that stays the same, so the kept answer shows at once on the next open (it held the member list's
+    // time, which a new start never matched); a new member list reads again (the effect below).
+    queryKey: ['stellar', 'unionShares', cfg?.union, fresh || ''],
     enabled: !!api && !!cfg?.contracts?.fund_core && Array.isArray(nodeList),
     staleTime: 2 * 60_000, placeholderData: (prev) => prev,
     queryFn: async () => {
