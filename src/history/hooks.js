@@ -5,9 +5,9 @@
 //     crop agreements attested, vouchers, cash counted, cash-outs paid), matched on her address, her crop-share token ids
 //     and her title ids. RPC keeps about 7 days of events, so older rows come from Horizon only (an indexer would
 //     keep them all).
-//  3. Polygon logs (eth_getLogs on the app's RPC, no Etherscan key): FoodToken TransferSingle / TransferBatch and
-//     land-title Transfer to or from her Polygon wallet. On the demo fork (31337) from the fork block; elsewhere a
-//     recent window only (free RPCs limit the block range; an indexer would cover all of it). The live build's
+//  3. Polygon logs: FoodToken TransferSingle / TransferBatch and land-title Transfer to or from her Polygon wallet,
+//     all of them from Nila's event indexer (18 Dec); on the demo fork (31337, no indexer) eth_getLogs from the fork
+//     block. The live build's
 //     Etherscan reads stay when its key is set.
 import { useQuery } from '@tanstack/react-query';
 import { ethers } from 'ethers';
@@ -15,6 +15,8 @@ import { scValToNative, xdr } from '@stellar/stellar-sdk';
 import { useStellarConfig } from '../stellar/hooks';
 import { tokenHex } from '../stellar/soroban';
 import { useMyShares } from '../loan/MyShares';
+import { indexerUrl } from '../wallet/phoneKey';
+import { indexerLogs } from '../utils/indexerLogs';
 
 const n = (v) => Number(v);
 
@@ -229,12 +231,37 @@ const TRANSFER_721 = ethers.id('Transfer(address,address,uint256)');
 const POLYGON_WINDOW = 50_000;    // blocks, outside the fork (about a day on Polygon)
 const BLOCKS_PER_CALL = 5_000;
 
-async function polygonLogRows(evm, shareLabel) {
+/** 18 Dec: her FoodToken and land-title transfers from the indexer, her whole Polygon history (no block window, no
+ *  block-time reads). */
+async function indexerTransfers(base, evm) {
+  const me = evm.toLowerCase();
+  const lists = await Promise.all([
+    indexerLogs(base, 'food_token', 'TransferSingle', { arg: me }),
+    indexerLogs(base, 'food_token', 'TransferBatch', { arg: me }),
+    indexerLogs(base, 'land_title', 'Transfer', { arg: me }),
+  ]);
+  // The argument match also finds her as the operator only: keep what went from or to her.
+  const mine = (l) => {
+    const at = l.topics[0] === TRANSFER_721 ? [1, 2] : [2, 3];
+    return at.some((i) => l.topics[i] && ethers.dataSlice(l.topics[i], 12).toLowerCase() === me);
+  };
+  const logs = lists.flat().filter(mine);
+  const times = Object.fromEntries(logs.map((l) => [l.blockNumber, l.ts]));
+  return { logs, times };
+}
+
+async function polygonLogRows(evm, shareLabel, indexer) {
   const chainId = Number(process.env.REACT_APP_CHAIN_ID) || 137;
   const url = chainId === 137 ? process.env.REACT_APP_RPC_ALCHEMY : process.env.REACT_APP_RPC;
   const ft = process.env.REACT_APP_FOODTOKEN_ADDRESS;
   const lt = process.env.REACT_APP_LAND_TITLE_MAIN;
-  if (!evm || !url || !ft) return [];
+  if (!evm || (!indexer && (!url || !ft))) return [];
+  const { logs: uniq, times } = indexer ? await indexerTransfers(indexer, evm) : await rpcTransfers(url, chainId, ft, lt, evm);
+  return transferRows(uniq, times, evm, shareLabel);
+}
+
+/** The demo's fork (no indexer): eth_getLogs on the RPC over a recent window. */
+async function rpcTransfers(url, chainId, ft, lt, evm) {
   const p = new ethers.JsonRpcProvider(url, undefined, { staticNetwork: true });
   const latest = await p.getBlockNumber();
   let from = latest - POLYGON_WINDOW;
@@ -255,6 +282,10 @@ async function polygonLogRows(evm, shareLabel) {
   const uniq = logs.filter((l) => { const k = `${l.transactionHash}-${l.index}`; if (seen.has(k)) return false; seen.add(k); return true; });
   const times = {};
   await Promise.all([...new Set(uniq.map((l) => l.blockNumber))].map(async (bn) => { times[bn] = (await p.getBlock(bn).catch(() => null))?.timestamp || 0; }));
+  return { logs: uniq, times };
+}
+
+function transferRows(uniq, times, evm, shareLabel) {
   const coder = ethers.AbiCoder.defaultAbiCoder();
   const rows = [];
   for (const l of uniq) {
@@ -300,7 +331,7 @@ export function useHistory(stellarAddress, evmAddress, senderAddress) {
         within(stellarRows(cfg, senderAddress, stellarAddress)).catch(miss('Stellar', [])),
         within(nilaEvents(cfg)).catch(miss('Stellar', [])),
         within(polygonRows(evmAddress, process.env.REACT_APP_CHAIN_ID || 137)).catch(miss('Polygon', { rows: [], note: null })),
-        within(polygonLogRows(evmAddress, shareLabel)).catch(miss('Polygon', [])),
+        within(polygonLogRows(evmAddress, shareLabel, indexerUrl(cfg))).catch(miss('Polygon', [])),
       ]);
       // De-duplicated by transaction: a call of her own is her Horizon row; the events of other transactions are added
       // (one transaction can carry several of hers, e.g. crop agreements attested together).
