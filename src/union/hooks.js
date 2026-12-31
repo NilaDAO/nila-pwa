@@ -23,7 +23,17 @@ export function useMyKey() {
 
 export function useUnionSigners() {
   const call = useCall();
-  return useQuery({ queryKey: ['union', 'signers'], enabled: !!call, staleTime: 60_000, queryFn: () => call('GET', '/stellar/union/signers') });
+  const { data: cfg } = useStellarConfig();
+  // 18 Dec: from Horizon (the union account's own signers), no node; the node only when Horizon does not answer.
+  return useQuery({ queryKey: ['union', 'signers'], enabled: !!call, staleTime: 60_000, queryFn: async () => {
+    if (cfg?.horizon_url && cfg?.union) {
+      try {
+        const { unionSignersFromHorizon } = await import('../stellar/titles');
+        return await unionSignersFromHorizon(cfg.horizon_url, cfg.union);
+      } catch (e) { console.warn('[signers] horizon:', e.message); }
+    }
+    return call('GET', '/stellar/union/signers');
+  } });
 }
 
 // ---------- the contact book ----------

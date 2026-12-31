@@ -130,14 +130,24 @@ export function planClient(signer) {
 }
 
 /** H1 (25 Oct): each crop's Polygon family and the union's standing batch for it (public, kept an hour on the node). */
+// 18 Dec: both are public reference data; a copy ships with the app (written by the release script) and is used when
+// the node does not answer.
+async function nodeOrShipped(path, file) {
+  try {
+    const r = await fetch(`${API}${path}`);
+    if (r.ok) return r.json();
+    throw new Error(`${path} ${r.status}`);
+  } catch (e) {
+    const s = await fetch(`${process.env.PUBLIC_URL || ''}/${file}`, { cache: 'no-cache' }).catch(() => null);
+    if (s?.ok && /json/.test(s.headers.get('content-type') || '')) return s.json();
+    throw e;
+  }
+}
+
 export async function getCropBatches() {
-  const r = await fetch(`${API}/plan/batches`);
-  if (!r.ok) throw new Error(`batches ${r.status}`);
-  return r.json();
+  return nodeOrShipped('/plan/batches', 'plan-batches.json');
 }
 
 export async function getCatalogue() {
-  const r = await fetch(`${API}/plan/catalogue`);
-  if (!r.ok) throw new Error(`catalogue ${r.status}`);
-  return withEnglish(await r.json());   // 6 Dec: standard English names (cropNames.jsx)
+  return withEnglish(await nodeOrShipped('/plan/catalogue', 'plan-catalogue.json'));   // 6 Dec: standard English names (cropNames.jsx)
 }
