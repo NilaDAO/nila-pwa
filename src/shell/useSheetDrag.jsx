@@ -119,6 +119,19 @@ export default function useSheetDrag(onLowered, resetKey, startLow, want, wantKe
         from.delete(el);
       } else if (midOff() != null) { toMid(); return; }   // 17 Dec: from down, a scroll stops at half open first
       atMid.current = false;
+      // 18 Dec: the page scrolled with the card (half open); back to the page's top with the card held where it is on
+      // screen, then it glides up. A card raised on a scrolled page put its header (sticky) into the card's body.
+      const y = window.scrollY; const el = ref.current;
+      if (y > 0 && el) {
+        loweredAt.current = Date.now();   // the scroll to the top below is not a new scroll
+        el.style.transition = 'none';
+        el.style.transform = `translateY(${offRef.current - y}px)`;
+        window.scrollTo(0, 0);
+        void el.offsetHeight;   // the held place is drawn before the glide starts
+        el.style.transition = `transform 300ms ${EASE}`;
+        el.style.transform = 'translateY(0px)';
+      }
+      offRef.current = 0;
       setOff(0); onLowered?.(false); tell(false);
     };
     window.addEventListener('scroll', on, { capture: true, passive: true });
@@ -179,14 +192,14 @@ export default function useSheetDrag(onLowered, resetKey, startLow, want, wantKe
     setOff(maxOff()); onLowered?.(true); tell(true);
     requestAnimationFrame(() => requestAnimationFrame(() => setInstant(false)));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const down = (e) => { drag.current = { y: e.clientY, off, max: maxOff(), moved: false }; setMoving(true); e.currentTarget.setPointerCapture?.(e.pointerId); };
+  const down = (e) => { drag.current = { y: e.clientY, off, max: maxOff(), moved: false, low: off > 24 }; setMoving(true); e.currentTarget.setPointerCapture?.(e.pointerId); };
   const move = (e) => {
     const d = drag.current; if (!d) return;
     const dy = e.clientY - d.y;
     if (Math.abs(dy) > 4) d.moved = true;
     const v = Math.min(d.max, Math.max(0, d.off + dy));
     setOff(v);
-    onLowered?.(v > 24);
+    if ((v > 24) !== d.low) { d.low = v > 24; onLowered?.(d.low); }   // once per change, not at every move
   };
   const up = () => {
     const d = drag.current; drag.current = null; setMoving(false);
@@ -211,5 +224,7 @@ export default function useSheetDrag(onLowered, resetKey, startLow, want, wantKe
     </div>
   );
   // low: the card is (being) lowered; a sheet fades its body then, so only the top strip shows (map-central trial).
-  return { ref, style, handle, low: off > 24 && !moving && !atMid.current, startedLow };
+  // pinned (18 Dec): the card is all the way up and still, so its header may stick at the top while the page scrolls;
+  // anywhere else the header is part of the card and moves with it as one piece.
+  return { ref, style, handle, low: off > 24 && !moving && !atMid.current, pinned: off === 0 && !moving, startedLow };
 }

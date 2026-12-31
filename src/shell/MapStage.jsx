@@ -17,13 +17,18 @@ import { currentSeason } from '../plan/ActivePlan';
 import { fmtKg, rowsInSeason, zonesOf } from '../plan/PlanResult';
 import { rowOf, useMyLand, useMyShares } from '../loan/MyShares';
 import { useUnionOffice } from '../union/office';
+import { OWN_VIEWS, LAND_USE, LAND_USE_SOURCE } from '../plan/landUse';
+import { SOIL_COLOUR } from '../border/BorderMap';
+
+// 22 Dec: the leader's soil picks (LeaderBorder's SOILS) in the same legend, no source line (her own picks).
+const SOIL_TYPE = { name: 'Soil type', key: [['Red', SOIL_COLOUR[1]], ['Black', SOIL_COLOUR[2]], ['Sandy', SOIL_COLOUR[3]], ['Clay / tank silt', SOIL_COLOUR[4]], ['Gravelly', SOIL_COLOUR[5]]] };
 
 export { useStage } from './stageCtx';
 
 const same = (a, b) => (a === b) || (!!a && !!b && a.record === b.record && a.selected === b.selected && a.onSelect === b.onSelect
   && a.fitBottom === b.fitBottom && a.chip === b.chip && !!a.onChip === !!b.onChip && !!a.names === !!b.names && !!a.plain === !!b.plain && JSON.stringify(a.fitTo || null) === JSON.stringify(b.fitTo || null)
   // 18 Nov: focus too; without it every highlight (a tapped tile or area, a crop agreement's areas) was dropped as the same map.
-  && JSON.stringify(a.focus || null) === JSON.stringify(b.focus || null) && JSON.stringify(a.scale || null) === JSON.stringify(b.scale || null) && JSON.stringify(a.center || null) === JSON.stringify(b.center || null) && JSON.stringify(a.labels || {}) === JSON.stringify(b.labels || {}));
+  && a.landUse === b.landUse && a.landKey === b.landKey && JSON.stringify(a.landRows || null) === JSON.stringify(b.landRows || null) && a.onPoint === b.onPoint && a.onPin === b.onPin && a.pointIcon === b.pointIcon && JSON.stringify(a.pins || null) === JSON.stringify(b.pins || null) && JSON.stringify(a.point || null) === JSON.stringify(b.point || null) && JSON.stringify(a.focus || null) === JSON.stringify(b.focus || null) && JSON.stringify(a.scale || null) === JSON.stringify(b.scale || null) && JSON.stringify(a.center || null) === JSON.stringify(b.center || null) && JSON.stringify(a.labels || {}) === JSON.stringify(b.labels || {}));
 
 const LOGO = `${process.env.PUBLIC_URL || ''}/images/reg-logo.png`;
 
@@ -38,12 +43,35 @@ const Chip = ({ text, onClick }) => (
 // Short amounts (4 Dec): 1k … 99k, then 1L, 1.5L, 12L (lakh); below 1,000 as is.
 const rupees = (v) => (v >= 100000 ? `${+(v / 100000).toFixed(v < 1000000 ? 1 : 0)}L` : v >= 1000 ? `${Math.round(v / 1000)}k` : `${Math.round(v)}`);
 
+/** Every map legend's box (22 Dec, executive decision): top right, a bit smaller, with an arrow that folds it to the
+ *  arrow alone and opens it again (kept on the phone for all legends). onClick: a tap on the legend itself. */
+const LEGEND_SHUT = 'nila.legend.shut';
+function LegendBox({ children, onClick }) {
+  const [shut, setShut] = useState(() => { try { return localStorage.getItem(LEGEND_SHUT) === '1'; } catch { return false; } });
+  const flip = (e) => { e.stopPropagation(); setShut((x) => { try { localStorage.setItem(LEGEND_SHUT, x ? '0' : '1'); } catch { /* private mode */ } return !x; }); };
+  return (
+    <div role={onClick && !shut ? 'button' : undefined} onClick={shut ? undefined : onClick} style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 16px)', right: 12, zIndex: 2,
+      pointerEvents: 'auto', cursor: onClick && !shut ? 'pointer' : undefined,
+      background: 'rgba(18,18,18,0.85)', color: '#F1F5F9', borderRadius: 10, padding: shut ? 4 : '6px 8px', fontFamily: 'Inter, system-ui, sans-serif',
+      fontSize: 11, fontWeight: 700, display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-end' }}>
+      <button type="button" aria-label={shut ? 'Show the legend' : 'Hide the legend'} onClick={flip}
+        style={{ width: shut ? 28 : 20, height: shut ? 28 : 16, border: 0, padding: 0, background: 'none', color: '#F1F5F9', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        {/* Folded: the layers icon (it opens the legend); open: the arrow up folds it again. */}
+        {shut
+          ? <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z" />
+            <path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65" /><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65" /></svg>
+          : <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m18 15-6-6-6 6" /></svg>}
+      </button>
+      {!shut && children}
+    </div>
+  );
+}
+
 /** The agreements heat map's scale (4 Dec): top right, the highest total above, the lowest below, the fill's white from
  *  strong to faint between them; a coral swatch when a loan is overdue. */
 const Scale = ({ lo, hi, overdue }) => (
-  <div style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 16px)', right: 12, zIndex: 2, pointerEvents: 'none',
-    background: 'rgba(18,18,18,0.85)', color: '#F1F5F9', borderRadius: 12, padding: '8px 10px', fontFamily: 'Inter, system-ui, sans-serif',
-    fontSize: 12, fontWeight: 700, display: 'flex', flexDirection: 'column', gap: 6 }}>
+  <LegendBox>
     {/* 4 Dec: mirrored, the texts left and the bar right, against the map's right edge. */}
     <div style={{ display: 'flex', gap: 8, alignItems: 'stretch', justifyContent: 'flex-end' }}>
       <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', alignItems: 'flex-end' }}>
@@ -55,11 +83,35 @@ const Scale = ({ lo, hi, overdue }) => (
     {overdue && (
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'flex-end' }}>
         <span>Late</span>
-        <div style={{ width: 10, height: 10, borderRadius: 3, background: 'rgba(230,146,131,0.75)' }} />
+        <div style={{ width: 8, height: 8, borderRadius: 2, background: 'rgba(230,146,131,0.75)' }} />
       </div>
     )}
-  </div>
+  </LegendBox>
 );
+
+/** The land-use legend (21 Dec): top right, as the heat map's scale, NRSC's classes of the view shown (plan/landUse.js).
+ *  It carries the map chip too (the source below; a tap switches the view as the chip did). 22 Dec: no name on top, the
+ *  legend pill at the bottom names the view. */
+const LandKey = ({ view, onClick, rows }) => { const v = LAND_USE[view] || OWN_VIEWS[view] || SOIL_TYPE; return (
+  <LegendBox onClick={onClick}>
+    {v.key.map(([name, colour]) => (
+      <div key={name} style={{ display: 'flex', gap: 6, alignItems: 'center', justifyContent: 'flex-end' }}>
+        <span>{name}</span>
+        <div style={{ width: 8, height: 8, borderRadius: 2, background: colour }} />
+      </div>
+    ))}
+    {/* rows (22 Dec, Trees): the registered trees per kind, under the swatches. */}
+    {(rows || []).map((r) => <div key={r} style={{ textAlign: 'right' }}>{r}</div>)}
+    {(LAND_USE[view] || v.source) && <div style={{ fontWeight: 400, opacity: 0.7, textAlign: 'right' }}>{LAND_USE[view] ? LAND_USE_SOURCE : v.source}</div>}
+    {/* 22 Dec: our own readings below NRSC's (Land condition): a filled square, or a dashed one for Turning salty. */}
+    {(v.ours || []).map(([name, colour, dashed]) => (
+      <div key={name} style={{ display: 'flex', gap: 6, alignItems: 'center', justifyContent: 'flex-end' }}>
+        <span>{name}</span>
+        <div style={{ width: 8, height: 8, borderRadius: 2, boxSizing: 'border-box', ...(dashed ? { border: `1.5px dashed ${colour}` } : { background: colour }) }} />
+      </div>
+    ))}
+  </LegendBox>
+); };
 
 const LABELS_KEY = 'nila.map.labels';
 const NAMES_KEY = 'nila.map.names';
@@ -94,8 +146,9 @@ export default function MapStage({ children }) {
         // Clipped: the map's tiles reach past its box and would otherwise make the page taller than the card.
         <div style={{ position: 'fixed', inset: 0, zIndex: 0, overflow: 'hidden' }} data-testid={props?.record || props?.center ? 'map-stage' : undefined}>
           <AreaMap {...last.current} labels={props?.record || props?.center ? shownLabels : last.current.labels} chipsOff={off} height="100%" />
-          {(props?.record || props?.center) && props.chip && <Chip text={props.chip} onClick={props.onChip} />}
+          {(props?.record || props?.center) && props.chip && !props.landKey && <Chip text={props.chip} onClick={props.onChip} />}
           {(props?.record || props?.center) && props.scale && <Scale {...props.scale} />}
+          {(props?.record || props?.center) && props.landKey && <LandKey view={props.landKey} onClick={props.onChip} rows={props.landRows} />}
         </div>
       )}
       {props?.record || props?.center ? null : (

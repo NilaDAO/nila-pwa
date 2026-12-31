@@ -6,9 +6,9 @@
 // DESIGN GAPs (left out, no data or no call yet): crop health, Batches (the Harvests tab), the lending chart and the
 // repayment outlook, the rate on her investment, Plan next year, refreshing the record.
 import { goBack } from '../shell/goBack';
-import BorderMap from '../border/BorderMap';
+import BorderMap, { SOIL_COLOUR } from '../border/BorderMap';
 import { useBorderClient, useBorderJob } from '../border/hooks';
-import { useEffect, useMemo, useState } from 'react';
+import { cloneElement, useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import QRCode from 'qrcode';
 import { Keypair } from '@stellar/stellar-sdk';
@@ -28,6 +28,8 @@ import { areasOf } from '../plan/record';
 import { rowsInSeason } from '../plan/PlanResult';
 import { SEASON, areaNames } from '../loan/MyShares';
 import { SkeletonRows } from '../shell/Skeleton';
+import LandFacts, { SOIL_NAME, groundLines, groundPins } from './LandFacts';
+import { useGround } from '../plan/hooks';
 import { inr } from '../plan/ui';
 import { joinedHere, markJoined, useLoanDues, useUnionMembers, useUnionShares } from './unionMembers';
 import { useNilaSigner } from '../wallet/signer';
@@ -83,15 +85,7 @@ function stateOf(x, loans) {
   return { label: fromLabel(x.from), bg: C.ink, fg: C.muted };
 }
 
-/** Land (3 Dec; 11 Dec: the farm name first): "<farm> (owned)" or "(tenant)" from the contact book's tenant tick, once a
- *  leader saved her entry; the farm name alone before that. */
-function TenureRow({ address, farm }) {
-  const book = useContactBook();
-  const e = book.data?.state === 'ok' ? book.data.names.get(address) : null;
-  const tenure = e ? (e.tenant ? 'tenant' : 'owned') : null;
-  if (!farm && !tenure) return null;
-  return <Row k="Land" v={farm ? (tenure ? `${farm} (${tenure})` : farm) : tenure === 'tenant' ? 'Tenant' : 'Owned'} />;
-}
+// 22 Dec: the Land row (farm name, owned or tenant) removed: her farm name is G2's title.
 
 // 3 Dec: one height for every row (32, as the Route row's button), its text centred.
 const ROW_H = 32;
@@ -201,6 +195,9 @@ export default function MemberStatus({ id, go }) {
   const [recoverScan, setRecoverScan] = useState();  // plan 054 §5: the member's keypad row, scanning the new phone
   const [helpError, setHelpError] = useState();
   const helpUntil = useSessionUntil(m?.address);
+  // 22 Dec: water, soil and trees recorded for her land (LandFacts), summed up in their section below.
+  const groundLand = found?.titleId ?? found?.lands?.[0] ?? null;
+  const ground = useGround(groundLand);
   // The header shows the full name from the leaders' contact book when this phone can read it (15 Nov).
   const book = useContactBook();
   const borderApi = useBorderClient();
@@ -325,6 +322,9 @@ export default function MemberStatus({ id, go }) {
     : m.record ? <AreaMap record={m.record} labels={labels} onSelect={() => go('members')} />
       // No land (13 Nov: e.g. her title removed): the union's land, as the crop plan's no-title map.
       : <AreaMap record={null} center={unionCentre(members.data)} />;
+  // 22 Dec: her water sources, trees and tests on G2's map too (the Resources icons).
+  const pins = groundPins(ground.data);   // no hook here: early returns above
+  const mapWithPins = pins.length && map?.type === AreaMap ? cloneElement(map, { pins: [...(map.props.pins || []).filter((p) => !pins.some((q) => q.key === p.key)), ...pins] }) : map;
   const myLands = new Set([m.titleId, ...(m.lands || [])].filter((x) => x != null).map(String));
   const titled = myLands.size > 0;   // 20 Nov: a land title in the union (investing needs one)
   const waiting = (pendingPlans.data?.plans || []).find((p) => myLands.has(String(p.land_id)));
@@ -384,17 +384,34 @@ export default function MemberStatus({ id, go }) {
   if (step === 'route' && routeFields.length) {
     return <RouteToField fields={routeFields} office={office} onBack={() => setStep()} />;
   }
+  // 22 Dec: her fields' names and the soil picked with each border (the record's areas carry it per field).
+  // Her field names from the title (the route's parts may be the property's outline, named "Property").
+  const fieldNames = [...new Set((titleFields.length ? titleFields.map((f, i) => f.name || f.properties?.name || `Field ${i + 1}`)
+    : (m.record?.zones || []).map((z) => z.field).filter(Boolean)))];
+  const soils = Object.fromEntries((m.record?.zones || []).filter((z) => z.field && z.soil).map((z) => [z.field, z.soil]));
+  const landLines = groundLines(ground.data, soils);
+  const soilTypes = [...new Set(Object.values(soils).map((n) => SOIL_NAME[n]).filter(Boolean))];
+  if (step === 'land' && groundLand != null) {
+    // Her fields on the map, where a tap (or her location) sets the point of a well, trees or a test.
+    const landRecord = titleFields.length ? { zones: titleFields.map((f, i) => ({ zone_id: f.id || `f${i}`, geometry: f.geometry })) } : m.record;
+    // 22 Dec: her fields in their soil's colour (the soil map), with the Soil type legend (MapStage).
+    const soilOf = (name) => SOIL_COLOUR[soils[name]];
+    const landLabels = titleFields.length
+      ? Object.fromEntries(titleFields.map((f, i) => [f.id || `f${i}`, soilOf(f.name) ? { text: f.name || `Field ${i + 1}`, colour: soilOf(f.name) } : { text: f.name || `Field ${i + 1}`, colour: '#ffffff', outline: true }]))
+      : Object.fromEntries((m.record?.zones || []).map((z) => [z.zone_id, soilOf(z.field) ? { text: z.name || z.field, colour: soilOf(z.field) } : { text: z.name || z.field, colour: '#ffffff', outline: true }]));
+    return <LandFacts landId={groundLand} fields={fieldNames} record={landRecord} labels={landLabels} onBack={() => setStep()} />;
+  }
   return (
-    <MapCard full={false} map={map} tools={onUnionMap ? <LegendChips legend={legend} onChange={setLegend} /> : undefined} toolsEnd={onUnionMap ? <StyleSwitch /> : undefined} header={{ title: (m.address && book.data?.names.get(m.address)?.name) || m.label, onBack: () => goBack('members'), onSettings: () => go('settings'), busy: refreshing,
+    <MapCard full={false} map={mapWithPins} tools={onUnionMap ? <LegendChips legend={legend} onChange={setLegend} /> : undefined} toolsEnd={onUnionMap ? <StyleSwitch /> : undefined} header={{ title: (m.address && book.data?.names.get(m.address)?.name) || m.label, onBack: () => goBack('members'), onSettings: () => go('settings'), busy: refreshing,
       onRefresh: refresh }}
       style={{ fontFamily: FONT, color: C.text, fontSize: 14, lineHeight: 1.5 }}>
       {/* The card's 22 px side padding (MapCard takes the sheet's padding back for screens with cards of their own). */}
       <div style={{ padding: '0 14px', display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-        {hasLand && <Row k="Property" v={`${acres.toFixed(1)} acres`} />}
+        {hasLand && groundLand == null && <Row k="Property" v={`${acres.toFixed(1)} acres`} />}
         {/* Fields: the fields her title was minted with (L3/L4), from the title's record (meta.geometry.field_features);
             the record's areas are only for the crops on the map. "—" when the record lists none. */}
-        {hasLand && <Row k="Fields" v={fields.length || '—'} />}
+        {hasLand && groundLand == null && <Row k="Fields" v={fields.length || '—'} />}
         {routeFields.length > 0 && (
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, minHeight: ROW_H }}>
             <span style={{ color: C.muted }}>Route</span>
@@ -405,7 +422,6 @@ export default function MemberStatus({ id, go }) {
         )}
         {m.address && <AccountKind address={m.address} />}
         {/* 3 Dec: rented or own land, from the contact book (leaders only); no entry for her yet, no row. */}
-        {m.address && <TenureRow address={m.address} farm={m.label} />}
         {/* The leaders' contact book (1 Nov): the member's full name, beside the public farm name in the header. */}
         {m.address && <PersonalName address={m.address} phone={m.phone} />}
         {locked && <RecoveryWait at={lockedUntil} />}
@@ -489,6 +505,20 @@ export default function MemberStatus({ id, go }) {
           {planBtn}
           {helpError && <NoteBar>{helpError}</NoteBar>}
         </Section>
+      )}
+      {groundLand != null && (
+        // 22 Dec: the summary; View (right of the title) opens the screen (LandFacts): what was added, and Add.
+        <div>
+          <Section title="Resources" right={<button type="button" onClick={() => setStep('land')}
+            style={{ height: 32, padding: '0 14px', borderRadius: 12, border: 0, background: C.raised, color: C.text, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>View</button>}>
+            {/* One row: "1.2 acres on 2 fields with sandy and gravelly soil" (the soil types each once, "soil" once). */}
+            {hasLand && <Row k="Property" v={`${acres.toFixed(1)} acres${fields.length ? ` on ${fields.length} field${fields.length > 1 ? 's' : ''}` : ''}${soilTypes.length ? ` with ${soilTypes.map((t) => t.replace(/ soil$/, '').toLowerCase()).join(' and ')} soil` : ''}`} />}
+            {/* A row only for what was added; when nothing was, one muted line says so. */}
+            {landLines.water.length > 0 && <Row k="Water" v={`${landLines.water[0]}${landLines.water.length > 1 ? ` +${landLines.water.length - 1}` : ''}`} />}
+            {landLines.trees && <Row k="Trees" v={landLines.trees} />}
+            {!landLines.water.length && !landLines.trees && <span style={{ color: C.muted, fontSize: 14 }}>No water source or trees yet</span>}
+          </Section>
+        </div>
       )}
       {m.loans.length > 0 && (
         <Section title="Lending" right={`${inr(owed)} owed now`}>
