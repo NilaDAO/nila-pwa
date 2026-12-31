@@ -15,6 +15,7 @@ import { TxScreens, useSorobanTx } from '../stellar/TxStatus';
 import { useCropCatalogue, usePlanClient } from '../plan/hooks';
 import { Primary, inr, muted } from '../plan/ui';
 import { C, FONT, R } from '../shell/tokens';
+import { ChevronIcon } from '../shell/icons';
 import MapCard from '../shell/MapCard';
 import AreaMap from '../plan/AreaMap';
 import { useFieldRecord } from '../plan/record';
@@ -91,7 +92,7 @@ export function LeaderLoan({ initial }) {
   const { data: cfg } = useStellarConfig();
   // The plan by its id (25 Oct): the approved-plans list holds the newest 200 only, so a union of 1,000 members
   // would show "not approved" for most of them.
-  const planId = initPlan || undefined;
+  const planId = initPlan && initPlan !== 'undefined' ? initPlan : undefined;   // 30 Dec: 'undefined' came in the link
   const plans = useQuery({ queryKey: ['plan', 'byId', planId], enabled: !!api && !!planId, queryFn: () => api.plan(planId) });
   const plan = plans.data?.approval?.decision === 'approve' ? plans.data : undefined;
   const holder = unionList.data?.find((m) => m.lands.includes(Number(plan?.land_id)));
@@ -197,7 +198,8 @@ export function LeaderLoan({ initial }) {
     return (
       <MapCard map={<span />} header={{ title: 'Crop agreement request', onBack: () => window.history.back() }} style={{ padding: '0 8px', fontFamily: FONT, color: C.text, display: 'flex', flexDirection: 'column', gap: 24 }}>
         <Card label="Crop agreement request">
-          {plans.isLoading || !plans.data ? <SkeletonRows rows={6} /> : <span style={muted}>This crop plan is not approved. Find the member in Members.</span>}
+          {/* 30 Dec: no plan id (an agreement the node does not link to a plan): the note, not a skeleton for ever. */}
+          {planId && !plans.isError && !plans.data ? <SkeletonRows rows={6} /> : <span style={muted}>This crop plan is not approved. Find the member in Members.</span>}
         </Card>
       </MapCard>
     );
@@ -406,11 +408,7 @@ export function LeaderLoan({ initial }) {
               );
             })}
             {checks.data && listed.length > 0 && (
-              <select aria-label="Add a voucher" value="" onChange={(e) => { const t = Number(e.target.value); if (t) setMach((m) => ({ ...m, [t]: 0 })); }}
-                style={{ height: 44, borderRadius: R.button, border: 0, backgroundColor: C.raised, color: C.text, fontFamily: FONT, fontSize: 14, fontWeight: 700, padding: '0 44px 0 12px', ...chevron }}>
-                <option value="">Add a voucher</option>
-                {listed.map((t) => <option key={t} value={t} disabled={!owned.includes(t)}>{typeName(t)}{owned.includes(t) && rateOf(t) ? ` · ${inr(rateOf(t))}/ac` : !owned.includes(t) ? ' · not in your union' : ''}</option>)}
-              </select>
+              <AddVoucher types={listed} owned={owned} rateOf={rateOf} onPick={(t) => setMach((m) => ({ ...m, [t]: 0 }))} />
             )}
             {hours > 0 && <KV k="Vouchers" v={`≈ ${ta(hours)} tractor acres`} />}
             <div style={line} />
@@ -487,5 +485,33 @@ function Cross() {
 }
 
 // 11 Dec: the select's own arrow, drawn so it sits in the middle of the last 44 px (under the steppers' + button).
-const chevron = { appearance: 'none', WebkitAppearance: 'none', backgroundRepeat: 'no-repeat', backgroundPosition: 'right 13px center', backgroundSize: '18px 18px',
-  backgroundImage: `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='${C.text}' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='m6 9 6 6 6-6'/></svg>`)}")` };
+/** Add a voucher (30 Dec): the in-card drop-down as the union card's voucher types (not the browser's own pop-up): the
+ *  row with a chevron; a tap lists every machine type under it, the ones the union does not have greyed. */
+function AddVoucher({ types, owned, rateOf, onPick }) {
+  const [open, setOpen] = useState(false);
+  const row = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', minHeight: 44, border: 0, background: 'none',
+    padding: '0 14px', boxSizing: 'border-box', color: C.text, fontFamily: FONT, fontSize: 14, textAlign: 'left', cursor: 'pointer', gap: 8 };
+  return (
+    <div style={{ background: C.raised, borderRadius: R.button, overflow: 'hidden' }}>
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} style={{ ...row, fontWeight: 700 }}>
+        <span>Add a voucher</span>
+        <span style={{ display: 'flex', transform: open ? 'rotate(-90deg)' : 'rotate(90deg)' }}><ChevronIcon color={C.muted} /></span>
+      </button>
+      {open && (
+        <div role="listbox" aria-label="Voucher types" style={{ maxHeight: 320, overflowY: 'auto', borderTop: `1px solid ${C.ink}` }}>
+          {[...types].sort((a, b) => owned.includes(b) - owned.includes(a)).map((t) => {
+            const has = owned.includes(t);
+            return (
+              <button key={t} type="button" role="option" aria-selected="false" aria-disabled={!has} disabled={!has}
+                onClick={() => { onPick(t); setOpen(false); }} style={{ ...row, cursor: has ? 'pointer' : 'default', color: has ? C.text : '#475569' }}>
+                <span>{typeName(t)}</span>
+                <span style={{ color: has ? C.muted : '#475569', whiteSpace: 'nowrap' }}>{has ? (rateOf(t) ? `${inr(rateOf(t))}/ac` : '') : 'not in your union'}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+

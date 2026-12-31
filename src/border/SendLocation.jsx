@@ -3,7 +3,7 @@
 // R5–R7 → R8 → R9 → R13 → R10 → R14). Points wait on the phone (R7, per account) until registration ends; then they
 // are sent with her union (R9) and the node draws the shapes for a leader to check (L2a–L4). R14 waits for the mint.
 // The boards ask a field name per point (R6, R7), no farm name: the title's name is given by the leader at L4.
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { C, FONT, R } from '../shell/tokens';
 import { UNION_START } from '../shell/MapStage';
 import { useUnionOffice } from '../union/office';
@@ -11,6 +11,9 @@ import { useShellLook } from '../shell/stageCtx';
 import { useFieldMapLoaded } from '../register/FieldMap';
 import RegFrame, { Bouncing, MapFrame, btnDisabled, btnPrimary, btnSecondary, cardTitle, fieldInput, sheetText } from '../register/RegFrame';
 import ClearButton from '../shell/ClearButton';
+import { usePlanClient } from '../plan/hooks';
+import { useUnionMembers } from '../leader/unionMembers';
+import { InfoFooter } from '../plan/ActivePlan';
 
 const EMPTY = { points: [], farm: '', finish: false };
 // Per account: on a shared phone (assisted mode) one member's points never go out under the next member's login.
@@ -64,6 +67,58 @@ const WifiOff = () => (
   </svg>
 );
 
+// 30 Dec (leaders' feedback): "Next to: neighbour" on Choose on the map. The middle of a member's land on this phone's
+// members list (fields, outlines, places): the middle of all its corners' bounds.
+const coordsOf = (g) => (!g ? [] : g.type === 'Point' ? [g.coordinates] : (g.coordinates || []).flat(g.type === 'MultiPolygon' ? 2 : 1));
+export function landMiddle(m) {
+  const pts = [...(m.fields || []).map((f) => f.geometry), ...(m.outlines || []), ...(m.places || []).map((p) => p.geometry)]
+    .flatMap(coordsOf).filter((c) => Array.isArray(c) && Number.isFinite(c[0]) && Number.isFinite(c[1]));
+  if (!pts.length) return null;
+  const lng = pts.map((c) => c[0]); const lat = pts.map((c) => c[1]);
+  return { lat: (Math.min(...lat) + Math.max(...lat)) / 2, lng: (Math.min(...lng) + Math.max(...lng)) / 2 };
+}
+
+/** The neighbour search (leaders only: the members list is on the leader's phone): her contact name or a land name. */
+function NeighbourSearch({ onPick, onHits }) {
+  const [focused, setFocused] = useState(false);
+  const api = usePlanClient();
+  const members = useUnionMembers(api);
+  const [q, setQ] = useState('');
+  const t = q.trim().toLowerCase();
+  const found = t ? (members.data || []).map((m) => {
+    const lands = [...new Set((m.fields || []).map((f) => f.land).filter(Boolean))];
+    const hit = [m.name, m.label, ...lands].some((x) => x && String(x).toLowerCase().includes(t));
+    const at = hit ? landMiddle(m) : null;
+    // 30 Dec: one name per chip: the contact name, else the farm name.
+    return at ? { key: m.key, label: m.name || lands[0] || m.label, at } : null;
+  }).filter(Boolean).slice(0, 6) : [];
+  // 30 Dec: the card (lowered while the pin is the Save) rises by the matches' height to show them.
+  // A tap in the field already lifts it (the matches' row keeps its room while the field is in use).
+  useEffect(() => { onHits?.(`${focused}:${found.length}`); }, [focused, found.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!members.data?.length) return null;
+  return (
+    <>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <input type="search" aria-label="Next to a neighbour" placeholder="Next to: neighbour's name or land" value={q}
+          onChange={(e) => setQ(e.target.value)} onFocus={() => setFocused(true)} onBlur={() => { if (!q.trim()) setFocused(false); }}
+          style={{ ...fieldInput, flex: 1 }} />
+        {q && <ClearButton label="Clear the search" onClick={() => { setQ(''); setFocused(false); }} />}
+      </div>
+      {/* 30 Dec: the matches' row keeps its room from the start (the room under the field showed only once tapped). */}
+      {(
+        <div role="list" aria-label="Neighbours" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, minHeight: 32, paddingBottom: found.length ? 12 : 0 /* 30 Dec: room under the chips */ }}>
+          {found.map((f) => (
+            <button key={f.key} type="button" role="listitem" onClick={() => { onPick({ ...f.at, at: Date.now() }); setQ(''); setFocused(false); }}
+              style={{ height: 32, padding: '0 10px', borderRadius: 9999, border: 0, background: '#1F2733', color: '#F1F5F9',
+                fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>{f.label}</button>
+          ))}
+        </div>
+      )}
+      {t && !found.length && <InfoFooter tone="warn" text="No neighbour found" onClose={() => setQ('')} />}
+    </>
+  );
+}
+
 /** R5 / R6 / R7 (boards SendLocation-v3np, SendLocation-af51-95is, SendLocationOffline; executive decisions 20 Oct).
  *  Before the first point: "Share my location" asks the phone; "Choose on the map" lets her move the map instead
  *  (today's off-site mode, the pin is her point). Then for every field: "Save this location" puts the point on the
@@ -86,6 +141,17 @@ export function PointsStep({ evm, onDone, forName, onBack, startAt = null, shape
   const [me, setMe] = useState(null);
   const [centre, setCentre] = useState(null);
   const [selected, setSelected] = useState(null);
+  const [goTo, setGoTo] = useState(null);         // 30 Dec: the neighbour picked in the search
+  const [hits, setHits] = useState(0);
+  // 30 Dec: the leader's phone shows the union's properties with their names on this map (the members list it keeps).
+  const planApi = usePlanClient();
+  const members = useUnionMembers(forName ? planApi : null);
+  const lands = useMemo(() => (members.data || []).flatMap((m) => {
+    // Only the property outlines (30 Dec: no fields); a title without a record yet: its place.
+    const geos = (m.outlines?.length ? m.outlines : (m.places || []).map((p) => p.geometry)).filter(Boolean);
+    const at = geos.length ? landMiddle(m) : null;
+    return geos.map((geometry, i) => ({ geometry, label: i === 0 ? m.label : null, at }));
+  }), [members.data]);
   const save = (v) => { setQ(v); write(evm, v); };
   const pan = !!q.pan;
   const n = q.points.length;
@@ -170,6 +236,9 @@ export function PointsStep({ evm, onDone, forName, onBack, startAt = null, shape
     save({ ...q, points: pts, finish: true }); setName(''); onDone();
   };
 
+  // 30 Dec: on Choose on the map the step's line and the neighbour search sit in the strip a lowered card keeps.
+  const searching = !!forName && pan && !unnamed && !second;
+  const stepLine = n === 0 ? 'Walk with the member to their first field' : 'Walk to the center of the next field';
   const ready = pan ? !!centre : loc === 'on';           // she can save a point now
   // The info note explains the second point while a field waits for its name (executive decision 21 Oct; the text
   // is not on a board yet). Otherwise the R5 board's line.
@@ -193,9 +262,11 @@ export function PointsStep({ evm, onDone, forName, onBack, startAt = null, shape
   const ownTitle = `${pan ? 'Move' : 'Walk'} to your ${n === 0 ? 'first' : 'next'} field`;
   return (
     <MapFrame header={forName ? `Fields of ${forName}` : ownTitle /* own points: the step in the header row (14 Nov) */} onBack={onBack} map={q.points} me={pan || (unnamed && !second) ? null : me /* R7 (26 Oct): while the field is named, only the saved point; 2 Dec: her dot while she walks to the opposite edge */} start={me} shapes={shapes} pan={pinning /* no pin while the field is named, only for its opposite point */} onCenter={setCentre} info={info}
-      selected={selected} onSelect={setSelected} pinLabel={pinLabel} onPin={second ? secondPoint : saveHere} low={pinning}>
+      selected={selected} onSelect={setSelected} pinLabel={pinLabel} onPin={second ? secondPoint : saveHere} low={pinning} goTo={goTo} noBar={onMap && pinning}
+      lands={forName ? lands : null}
+      headTop={searching ? <><div style={cardTitle}>{stepLine}</div><NeighbourSearch onPick={setGoTo} onHits={setHits} /></> : null} lowKey={hits /* 30 Dec: Choose on the map only, in the strip the lowered card keeps */}>
       {forName
-        ? <div style={cardTitle}>{n === 0 ? 'Walk with the member to their first field' : 'Walk to the center of the next field'}</div>
+        ? (!searching && <div style={cardTitle}>{stepLine}</div>)
         : <div style={{ ...sheetText, textAlign: 'center' }}>Try to stand in the middle of your field.</div>}
       {!online && (
         <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', ...sheetText }}>
@@ -241,6 +312,7 @@ export function PointsStep({ evm, onDone, forName, onBack, startAt = null, shape
           ) : null))}
         </div>
       )}
+      {/* 30 Dec: Choose on the map, the leader's phone: move the map next to a neighbour's land. */}
       {error && <div role="alert" style={{ ...sheetText, color: C.coral, textAlign: 'center' }}>{error}</div>}
       {second && (
         <div role="status" style={{ ...sheetText, color: '#F1F5F9', textAlign: 'center' }}>{pan

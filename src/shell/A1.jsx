@@ -239,7 +239,7 @@ export default function A1({ leader, onTasks, onSettings, onHistory, onWalletQr,
           display: 'inline-flex', alignItems: 'center', gap: 8, height: 40, padding: '0 16px',
           borderRadius: R.button, background: C.raised, border: 0, color: C.text, fontWeight: 700,
           fontSize: 14, fontFamily: FONT, cursor: 'pointer',
-        }}><QrIcon color={C.text} />{short(shownAddr)}</button>
+        }}><QrIcon color={C.text} />{leader || lp?.idChecked ? short(shownAddr) : 'Scan address' /* 30 Dec: no address for a member not ID-checked */}</button>
       </section>
 
       <MessageSlider slides={slides} />

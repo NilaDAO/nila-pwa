@@ -12,6 +12,7 @@ import { C, FONT } from '../shell/tokens';
 import { NoteBar, QrCircle } from './AssetParts';
 import { AddressCopy, qrCard } from '../shell/WalletQr';
 import { LEADER_HELPS, useSignsHere } from '../wallet/signsHere';
+import { useLpStatus } from '../anchor/hooks';
 import { adoptRecovered } from '../wallet/RecoverLink';
 
 // As MyShares' assisted() (not imported: MyShares imports this file).
@@ -78,6 +79,7 @@ function HelpQrShown({ note, onBack, withPolygon = false, union } = {}) {
     navigator.wakeLock.request('screen').then((l) => { lock = l; }).catch(() => {});
     return () => { lock?.release().catch(() => {}); };
   }, []);
+  const idChecked = !!useLpStatus().data?.idChecked;
   const over = qr && now > qr.until;
   // 20 Nov: a new QR as soon as this one runs out (it was a tap on the circle), so the leader never scans a stale one.
   useEffect(() => { if (over && !error) make(); }, [over]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -89,7 +91,8 @@ function HelpQrShown({ note, onBack, withPolygon = false, union } = {}) {
       style={{ padding: '0 8px', fontFamily: FONT, color: C.text, display: 'flex', flexDirection: 'column', gap: 16 }}>
       <section aria-label="Help QR" style={qrCard}>
         {over || error ? <QrCircle img={img} onRefresh={make} /> : <QrCircle img={qr ? img : undefined} alt="Your QR" />}
-        <AddressCopy addr={s?.stellarAddress} />
+        {/* 30 Dec: the address only for an ID-checked account; otherwise the QR alone, to be scanned. */}
+        {idChecked && <AddressCopy addr={s?.stellarAddress} />}
       </section>
       <section role="alert" aria-label="Only for your union leaders" style={{ ...qrCard, alignItems: 'stretch', gap: 8, boxShadow: `inset 0 0 0 1px ${C.coral}` }}>
         <span style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 16, fontWeight: 700, color: C.coral }}>

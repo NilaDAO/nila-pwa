@@ -298,10 +298,18 @@ export function useStellarTitles(signer) {
     // Promptly while a title's record is on its way (one without its record hash). 18 Dec: no title is not asked again
     // every 10 s any more (every leader without a title, all day): the mint screens ask themselves while they wait.
     refetchInterval: (q) => ((q.state.data || []).some((t) => !t.record_hash) ? 5_000 : false),
+    // 18 Dec: from the indexer and the chain first; the node adds name and shape (stellar/titles.js).
     queryFn: async () => {
       const { signedCall } = await import('../plan/api');
-      const out = await signedCall(signer)('GET', '/stellar/titles');
-      return out?.titles || [];
+      const { indexerUrl } = await import('../wallet/phoneKey');
+      const { loadTitles } = await import('./titles');
+      const cfg = keptStellarConfig() || (await getStellarConfig().catch(() => null));
+      return loadTitles({
+        account: signer.stellarAddress,
+        indexer: cfg ? indexerUrl(cfg) : '',
+        readTitle: (id) => readContract(cfg, 'land_title', 'title', [sv.u64(id)]),
+        fromNode: async () => (await signedCall(signer)('GET', '/stellar/titles'))?.titles || [],
+      });
     },
   });
 }

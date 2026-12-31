@@ -93,7 +93,12 @@ export function OtpFields({ row, member, onStarted, action = 'Act for the member
     send();
   }, [row?.id, api]); // eslint-disable-line react-hooks/exhaustive-deps
   const open = () => run(async () => {
-    const { hash } = await api.otpCheck(row.id, code);
+    // 29 Dec: the node did not answer (or failed) while checking a right code: the code is still "sent" on the node,
+    // so the same code works; the raw "Failed to fetch" / "…: 504" made the leader send a new one.
+    const { hash } = await api.otpCheck(row.id, code).catch((e) => {
+      if (!e.status || e.status >= 500) throw new Error(`Nila did not answer. Tap "${action}" again: the same code still works.`);
+      throw e;
+    });
     await api.otpSign(row.id, b64(await s.signHash(hex(hash))));
     setSession(member, Math.floor(Date.now() / 1000) + 300);
     onStarted(member);
