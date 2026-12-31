@@ -196,10 +196,11 @@ export function monthRanges(months = []) {
 
 /** Why a crop has no place after the row `keys` (17 Nov): the field is full, its sowing months are in none of the
  *  seasons left, or the field is busy until a later month. Null when it fits. */
-export function whyNoRoom(key, keys, { seasons, cat, free0 = null, prev0 = null, ratoons0 = 0 }) {
+export function whyNoRoom(key, keys, { seasons, cat, free0 = null, prev0 = null, ratoons0 = 0, today }) {
   const c = cropOf(key, cat);
-  const now = fill(keys, { seasons, cat, free0, prev0, ratoons0 });
-  if (!fill([...keys, key], { seasons, cat, free0, prev0, ratoons0 }).dropped.includes(key)) return null;
+  // `today` passed on to fill (31 Dec: it was dropped, so the answer followed the real clock).
+  const now = fill(keys, { seasons, cat, free0, prev0, ratoons0, today });
+  if (!fill([...keys, key], { seasons, cat, free0, prev0, ratoons0, today }).dropped.includes(key)) return null;
   if (c?.after) return ratoonWhy(key, now.prev, now.chain, cat) || 'Starts within a month of the sugarcane harvest';
   const slots = slotsOf(seasons);
   const real = now.bars.filter((b) => !b.bio);
