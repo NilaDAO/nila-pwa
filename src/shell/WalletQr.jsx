@@ -34,10 +34,10 @@ export default function WalletQr({ onBack, leader, note }) {
     queryFn: async () => (await isDeployed(cfg, s.stellarAddress)) && !!(await readAccountUnion(cfg, s.stellarAddress).catch(() => null)),
   });
   if (self && joined.data === false) return <HelpQr onBack={onBack} note={note} />;
-  return leader || !assisted() ? <AccountQr onBack={onBack} note={note} /> : <HelpQr onBack={onBack} note={note} />;
+  return leader || !assisted() ? <AccountQr onBack={onBack} note={note} leader={leader} /> : <HelpQr onBack={onBack} note={note} />;
 }
 
-function AccountQr({ onBack, note }) {
+function AccountQr({ onBack, note, leader }) {
   const s = useNilaSigner();
   // Receive from outside Nila (30 Nov): an ID-checked account shows her key's own G, the one any wallet or exchange
   // can pay USDC to; the app moves it into her account (stellar/receive). Named "your account" only: she need not know
@@ -58,7 +58,8 @@ function AccountQr({ onBack, note }) {
         <div style={{ width: '100%', aspectRatio: '1', borderRadius: 9999, background: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           {img && <img src={img} alt="Wallet address QR code" style={{ width: '62%', height: '62%', imageRendering: 'pixelated' }} />}
         </div>
-        <AddressCopy addr={addr} />
+        {/* 30 Dec: a member not ID-checked only shows the QR to scan; the address is not shown or copied. */}
+        {(leader || checked) && <AddressCopy addr={addr} />}
         {needsLine && !addLine.isError && <p style={{ margin: 0, color: C.muted, fontSize: 14 }}>Getting your account ready…</p>}
         {needsLine && addLine.isError && (
           <p style={{ margin: 0, color: C.coral, fontSize: 14 }}>Your account cannot take USDC yet. Ask your union to top up your XLM, then open this again.</p>

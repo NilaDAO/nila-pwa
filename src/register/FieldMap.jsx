@@ -21,6 +21,15 @@ const STYLE = { position: 'absolute', inset: 0, width: '100%', height: '100%' };
 
 // Her point (board R6 SendLocation-af51-95is: black inside, amber border) with its field name as a chip (A4's map
 // labels: dark pill; selected = accent). Tapping the chip selects it.
+// 30 Dec: the union's properties on the field points map: a small name label at the middle of each member's land.
+function landLabel(text) {
+  const c = document.createElement('span');
+  c.textContent = text;
+  Object.assign(c.style, { padding: '0 6px', borderRadius: '9999px', fontSize: '11px', lineHeight: '1.5', fontWeight: '700', whiteSpace: 'nowrap',
+    fontFamily: 'Inter, system-ui, sans-serif', background: 'rgba(18,18,18,0.7)', color: '#F1F5F9', pointerEvents: 'none' });
+  return c;
+}
+
 function pointMark(p, on) {
   const box = document.createElement('div');
   Object.assign(box.style, { position: 'relative', width: '18px', height: '18px', transform: 'translateY(50%)' });
@@ -92,7 +101,7 @@ function placeAt(m, y) {
   return proj.fromPointToLatLng(new g.Point(p.x, p.y + (y - m.getDiv().clientHeight / 2) / 2 ** m.getZoom()));
 }
 
-export default function FieldMap({ points = [], me = null, pan = false, onCenter, start = null, selected = null, onSelect, pinY = null, shapes = null }) {
+export default function FieldMap({ points = [], me = null, pan = false, onCenter, start = null, selected = null, onSelect, pinY = null, shapes = null, goTo = null, lands = null }) {
   const map = useRef(null);
   const marks = useRef([]);
   const line = useRef(null);
@@ -111,6 +120,15 @@ export default function FieldMap({ points = [], me = null, pan = false, onCenter
   }, [pan, here, points.length, center, pinY]); // eslint-disable-line react-hooks/exhaustive-deps
   const report = () => { const c = placeAt(map.current, pinY); if (pan && c && onCenter) onCenter({ lat: c.lat(), lng: c.lng() }); };
   useEffect(() => { if (map.current) report(); }, [pinY]); // eslint-disable-line react-hooks/exhaustive-deps
+  // goTo (30 Dec): the leader picked a neighbour in the search: the map moves there (under the pin) and reports it.
+  useEffect(() => {
+    if (!map.current || !goTo) return;
+    placed.current = true;
+    map.current.setCenter({ lat: goTo.lat, lng: goTo.lng });
+    map.current.setZoom(18);   // 30 Dec: zoomed out (18, was 17), so the neighbour's land and the land around it show
+    if (pan && pinY != null) map.current.panBy(0, Math.round(map.current.getDiv().clientHeight / 2 - pinY));
+    report();
+  }, [goTo?.lat, goTo?.lng, goTo?.at]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const draw = useCallback(() => {
     const m = map.current;
@@ -142,6 +160,17 @@ export default function FieldMap({ points = [], me = null, pan = false, onCenter
       m.__shapes = (shapes || []).map((geo) => new g.Polygon({ map: m, clickable: false,
         paths: (geo?.coordinates?.[0] || []).map(([lng, lat]) => ({ lat, lng })),
         strokeColor: '#ffffff', strokeOpacity: 1, strokeWeight: 2, fillColor: '#ffffff', fillOpacity: 0.08 }));
+      // 30 Dec: the union's properties (lands: [{ geometry, label, at }]), thin outlines and their names.
+      (m.__lands || []).forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; });
+      m.__lands = [];
+      (lands || []).forEach((l) => {
+        const polys = l.geometry?.type === 'MultiPolygon' ? l.geometry.coordinates : l.geometry?.type === 'Polygon' ? [l.geometry.coordinates] : [];
+        polys.forEach((poly) => m.__lands.push(new g.Polygon({ map: m, clickable: false, paths: (poly[0] || []).map(([lng, lat]) => ({ lat, lng })),
+          strokeColor: '#F1F5F9', strokeOpacity: 0.7, strokeWeight: 1, fillColor: '#F1F5F9', fillOpacity: 0.04 })));
+        if (l.label && l.at && g.marker?.AdvancedMarkerElement) {
+          m.__lands.push(new g.marker.AdvancedMarkerElement({ position: l.at, map: m, content: landLabel(l.label), zIndex: 0 }));
+        }
+      });
       if (line.current) line.current.setPath(points);
       else if (points.length) {
         line.current = new g.Polyline({ path: points, geodesic: true, strokeColor: '#D4CF5A', strokeOpacity: 0.3, strokeWeight: 1 });
@@ -170,7 +199,7 @@ export default function FieldMap({ points = [], me = null, pan = false, onCenter
         }
       }
     } catch (e) { console.error('[field map] markers not drawn', e); }
-  }, [points, center, me, pan, selected, onSelect, shapes]);
+  }, [points, center, me, pan, selected, onSelect, shapes, lands]);
 
   useEffect(() => { draw(); }, [draw]);
   // Everything this map drew, off the shared map (SharedGoogleMap: another screen takes it, or this one closes).
@@ -179,8 +208,8 @@ export default function FieldMap({ points = [], me = null, pan = false, onCenter
     marks.current.forEach((x) => { x.map = null; }); marks.current = [];
     line.current?.setMap(null); line.current = null;
     if (meMark.current) meMark.current.map = null; meCircle.current?.setMap(null); meMark.current = null; meCircle.current = null;
-    [...(m?.__parts || []), ...(m?.__shapes || [])].forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; });
-    if (m) { m.__parts = []; m.__shapes = []; }
+    [...(m?.__parts || []), ...(m?.__shapes || []), ...(m?.__lands || [])].forEach((x) => { if (x.setMap) x.setMap(null); else x.map = null; });
+    if (m) { m.__parts = []; m.__shapes = []; m.__lands = []; }
     map.current = null;
   };
 

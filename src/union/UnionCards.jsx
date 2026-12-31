@@ -224,7 +224,7 @@ export function ContactBookCard({ onShow, onScan }) {
   const [ask, setAsk] = useState(false);
   const st = book.data?.state;
   const label = { none: 'Not made yet', unsent: 'On this phone, not sent', scan: 'Scan it from another leader', mismatch: 'Different from the union\'s',
-    ok: `Set · ${book.data?.names.size || 0} name${book.data?.names.size === 1 ? '' : 's'}` }[st] || '…';
+    ok: `Set · ${book.data?.names.size || 0} name${book.data?.names.size === 1 ? '' : 's'}` }[st] || (book.isError && !book.data ? 'Not loaded' : '…');
   return (
     <Card title="Contact book">
       <Text>Members' full names and phone numbers, given by your leaders. They are locked with the union key: share it only face to face.</Text>
@@ -242,6 +242,8 @@ export function ContactBookCard({ onShow, onScan }) {
         {(st === 'scan' || st === 'mismatch') && <button type="button" onClick={onScan} style={{ ...btn, flex: 1 }}>Scan a key</button>}
       </div>
       <Err e={useKey.error} />
+      {/* 30 Dec: the book's own error in the info bar (it showed '…' and hid why, on the leaders' phones). */}
+      {book.isError && !book.data && <InfoFooter tone="warn" text={`Contact book did not load: ${book.error?.message || 'no answer'}.`} onClose={() => book.refetch()} />}
       {ask && (
         <ConfirmCard title="Show the union key" ok="Show" onCancel={() => setAsk(false)} onOk={() => { setAsk(false); onShow(); }}
           warn="Anyone who scans this key can read every name in the contact book. Show it only to another leader of your union, face to face." />

@@ -13,6 +13,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useStellarConfig } from '../stellar/hooks';
 import { readContract, sv } from '../stellar/soroban';
+import { readFreshCash } from './deskRoom';
 
 const U = 10_000_000; // nIN 7 decimals
 const num = (v) => Number(BigInt(v ?? 0)) / U;
@@ -33,7 +34,8 @@ export function useUnionChecks(member) {
         readContract(cfg, 'fund_core', 'get_junior_market', u),
         readContract(cfg, 'fund_core', 'senior_earmark', u),
         // A failed read is unknown, not 0 (SCF T2 row 25): "Not loaded", and the request waits (`unknown`).
-        readContract(cfg, 'fx_pool', 'cash_at_hand', u).catch(() => null),
+        // 30 Dec: the fresh cash (last 7 days), which a loan's cash part may take.
+        readFreshCash(cfg).catch(() => null),
         // A voucher hour is lent at the tractor hour's whole value (26 Oct), out of junior cash (23 Nov).
         cfg.contracts.machinery ? readContract(cfg, 'machinery', 'value_per_tractor_acre', u).catch(() => null) : 0n,
         readContract(cfg, 'fund_core', 'union_book', u).then((b) => b?.on_hold ?? 0),

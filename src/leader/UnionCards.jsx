@@ -44,21 +44,35 @@ export function useLeaderSlides({ on = true, onSettle, onScanLp, onMachine }) {
   const now = useNow();
   const slides = [];
   if (!on) return slides;
-  if (cash && cash.atHand > 0) {
-    const first = cash.escrows.find((e) => e.remaining > 0);
+  // 30 Dec: fresh cash (the last 7 days, which may be lent out or paid out) and expired cash in two cards.
+  const fresh = cash ? cash.escrows.filter((e) => e.remaining > 0 && e.expires > now) : [];
+  const freshSum = fresh.reduce((a, e) => a + e.remaining, 0);
+  const expiredSum = cash ? cash.escrows.filter((e) => e.remaining > 0 && e.expires <= now).reduce((a, e) => a + e.remaining, 0) : 0;
+  if (cash && freshSum > 0) {
+    const first = fresh[0];
     const left = first ? first.expires - now : 0;
     const day = first ? Math.min(7, Math.max(1, Math.ceil((WEEK - left) / 86400))) : 0;
     slides.push(
       <section key="cash" aria-label="Lend out or settle your cash" style={card}>
         <Title Icon={CashBadge}>Lend out or settle your cash</Title>
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
-          <span style={big}>{inr(cash.atHand)}</span>
+          <span style={big}>{inr(freshSum)}</span>
           {first && <span style={{ ...small, color: C.coral, fontWeight: 700, textAlign: 'right' }}>{leftText(first.expires, now)}</span>}
         </div>
         {/* The 7-day window filling up (the board: "Day N of 7"). */}
         {first && <Bar pct={(100 * (WEEK - left)) / WEEK} label={`Day ${day} of 7`} color={C.coral} />}
         <span style={{ ...small, color: C.muted }}>After 7 days the treasury covers it.</span>
         <button type="button" style={secondary} onClick={onSettle}>Lend out or settle</button>
+      </section>,
+    );
+  }
+  if (cash && expiredSum >= 1) {
+    slides.push(
+      <section key="expired" aria-label="Expired cash" style={card}>
+        <Title Icon={CashBadge}>Expired cash</Title>
+        <span style={big}>{inr(expiredSum)}</span>
+        <span style={{ ...small, color: C.muted }}>Older than 7 days: it can no longer be lent out or paid out. The treasury covers it; let an LP collect it.</span>
+        <button type="button" style={secondary} onClick={onSettle}>Settle</button>
       </section>,
     );
   }

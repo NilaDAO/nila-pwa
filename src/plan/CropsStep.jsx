@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { C, FONT } from '../shell/tokens';
 import { Primary, Sheet, muted } from './ui';
+import { StyleSwitch } from '../leader/MapLegend';
 import { areasOf } from './record';
 import { LocalName } from './cropNames';
 import ClearButton from '../shell/ClearButton';
@@ -95,7 +96,7 @@ export default function CropsStep({ map, name, onBack, record, catalogue = [], g
   const hits = s ? catalogue.filter((c) => !listed.has(c.key) && c.name.toLowerCase().includes(s)).slice(0, 3) : [];
 
   return (
-    <Sheet map={map} landName={name} onBack={onBack}>
+    <Sheet map={map} landName={name} onBack={onBack} toolsEnd={<StyleSwitch /> /* 30 Dec: the map style chip */}>
       <p style={{ ...muted, fontWeight: 700, textAlign: 'center', margin: 0 }}>1 / 5</p>
       <h1 id="cropplan-q-crops" style={{ fontSize: 16, fontWeight: 700, textAlign: 'center' }}>Which crops can you grow?</h1>
       <div role="group" aria-labelledby="cropplan-q-crops" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

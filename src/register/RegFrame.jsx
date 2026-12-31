@@ -112,12 +112,12 @@ export const fieldInput = { display: 'block', width: '100%', height: 44, borderR
   fontSize: 16, color: '#F1F5F9', border: 0, boxSizing: 'border-box', fontFamily: 'inherit', outline: 'none', flexShrink: 0 };
 
 /** R5–R7: the satellite map (FieldMap) once Google Maps is loaded; until then, offline or without a key, the scene. */
-function MapOrScene({ map, points, me, pan, onCenter, start, selected, onSelect, shapes, pinLabel, onPin }) {
+function MapOrScene({ map, points, me, pan, onCenter, start, selected, onSelect, shapes, pinLabel, onPin, goTo = null, lands = null }) {
   const { ok } = useFieldMapLoaded();
   const pinY = usePinY(ok && pan);
   // No map (offline, or a key the site is not allowed to use, 28 Oct): "Choose on the map" takes the start spot as the
   // point, so the fields can still be sent (else Save this location waits for a centre that never comes).
-  const here = start || me;
+  const here = goTo || start || me;   // goTo (30 Dec): the neighbour picked in the search
   useEffect(() => {
     if (ok || !pan || !here || !onCenter) return undefined;
     // A tick later: the step's own handler (MapFrame) is connected after this effect runs.
@@ -127,7 +127,7 @@ function MapOrScene({ map, points, me, pan, onCenter, start, selected, onSelect,
   if (!ok) return <FieldGround points={points} />;
   return (
     <>
-      <FieldMap points={map} me={me} pan={pan} onCenter={onCenter} start={start} selected={selected} onSelect={onSelect} pinY={pinY} shapes={shapes} />
+      <FieldMap points={map} me={me} pan={pan} onCenter={onCenter} start={start} selected={selected} onSelect={onSelect} pinY={pinY} shapes={shapes} goTo={goTo} lands={lands} />
       {pan && <PanPin y={pinY} label={pinLabel} onTap={onPin} />}
     </>
   );
@@ -192,13 +192,15 @@ export function MapStage({ header = 'Mint your land title', children }) {
   // Inside the app's shell (a leader's own points, + Add a point): the card clears the tab bar itself.
   const inShell = !!useStage();
   useShellLook({ flush: true }, inShell);
+  // 30 Dec: the step hid the tab bar (noBar: the pin is the Save): no room kept for it under the info footer.
+  const bar = inShell && !view.noBar;
   return (
     <MapCtx.Provider value={ctx}>
       <div style={{ minHeight: '100dvh', boxSizing: 'border-box', background: '#4a6632', display: 'flex', flexDirection: 'column',
         fontFamily: FONT, color: C.text, position: 'relative', overflow: 'hidden' }}>
         <style>{MOTION_CSS}</style>
         <MapOrScene map={view.map} points={view.map.length} me={view.me} start={view.start} shapes={view.shapes} pan={view.pan} onCenter={onCenter}
-          selected={view.selected} onSelect={onSelect} pinLabel={view.pinLabel} onPin={onPin} />
+          selected={view.selected} onSelect={onSelect} pinLabel={view.pinLabel} onPin={onPin} goTo={view.goTo} lands={view.lands} />
         <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 160, pointerEvents: 'none',
           background: 'linear-gradient(180deg, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0) 100%)' }} />
         <div style={{ height: 92 }} />
@@ -206,8 +208,8 @@ export function MapStage({ header = 'Mint your land title', children }) {
         {children}
         <div style={{ height: 28 }} />
         {view.info && (
-          <div style={{ transform: lowered ? `translateY(calc(110% + ${inShell ? TAB_BAR_HEIGHT : 0}px))` : 'translateY(0)', /* in the shell: also past the tab bar (13 Nov) */
-            transition: `transform 450ms ${EASE}`, marginBottom: inShell ? -32 : 0 /* 11 Dec: reaches under the tab bar's rounded top */ }}>
+          <div style={{ transform: lowered ? `translateY(calc(110% + ${bar ? TAB_BAR_HEIGHT : 0}px))` : 'translateY(0)', /* in the shell: also past the tab bar (13 Nov) */
+            transition: `transform 450ms ${EASE}`, marginBottom: bar ? -32 : 0 /* 11 Dec: reaches under the tab bar's rounded top */ }}>
           <div className="nila-motion" style={{ animation: anim.swap, position: 'relative', margin: '16px 8px 0 8px', background: '#121212',
             padding: '14px 16px 30px', display: 'flex', gap: 12, alignItems: 'flex-start', borderTopLeftRadius: 24, borderTopRightRadius: 24 }}>
             <div style={{ width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><InfoIcon /></div>
@@ -215,7 +217,7 @@ export function MapStage({ header = 'Mint your land title', children }) {
           </div>
           </div>
         )}
-        {inShell && <div style={{ height: TAB_BAR_HEIGHT }} />}
+        {bar && <div style={{ height: TAB_BAR_HEIGHT }} />}
       </div>
     </MapCtx.Provider>
   );
@@ -224,45 +226,58 @@ export function MapStage({ header = 'Mint your land title', children }) {
 /** A step on the map screen: tells the stage what to show and renders its card (and an optional overlay). Outside a
  *  MapStage it brings its own stage. */
 export function MapFrame({ header, onBack, map = [], me = null, start = null, shapes = null, info = INFO_R5, overlay, pan = false, onCenter, selected = null, onSelect,
-  pinLabel = null, onPin, low, children }) {
+  pinLabel = null, onPin, low, goTo = null, noBar = false, headTop = null, lowKey, lands = null, children }) {
   // pinLabel / onPin (14 Nov): a Save button on the pan pin; low: the step moves the card down (true) or up (false).
   const ctx = useContext(MapCtx);
-  const key = JSON.stringify([header, map, me, start, shapes, info, pan, selected, pinLabel]);
-  useEffect(() => { if (ctx) ctx.setView({ header, map, me, start, shapes, info, pan, selected, pinLabel }); }, [ctx, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  // lands (30 Dec): kept out of the key (large); a new list is a new array from the step's memo.
+  const key = JSON.stringify([header, map, me, start, shapes, info, pan, selected, pinLabel, goTo, noBar]);
+  useEffect(() => { if (ctx) ctx.setView({ header, map, me, start, shapes, info, pan, selected, pinLabel, goTo, noBar, lands }); }, [ctx, key, lands]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (ctx) { ctx.centre.current = onCenter; ctx.select.current = onSelect; ctx.pin.current = onPin; } }, [ctx, onCenter, onSelect, onPin]);
   const card = (
     <>
       {/* header null: no title in the row, only Back (the leader's own points, 13 Nov) */}
-      <DragCard title={header === null ? null : (header || ctx?.header || 'Mint your land title')} onBack={onBack} low={low}>{children}</DragCard>
+      <DragCard title={header === null ? null : (header || ctx?.header || 'Mint your land title')} onBack={onBack} low={low} lowKey={lowKey} top={headTop}>{children}</DragCard>
       {overlay}
     </>
   );
   if (ctx) return card;
-  return <MapStage header={header}><StandaloneView view={{ header, map, me, start, shapes, info, pan, selected, pinLabel }} onCenter={onCenter} onSelect={onSelect} onPin={onPin}>{card}</StandaloneView></MapStage>;
+  return <MapStage header={header}><StandaloneView view={{ header, map, me, start, shapes, info, pan, selected, pinLabel, goTo, noBar, lands }} onCenter={onCenter} onSelect={onSelect} onPin={onPin}>{card}</StandaloneView></MapStage>;
 }
 
 /** The map card with the standard drag line (map cards): drag down lowers the card — never off the screen, the top
  *  strip stays — and the info footer slides out (the reverse of its slide in); drag up or a tap on the line brings
  *  both back. Releasing snaps to the nearer end. */
-function DragCard({ title, onBack, low, children }) {
+function DragCard({ title, onBack, low, lowKey, top, children }) {
   // The stage is read here, inside its provider: a standalone MapFrame (in the shell) builds the card before its own
   // MapStage exists, so the info footer never heard the card go down (13 Nov).
   const ctx = useContext(MapCtx);
-  const { ref, style, handle } = useSheetDrag((v) => ctx?.setLowered(v), undefined, false, low);
+  // 30 Dec: a lowered card measures its rest again a moment later: the step hides the tab bar in the same turn
+  // (noBar), and the first measure still stopped above the bar, leaving the card's next button half on screen.
+  const [again, setAgain] = useState(0);
+  useEffect(() => {
+    if (!low) return undefined;
+    const t = setTimeout(() => setAgain((x) => x + 1), 80);
+    return () => clearTimeout(t);
+  }, [low, lowKey]);
+  const { ref, style, handle } = useSheetDrag((v) => ctx?.setLowered(v), undefined, false, low, `${lowKey}:${again}`);
   // The header is a row inside the card, as on every map card (28 Oct): Back, the title.
+  const row = (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+    {onBack ? <button type="button" aria-label="Back" onClick={onBack} style={{ width: 40, height: 40, borderRadius: 9999, background: '#1F2733', border: 0,
+      color: '#F1F5F9', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}><BackIcon color="#F1F5F9" /></button> : <span style={{ width: 40 }} />}
+    {title ? <h1 style={{ flexGrow: 1, margin: 0, textAlign: 'center', fontSize: 16, fontWeight: 700, lineHeight: 1.3 }}>{title}</h1>
+      : <span style={{ flexGrow: 1 }} />}
+    <span style={{ width: 40 }} />
+    </div>
+  );
   return (
     <div ref={ref} data-reg-card="" style={{ position: 'relative', zIndex: 4, ...style }}>
     <div className="nila-motion" style={{ animation: anim.drop, position: 'relative', margin: '0 8px', background: '#121212', borderRadius: 24,
       boxShadow: 'rgba(0,0,0,0.15) 0 12px 10px 0, rgba(0,0,0,0.06) 0 5px 12px 2px', padding: '10px 22px 18px',
       display: 'flex', flexDirection: 'column', gap: 14 }}>
       {handle}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        {onBack ? <button type="button" aria-label="Back" onClick={onBack} style={{ width: 40, height: 40, borderRadius: 9999, background: '#1F2733', border: 0,
-          color: '#F1F5F9', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}><BackIcon color="#F1F5F9" /></button> : <span style={{ width: 40 }} />}
-        {title ? <h1 style={{ flexGrow: 1, margin: 0, textAlign: 'center', fontSize: 16, fontWeight: 700, lineHeight: 1.3 }}>{title}</h1>
-          : <span style={{ flexGrow: 1 }} />}
-        <span style={{ width: 40 }} />
-      </div>
+      {/* top (30 Dec): under the header, in the strip a lowered card keeps on screen ([data-sheet-head]). */}
+      {top ? <div data-sheet-head="" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>{row}{top}</div> : row}
       {children}
     </div>
     </div>
@@ -271,8 +286,8 @@ function DragCard({ title, onBack, low, children }) {
 
 function StandaloneView({ view, onCenter, onSelect, onPin, children }) {
   const ctx = useContext(MapCtx);
-  const key = JSON.stringify(view);
-  useEffect(() => { ctx.setView(view); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const key = JSON.stringify({ ...view, lands: undefined });   // 30 Dec: the lands list by identity, not by text
+  useEffect(() => { ctx.setView(view); }, [key, view.lands]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { ctx.centre.current = onCenter; ctx.select.current = onSelect; ctx.pin.current = onPin; }, [ctx, onCenter, onSelect, onPin]);
   return children;
 }
