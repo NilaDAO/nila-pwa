@@ -23,6 +23,8 @@ import { usePost } from '../anchor/LeaderLp';
 import { BRING } from '../anchor/sep';
 import { AssetScreen, Card, CardTitle, KV, MarkCircle, QrCircle, Secondary, Stepper, useOnline, when } from './AssetParts';
 import { deskClaim, readDeskCode, signDeskCode } from './deskCode';
+import { readFreshCash } from './deskRoom';
+import { InfoFooter } from '../plan/ActivePlan';
 import { ta } from '../machine/hooks';
 
 const NIN = 10_000_000n;
@@ -150,9 +152,10 @@ export function HandOver({ text, nameOf, onBack }) {
   const [error, setError] = useState();
   const desk = useQuery({ queryKey: ['stellar', 'deskRoom', 'payout', cfg?.union, got?.member, got?.exp], enabled: !!cfg && !!got,
     staleTime: 10_000, refetchInterval: 15_000,
-    queryFn: async () => Number(BigInt(await readContract(cfg, 'fx_pool', 'cash_at_hand', [sv.address(cfg.union)]) || 0n) / BigInt(NIN)) });
+    queryFn: async () => Number(BigInt(await readFreshCash(cfg) || 0n) / BigInt(NIN)) });   // 30 Dec: fresh cash only
   const bringRoom = useBringRoom().data || 0;
-  const gap = got && desk.data != null && got.inr > desk.data ? Math.min(Math.ceil(got.inr - desk.data), bringRoom) : 0;
+  const short = !!got && desk.data != null && got.inr > desk.data;
+  const gap = short ? Math.min(Math.ceil(got.inr - desk.data), bringRoom) : 0;
   const bring = usePost();
   const asking = useRef('');
   useEffect(() => {
@@ -204,12 +207,9 @@ export function HandOver({ text, nameOf, onBack }) {
           <p style={{ fontSize: 28, fontWeight: 700, textAlign: 'center', margin: '8px 0' }}>{`Hand over ${inr(got.inr)} to ${who}`}</p>
           <p style={{ ...muted, textAlign: 'center' }}>{got.kind === 'N' ? 'Their nIN, burned when you confirm' : got.kind === 'W' ? 'Their union investment withdrawal'
             : `Their crop agreement${got.hours ? `, with ${ta(got.hours)} tractor acres of machine vouchers` : ''}`}</p>
-          {gap > 0 ? (
-            <p style={{ color: C.coral, textAlign: 'center' }}>
-              {`Not enough cash at the office: ${inr(gap)} short. ${cfg.anchor_url ? `Your LPs are asked to bring ${inr(gap)}; pay out once it is here.` : 'Pay out once it is here.'}`}
-            </p>
-          ) : <p style={{ color: C.gold, textAlign: 'center' }}>Confirm only once you have handed over the cash.</p>}
-          <Primary disabled={!tx.ready || gap > 0 || desk.data == null} onClick={pay}>Cash handed over</Primary>
+          {short ? <InfoFooter tone="warn" text={`Not enough fresh cash at the desk (${inr(desk.data)}). Scan a repayment or ask an LP to bring cash first.`} />
+            : <p style={{ color: C.gold, textAlign: 'center' }}>Confirm only once you have handed over the cash.</p>}
+          <Primary disabled={!tx.ready || short || desk.data == null} onClick={pay}>Cash handed over</Primary>
         </>
       ) : <p style={{ color: C.coral }}>{error}</p>}
     </DeskCard>

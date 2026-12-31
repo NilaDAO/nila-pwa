@@ -9,6 +9,11 @@ import { NIN } from './request';
 
 const rupees = (v) => Number(BigInt(v ?? 0)) / Number(NIN);
 
+/** What a payout may take (30 Dec, executive decision): the cash scanned in the last 7 days, fx_pool.fresh_cash; expired
+ *  cash is never handed out. Until fx_pool has fresh_cash (the next upgrade) the whole cash at hand, as before. */
+export const readFreshCash = (cfg) => readContract(cfg, 'fx_pool', 'fresh_cash', [sv.address(cfg.union)])
+  .catch(() => readContract(cfg, 'fx_pool', 'cash_at_hand', [sv.address(cfg.union)]));
+
 /** { limit, room, treasury, withdrawals, shares, atHand } in rupees; limit = fund_core.cash_room, room = what one more
  *  scan may add. */
 export function useDeskRoom() {
